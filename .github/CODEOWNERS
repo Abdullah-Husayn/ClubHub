@@ -15,5 +15,4 @@
 
 # Shared config and docs
 /AGENTS.md                @FE1_USER @FE2_USER @BE1_USER @BE2_USER
-/docs/                    @FE1_USER @FE2_USER @BE1_USER @BE2_USER
 /.github/                 @FE1_USER @FE2_USER @BE1_USER @BE2_USER

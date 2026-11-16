@@ -25,7 +25,7 @@ database/
 - Money columns use `DECIMAL(10,2)`, never FLOAT.
 - Timestamps in UTC.
 - Passwords stored as hashes only. Seed data uses placeholder hashes, never real passwords.
-- Do not put business logic only in SQL triggers unless the team decided so in `docs/DECISIONS.md`.
+- Do not put business logic only in SQL triggers unless the team agreed on it.
 - The first admin is created by a seed script; no default admin password in code.
 
 ## Procedures required by the course

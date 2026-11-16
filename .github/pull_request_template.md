@@ -1,9 +1,9 @@
 ## What this PR does
-<!-- One or two sentences. Link the functionality from docs/WORK_MAP.md. -->
+<!-- One or two sentences. Link the functionality from the team guide if needed. -->
 
 ## Area
-- [ ] frontend (FE-1 / FE-2)
-- [ ] backend (BE-1 / BE-2)
+- [ ] frontend
+- [ ] backend
 - [ ] database (schema / procedure / seed / report)
 - [ ] docs / setup
 
