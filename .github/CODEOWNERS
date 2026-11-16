@@ -1,0 +1,19 @@
+# Replace the placeholders with real GitHub usernames.
+# Later rules override earlier ones for matching paths.
+
+# Default: everyone reviews
+*                         @FE1_USER @FE2_USER @BE1_USER @BE2_USER
+
+# Frontend
+/frontend/                @FE1_USER @FE2_USER
+
+# Backend
+/backend/                 @BE1_USER @BE2_USER
+
+# Database: any reviewer, but the author must not be the only reviewer
+/database/                @BE1_USER @BE2_USER @FE1_USER @FE2_USER
+
+# Shared config and docs
+/AGENTS.md                @FE1_USER @FE2_USER @BE1_USER @BE2_USER
+/docs/                    @FE1_USER @FE2_USER @BE1_USER @BE2_USER
+/.github/                 @FE1_USER @FE2_USER @BE1_USER @BE2_USER
