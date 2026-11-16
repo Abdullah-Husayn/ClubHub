@@ -19,7 +19,10 @@ Work split and functional ownership: `docs/WORK_MAP.md`. Full functional list: t
 7. **Seed data:** major tables need at least 20 meaningful rows (no "test123" data).
 
 ## Stack
-TBD by the team in week 1 (record the decision in `docs/DECISIONS.md`). Do not start coding until it is recorded.
+- Frontend: React
+- Backend: Node.js + Express.js
+- Database: SQL Server
+Details and reasons: `docs/DECISIONS.md`.
 
 ## Git rules for agents
 - Work only on a feature branch named `feature/<area>-<short-topic>` (see `docs/GIT_WORKFLOW.md`). Never commit to `main` or `develop`.
@@ -29,12 +32,7 @@ TBD by the team in week 1 (record the decision in `docs/DECISIONS.md`). Do not s
 - Do not add secrets. Use `.env` (ignored) and update `.env.example` when a new variable is needed.
 
 ## Commands
-Fill these in once the stack is chosen:
-- Install: `TBD`
-- Run backend: `TBD`
-- Run frontend: `TBD`
-- Create / reset database: `TBD` (runs `database/scripts/`)
-- Tests: `TBD`
+Not set up yet. The project has not started. When the team starts coding, the commands are filled in here.
 
 ## Domain glossary (use these exact names in code and DB)
 - `member`, `coach`, `admin` — roles on top of a common `user` account.

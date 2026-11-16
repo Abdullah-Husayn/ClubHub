@@ -1,13 +1,13 @@
 # ClubHub — Work Map
 
-Team of 4. Fill in real names and GitHub usernames in the table below first.
+Team of 4. Stack: React, Node.js + Express.js, SQL Server (see `docs/DECISIONS.md`).
 
 | Role code | Person | GitHub user | Area |
 |---|---|---|---|
-| FE-1 | TBD | TBD | Member (player) frontend |
-| FE-2 | TBD | TBD | Coach + Admin frontend |
-| BE-1 | TBD | TBD | Booking, wallet, membership, auth |
-| BE-2 | TBD | TBD | Training programs, attendance, ratings, admin, reports |
+| FE-1 | Omar Mohrem Hosny (91250467) | TBD | Member (player) frontend |
+| FE-2 | Abdullah Hussein Sayed (91250409) | Abdullah-Husayn | Coach + Admin frontend |
+| BE-1 | Ahmed Mohamed Ahmed Abdelaziz (91250003) | TBD | Booking, wallet, membership, auth |
+| BE-2 | Shehab Akram Noman (91250344) | TBD | Training programs, attendance, ratings, admin, reports |
 | DB (all) | Everyone | — | Schema, procedures, seed data, report SQL — see rules below |
 
 ## Who owns what (Phase 1 functionality → owner)
