@@ -7,7 +7,7 @@ The closest file to the code you are editing wins.
 ## What the project is
 ClubHub is a web app to search, book and manage sports courts.
 Three user roles: **Member (player)**, **Coach**, **Admin**.
-Work split and functional ownership: `docs/WORK_MAP.md`. Full functional list: the Phase 1 proposal (kept in the course project folder, not in this repo).
+Functional requirements and team work split are kept outside this repo (team guide document).
 
 ## Hard rules (course requirements — never break these)
 1. **No direct database access from the UI.** The frontend talks only to the backend API. The backend talks to the DB through stored procedures / the data layer. Never write SQL in `frontend/`.
@@ -22,11 +22,11 @@ Work split and functional ownership: `docs/WORK_MAP.md`. Full functional list: t
 - Frontend: React
 - Backend: Node.js + Express.js
 - Database: SQL Server
-Details and reasons: `docs/DECISIONS.md`.
+Stack decided by the team (see team guide).
 
 ## Git rules for agents
-- Work only on a feature branch named `feature/<area>-<short-topic>` (see `docs/GIT_WORKFLOW.md`). Never commit to `main` or `develop`.
-- Never edit files outside the area you were assigned in `docs/WORK_MAP.md` without asking the human first.
+- Work only on a feature branch named `feature/<area>-<short-topic>`. Never commit to `main` or `develop`.
+- Never edit files outside the area you were assigned by the team, without asking the human first.
 - Keep commits small. Commit message format: `<area>: <what changed>` (e.g. `backend: add booking cancel endpoint`).
 - Before you finish a task: run the tests/lint for that area, and list what you changed and what you did not verify.
 - Do not add secrets. Use `.env` (ignored) and update `.env.example` when a new variable is needed.

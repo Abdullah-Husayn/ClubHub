@@ -3,7 +3,7 @@
 Applies to everything under `frontend/`. Also read the root `AGENTS.md`.
 
 ## Scope
-- Owners: FE-1 (Member pages), FE-2 (Coach + Admin pages). See `docs/WORK_MAP.md`.
+- Owners: the frontend members assigned in the team guide (member pages and coach/admin pages).
 - Shared components and the API client belong to **both** FE owners; change them through a PR that both review.
 
 ## Rules
@@ -22,9 +22,9 @@ frontend/
     api/          # API client, one file per backend area
     components/   # shared UI
     pages/
-      member/     # FE-1
-      coach/      # FE-2
-      admin/      # FE-2
+      member/     # member area
+      coach/      # coach/admin area
+      admin/      # coach/admin area
     auth/         # login, signup, session handling (shared)
 ```
 

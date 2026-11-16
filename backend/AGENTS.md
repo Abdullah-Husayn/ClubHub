@@ -3,8 +3,8 @@
 Applies to everything under `backend/`. Also read the root `AGENTS.md`.
 
 ## Scope
-- Owners: BE-1 (booking, wallet, membership, payments-in-wallet, auth) and BE-2 (training programs, attendance, ratings, admin, reports). See `docs/WORK_MAP.md`.
-- Auth and the shared DB access layer are owned by BE-1; BE-2 uses them and must ask before changing them.
+- Owners: the backend members assigned in the team guide.
+- Auth and the shared DB access layer are owned by one backend member; others must ask before changing them.
 
 ## Rules
 - Every database call goes through the data layer, which calls **stored procedures** in `database/procedures/`. No raw SQL strings scattered through controllers.
@@ -27,13 +27,13 @@ backend/
     auth/
     data/          # DB access layer: calls stored procedures
     modules/
-      booking/     # BE-1
-      wallet/      # BE-1
-      membership/  # BE-1
-      training/    # BE-2
-      attendance/  # BE-2
-      admin/       # BE-2
-      reports/     # BE-2
+      booking/     # booking/wallet/membership area
+      wallet/      # booking/wallet/membership area
+      membership/  # booking/wallet/membership area
+      training/    # training/admin area
+      attendance/  # training/admin area
+      admin/       # training/admin area
+      reports/     # training/admin area
   tests/
 ```
 
@@ -42,6 +42,6 @@ backend/
 - Connection string and JWT/session secret come from env only.
 
 ## Done means
-- Endpoint documented in `docs/API.md` (one line: method, path, role, purpose).
+- Endpoint documented in the API notes (one line: method, path, role, purpose).
 - Happy path and one failure path tested.
 - No direct DB access from any route handler.
