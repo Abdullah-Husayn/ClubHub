@@ -1,0 +1,344 @@
+.login-page {
+  min-height: 100vh;
+  width: 100%;
+  background-color: var(--bg-page);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  position: relative;
+  font-family: var(--font-en);
+}
+
+.login-page[dir='rtl'] {
+  font-family: var(--font-ar);
+}
+
+/* Top-corner Language Switcher */
+.lang-toggle-btn {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-lang);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  z-index: 10;
+}
+
+.login-page[dir='rtl'] .lang-toggle-btn {
+  right: auto;
+  left: 24px;
+}
+
+.lang-toggle-btn:hover {
+  border-color: var(--border-default);
+  background-color: #f9fafb;
+}
+
+/* Centered Login Card */
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  padding: 36px 32px 28px;
+}
+
+/* Brand Header */
+.brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.brand-logo {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  display: block;
+}
+
+.brand-name {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.login-header {
+  text-align: center;
+  margin-bottom: 26px;
+}
+
+.login-title {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.login-subtitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* API Credentials Error Banner */
+.auth-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 18px;
+  background-color: var(--bg-error-subtle);
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  border-radius: var(--radius-input);
+  color: var(--color-error);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+/* Form Layout */
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.form-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--text-primary);
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-input);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-input::placeholder {
+  color: var(--text-placeholder);
+}
+
+.form-input:hover:not(:disabled):not(.has-error) {
+  border-color: #9ca3af;
+}
+
+.form-input:focus:not(.has-error) {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--ring-focus);
+}
+
+.form-input.has-error {
+  border-color: var(--color-error);
+}
+
+.form-input.has-error:focus {
+  box-shadow: 0 0 0 3px var(--ring-error);
+}
+
+.form-input:disabled {
+  background-color: var(--bg-input-disabled);
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+
+/* Extra padding for Password Eye Toggle */
+.form-input.password-input {
+  padding-inline-end: 42px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  inset-inline-end: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.password-toggle-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  background-color: #f3f4f6;
+}
+
+.password-toggle-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.field-error-text {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-error);
+  line-height: 1.35;
+}
+
+/* Primary Submit Button (Default / Hover / Loading / Disabled) */
+.submit-btn {
+  margin-top: 4px;
+  width: 100%;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--color-primary);
+  color: var(--color-primary-text);
+  border: none;
+  border-radius: var(--radius-button);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.submit-btn:hover:not(:disabled) {
+  background-color: var(--color-primary-hover);
+}
+
+.submit-btn:disabled {
+  background-color: var(--color-primary-disabled);
+  cursor: not-allowed;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Card Footer */
+.login-footer {
+  margin-top: 22px;
+  text-align: center;
+}
+
+.signup-prompt {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.signup-link {
+  color: var(--text-link);
+  font-weight: 600;
+  text-decoration: none;
+  margin-inline-start: 4px;
+}
+
+.signup-link:hover {
+  text-decoration: underline;
+}
+
+.footer-divider {
+  height: 1px;
+  background-color: var(--border-card);
+  margin: 18px 0 14px;
+}
+
+.coach-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+/* Temporary Logged-In Preview Screen */
+.success-box {
+  text-align: center;
+  padding: 12px 0 4px;
+}
+
+.success-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background-color: #dcfce7;
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+/* Mobile Layout (Matches Figma Mobile Frames) */
+@media (max-width: 480px) {
+  .login-page {
+    padding: 68px 16px 24px;
+    justify-content: flex-start;
+  }
+
+  .lang-toggle-btn {
+    top: 16px;
+    right: 16px;
+  }
+
+  .login-page[dir='rtl'] .lang-toggle-btn {
+    right: auto;
+    left: 16px;
+  }
+
+  .login-card {
+    padding: 28px 20px 24px;
+  }
+}
