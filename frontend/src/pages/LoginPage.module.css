@@ -1,0 +1,259 @@
+/*
+ * src/pages/LoginPage.module.css
+ * Scoped styles for LoginPage.jsx.
+ * Design goals: centered card, clear labels, visible focus states,
+ *               disabled state, readable error colours, mobile-first.
+ */
+
+/* -------------------------------------------------------------------------
+   Full-screen centering wrapper
+   ------------------------------------------------------------------------- */
+.page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f0f4f8;
+  /* 16 px side padding prevents horizontal scroll on narrow phones */
+  padding: 1rem;
+}
+
+/* -------------------------------------------------------------------------
+   Card
+   ------------------------------------------------------------------------- */
+.card {
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+  padding: 2.5rem 2rem;
+  width: 100%;
+  max-width: 420px;
+}
+
+/* -------------------------------------------------------------------------
+   Header
+   ------------------------------------------------------------------------- */
+.header {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.logo {
+  font-size: 2.5rem;
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+.title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #1a202c;
+  margin: 0;
+}
+
+.subtitle {
+  margin-top: 0.25rem;
+  font-size: 0.95rem;
+  color: #718096;
+}
+
+/* -------------------------------------------------------------------------
+   Form layout
+   ------------------------------------------------------------------------- */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* -------------------------------------------------------------------------
+   Individual field
+   ------------------------------------------------------------------------- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #2d3748;
+}
+
+.input {
+  width: 100%;
+  padding: 0.65rem 0.875rem;
+  font-size: 1rem;
+  border: 1.5px solid #cbd5e0;
+  border-radius: 8px;
+  background: #fff;
+  color: #1a202c;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  outline: none;
+}
+
+/* Visible focus ring — meets WCAG 2.1 AA */
+.input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+}
+
+/* Error state border */
+.inputError {
+  border-color: #c53030;
+}
+
+.inputError:focus {
+  border-color: #c53030;
+  box-shadow: 0 0 0 3px rgba(197, 48, 48, 0.2);
+}
+
+/* Disabled state */
+.input:disabled {
+  background: #f7fafc;
+  color: #a0aec0;
+  cursor: not-allowed;
+}
+
+/* -------------------------------------------------------------------------
+   Password row (input + toggle button side-by-side)
+   ------------------------------------------------------------------------- */
+.passwordWrapper {
+  display: flex;
+  align-items: stretch;
+  border: 1.5px solid #cbd5e0;
+  border-radius: 8px;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* Remove individual border so the wrapper acts as one control */
+.passwordWrapper .input {
+  border: none;
+  border-radius: 0;
+  flex: 1;
+  outline: none;
+  box-shadow: none;
+}
+
+.passwordWrapper:focus-within {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+}
+
+.togglePassword {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.75rem;
+  background: #f7fafc;
+  border: none;
+  border-left: 1.5px solid #cbd5e0;
+  cursor: pointer;
+  font-size: 1rem;
+  color: #718096;
+  transition: background 0.15s ease;
+  /* Ensure the emoji is not read as text by screen readers */
+  aria-hidden: true;
+}
+
+.togglePassword:hover {
+  background: #edf2f7;
+  color: #2d3748;
+}
+
+.togglePassword:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}
+
+/* -------------------------------------------------------------------------
+   Error messages
+   ------------------------------------------------------------------------- */
+/* Below an individual field */
+.fieldError {
+  font-size: 0.82rem;
+  color: #c53030;
+  font-weight: 500;
+}
+
+/* Global server error — slightly larger, full width */
+.serverError {
+  font-size: 0.88rem;
+  color: #9b2c2c;
+  background: #fff5f5;
+  border: 1px solid #feb2b2;
+  border-radius: 6px;
+  padding: 0.65rem 0.875rem;
+  margin: 0;
+}
+
+/* -------------------------------------------------------------------------
+   Submit button
+   ------------------------------------------------------------------------- */
+.submitButton {
+  width: 100%;
+  padding: 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #fff;
+  background: #2563eb;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+  margin-top: 0.25rem;
+}
+
+.submitButton:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.submitButton:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+/* Disabled / loading state */
+.submitButton:disabled {
+  background: #93c5fd;
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+
+/* -------------------------------------------------------------------------
+   Footer
+   ------------------------------------------------------------------------- */
+.footer {
+  text-align: center;
+  margin-top: 1.75rem;
+  font-size: 0.9rem;
+  color: #718096;
+}
+
+.link {
+  color: #2563eb;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* -------------------------------------------------------------------------
+   Responsive — phones (< 480 px)
+   16 px side padding via .page; card uses full available width
+   ------------------------------------------------------------------------- */
+@media (max-width: 480px) {
+  .card {
+    padding: 2rem 1.25rem;
+    border-radius: 10px;
+    box-shadow: none;
+  }
+
+  .title {
+    font-size: 1.5rem;
+  }
+}
