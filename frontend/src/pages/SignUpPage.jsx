@@ -22,6 +22,11 @@ const COPY = {
         roleCoach: "Coach",
         passwordLabel: "Password",
         passwordPlaceholder: "Min 8 characters",
+        passwordStrength: "Password strength",
+        strengthWeak: "Weak",
+        strengthFair: "Fair",
+        strengthStrong: "Strong",
+        passwordTips: "Use 8+ characters with a mix of letters, numbers, and symbols.",
         confirmPasswordLabel: "Confirm password",
         confirmPasswordPlaceholder: "Re-enter your password",
         showPasswordAria: "Show password",
@@ -31,6 +36,7 @@ const COPY = {
         haveAccount: "Already have an account?",
         logIn: "Log in",
         coachNote: "Coach accounts are activated after an admin accepts them",
+        termsText: "I agree to the Terms of Service and Privacy Policy.",
         errors: {
             fullNameRequired: "Enter your full name",
             usernameRequired: "Enter a username",
@@ -42,6 +48,7 @@ const COPY = {
             passwordTooShort: "Password must be at least 8 characters",
             confirmPasswordRequired: "Please confirm your password",
             passwordMismatch: "Passwords do not match",
+            termsRequired: "Please agree to the Terms of Service and Privacy Policy",
             emailTaken: "An account with this email already exists",
             usernameTaken: "This username is already taken",
             serverError: "Unable to connect to the server. Please try again.",
@@ -76,6 +83,11 @@ const COPY = {
         roleCoach: "مدرب",
         passwordLabel: "كلمة المرور",
         passwordPlaceholder: "8 أحرف على الأقل",
+        passwordStrength: "قوة كلمة المرور",
+        strengthWeak: "ضعيفة",
+        strengthFair: "متوسطة",
+        strengthStrong: "قوية",
+        passwordTips: "استخدم 8 أحرف أو أكثر، مع مزيج من الحروف والأرقام والرموز.",
         confirmPasswordLabel: "تأكيد كلمة المرور",
         confirmPasswordPlaceholder: "أعد إدخال كلمة المرور",
         showPasswordAria: "إظهار كلمة المرور",
@@ -85,6 +97,7 @@ const COPY = {
         haveAccount: "لديك حساب بالفعل؟",
         logIn: "تسجيل الدخول",
         coachNote: "تُفعّل حسابات المدربين بعد موافقة أحد المشرفين",
+        termsText: "أوافق على شروط الخدمة وسياسة الخصوصية.",
         errors: {
             fullNameRequired: "أدخل اسمك الكامل",
             usernameRequired: "أدخل اسم المستخدم",
@@ -96,6 +109,7 @@ const COPY = {
             passwordTooShort: "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل",
             confirmPasswordRequired: "يرجى تأكيد كلمة المرور",
             passwordMismatch: "كلمتا المرور غير متطابقتين",
+            termsRequired: "يرجى الموافقة على شروط الخدمة وسياسة الخصوصية",
             emailTaken: "يوجد حساب بهذا البريد الإلكتروني بالفعل",
             usernameTaken: "اسم المستخدم هذا مستخدم بالفعل",
             serverError: "تعذر الاتصال بالخادم. يرجى المحاولة مرة أخرى.",
@@ -151,6 +165,7 @@ function validate(fields) {
     else if (fields.password.length < 8) errs.password = "passwordTooShort";
     if (!fields.confirmPassword)   errs.confirmPassword = "confirmPasswordRequired";
     else if (fields.password !== fields.confirmPassword) errs.confirmPassword = "passwordMismatch";
+    if (!fields.termsAccepted) errs.termsAccepted = "termsRequired";
     return errs;
 }
 
@@ -163,6 +178,7 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
         role: "member",
         password: "",
         confirmPassword: "",
+        termsAccepted: false,
     });
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -173,6 +189,12 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
 
     const t = COPY[lang];
     const isRtl = lang === "ar";
+    const passwordStrength = fields.password.length === 0 ? 0 : Math.min(3,
+        (fields.password.length >= 8 ? 1 : 0) +
+        (/[A-Za-z]/.test(fields.password) && /\d/.test(fields.password) ? 1 : 0) +
+        (/[^A-Za-z0-9]/.test(fields.password) ? 1 : 0)
+    );
+    const strengthLabel = ["", t.strengthWeak, t.strengthFair, t.strengthStrong][passwordStrength];
 
     const handleChange = (name) => (e) => {
         setFields((prev) => ({ ...prev, [name]: e.target.value }));
@@ -368,6 +390,18 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
                         {fieldErrors.password && (
                             <p className="field-error-text" role="alert">{t.errors[fieldErrors.password]}</p>
                         )}
+                        <div className="password-strength" aria-live="polite">
+                            <div className="password-strength-heading">
+                                <span>{t.passwordStrength}</span>
+                                {strengthLabel && <strong className={`strength-label strength-${passwordStrength}`}>{strengthLabel}</strong>}
+                            </div>
+                            <div className="password-strength-meter" aria-hidden="true">
+                                {[1, 2, 3].map((level) => (
+                                    <span key={level} className={level <= passwordStrength ? `strength-fill strength-fill-${passwordStrength}` : ""} />
+                                ))}
+                            </div>
+                            <p>{t.passwordTips}</p>
+                        </div>
                     </div>
 
                     {/* Confirm Password */}
@@ -389,6 +423,21 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
                         </div>
                         {fieldErrors.confirmPassword && (
                             <p className="field-error-text" role="alert">{t.errors[fieldErrors.confirmPassword]}</p>
+                        )}
+                    </div>
+
+                    <div className="terms-group">
+                        <label className={`terms-label ${fieldErrors.termsAccepted ? "terms-label--error" : ""}`}>
+                            <input type="checkbox" checked={fields.termsAccepted}
+                                onChange={(e) => {
+                                    setFields((prev) => ({ ...prev, termsAccepted: e.target.checked }));
+                                    if (fieldErrors.termsAccepted) setFieldErrors((prev) => ({ ...prev, termsAccepted: "" }));
+                                }}
+                                disabled={isLoading} aria-invalid={Boolean(fieldErrors.termsAccepted)} />
+                            <span>{t.termsText}</span>
+                        </label>
+                        {fieldErrors.termsAccepted && (
+                            <p className="field-error-text" role="alert">{t.errors[fieldErrors.termsAccepted]}</p>
                         )}
                     </div>
 

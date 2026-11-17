@@ -1,35 +1,19 @@
 import { useState, useRef, useEffect } from "react";
+import { countries as countryData } from "countries-list";
+import "flag-icons/css/flag-icons.min.css";
 
-// ── Country list (flag emoji + dial code + name in EN + AR) ──────────────────
-export const COUNTRIES = [
-    { code: "EG", dial: "+20",  flag: "🇪🇬", en: "Egypt",        ar: "مصر" },
-    { code: "JO", dial: "+962", flag: "🇯🇴", en: "Jordan",       ar: "الأردن" },
-    { code: "SA", dial: "+966", flag: "🇸🇦", en: "Saudi Arabia", ar: "السعودية" },
-    { code: "AE", dial: "+971", flag: "🇦🇪", en: "UAE",          ar: "الإمارات" },
-    { code: "KW", dial: "+965", flag: "🇰🇼", en: "Kuwait",       ar: "الكويت" },
-    { code: "QA", dial: "+974", flag: "🇶🇦", en: "Qatar",        ar: "قطر" },
-    { code: "BH", dial: "+973", flag: "🇧🇭", en: "Bahrain",      ar: "البحرين" },
-    { code: "OM", dial: "+968", flag: "🇴🇲", en: "Oman",         ar: "عُمان" },
-    { code: "LB", dial: "+961", flag: "🇱🇧", en: "Lebanon",      ar: "لبنان" },
-    { code: "SY", dial: "+963", flag: "🇸🇾", en: "Syria",        ar: "سوريا" },
-    { code: "IQ", dial: "+964", flag: "🇮🇶", en: "Iraq",         ar: "العراق" },
-    { code: "PS", dial: "+970", flag: "🇵🇸", en: "Palestine",    ar: "فلسطين" },
-    { code: "YE", dial: "+967", flag: "🇾🇪", en: "Yemen",        ar: "اليمن" },
-    { code: "LY", dial: "+218", flag: "🇱🇾", en: "Libya",        ar: "ليبيا" },
-    { code: "TN", dial: "+216", flag: "🇹🇳", en: "Tunisia",      ar: "تونس" },
-    { code: "MA", dial: "+212", flag: "🇲🇦", en: "Morocco",      ar: "المغرب" },
-    { code: "DZ", dial: "+213", flag: "🇩🇿", en: "Algeria",      ar: "الجزائر" },
-    { code: "SD", dial: "+249", flag: "🇸🇩", en: "Sudan",        ar: "السودان" },
-    { code: "SO", dial: "+252", flag: "🇸🇴", en: "Somalia",      ar: "الصومال" },
-    { code: "MR", dial: "+222", flag: "🇲🇷", en: "Mauritania",   ar: "موريتانيا" },
-    { code: "TR", dial: "+90",  flag: "🇹🇷", en: "Turkey",       ar: "تركيا" },
-    { code: "US", dial: "+1",   flag: "🇺🇸", en: "USA",          ar: "أمريكا" },
-    { code: "GB", dial: "+44",  flag: "🇬🇧", en: "UK",           ar: "بريطانيا" },
-    { code: "DE", dial: "+49",  flag: "🇩🇪", en: "Germany",      ar: "ألمانيا" },
-    { code: "FR", dial: "+33",  flag: "🇫🇷", en: "France",       ar: "فرنسا" },
-    { code: "IN", dial: "+91",  flag: "🇮🇳", en: "India",        ar: "الهند" },
-    { code: "PK", dial: "+92",  flag: "🇵🇰", en: "Pakistan",     ar: "باكستان" },
-];
+const arabicNames = new Intl.DisplayNames(["ar"], { type: "region" });
+
+// Full ISO country and territory list, including calling codes and flags.
+export const COUNTRIES = Object.entries(countryData)
+    .filter(([, country]) => country.phone?.length)
+    .map(([code, country]) => ({
+        code,
+        dial: `+${country.phone[0]}`,
+        en: country.name,
+        ar: arabicNames.of(code),
+    }))
+    .sort((a, b) => a.code === "EG" ? -1 : b.code === "EG" ? 1 : a.en.localeCompare(b.en));
 
 /**
  * @param {{
@@ -121,7 +105,7 @@ export default function PhoneInput({
                 aria-expanded={open}
                 tabIndex={0}
             >
-                <span className="phone-flag">{selectedCountry.flag}</span>
+                <span className={`phone-flag fi fi-${selectedCountry.code.toLowerCase()}`} aria-label={`${selectedCountry.en} flag`} role="img" />
                 <span className="phone-dial">{selectedCountry.dial}</span>
                 <svg
                     className={`phone-chevron ${open ? "phone-chevron--up" : ""}`}
@@ -185,7 +169,7 @@ export default function PhoneInput({
                                     onKeyDown={(e) => e.key === "Enter" && handleSelect(c)}
                                     tabIndex={0}
                                 >
-                                    <span className="phone-flag">{c.flag}</span>
+                                    <span className={`phone-flag fi fi-${c.code.toLowerCase()}`} aria-label={`${lang === "ar" ? c.ar : c.en} flag`} role="img" />
                                     <span className="phone-country-name">
                                         {lang === "ar" ? c.ar : c.en}
                                     </span>
