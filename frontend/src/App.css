@@ -342,3 +342,345 @@
     padding: 28px 20px 24px;
   }
 }
+
+
+/* ── Sign-Up page extras ─────────────────────────────────────────── */
+
+/* Allow the signup card to grow taller than the login card */
+.signup-card {
+  max-width: 440px;
+}
+
+/* Scroll on very short screens */
+.signup-page {
+  justify-content: flex-start;
+  padding-top: 48px;
+  padding-bottom: 48px;
+}
+
+@media (min-height: 820px) {
+  .signup-page {
+    justify-content: center;
+  }
+}
+
+/* Role radio pill selector */
+.role-selector {
+  display: flex;
+  gap: 10px;
+}
+
+.role-option {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-input);
+  background-color: var(--bg-input);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+  user-select: none;
+}
+
+.role-option:hover {
+  border-color: #9ca3af;
+  color: var(--text-primary);
+}
+
+.role-option--active {
+  border-color: var(--color-primary);
+  background-color: #f0fdf4;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+/* Visually hide the actual radio button */
+.role-radio {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+
+/* ── Phone Input with Country Code Picker ───────────────────────── */
+
+.phone-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+}
+
+/* Country trigger button (left side of the input row) */
+.phone-country-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 44px;
+  padding: 0 10px;
+  background-color: #f9fafb;
+  border: 1px solid var(--border-default);
+  border-right: none;
+  border-radius: var(--radius-input) 0 0 var(--radius-input);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.phone-country-btn:hover:not(:disabled) {
+  background-color: #f3f4f6;
+  border-color: #9ca3af;
+}
+
+.phone-country-btn--open {
+  border-color: var(--border-focus);
+  background-color: #f0fdf4;
+}
+
+.phone-country-btn.has-error {
+  border-color: var(--color-error);
+}
+
+.phone-country-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.phone-flag {
+  width: 22px;
+  height: 16px;
+  flex: 0 0 auto;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(17, 24, 39, 0.12);
+}
+
+.phone-dial {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  min-width: 32px;
+}
+
+.phone-chevron {
+  color: var(--text-secondary);
+  transition: transform 0.18s ease;
+}
+
+.phone-chevron--up {
+  transform: rotate(180deg);
+}
+
+/* Number input (right side) */
+.phone-number-input {
+  border-radius: 0 var(--radius-input) var(--radius-input) 0 !important;
+  flex: 1;
+}
+
+.phone-number-input:focus:not(.has-error) {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--ring-focus);
+  position: relative;
+  z-index: 1;
+}
+
+/* Make the country button's border match focus */
+.phone-number-input:focus ~ .phone-country-btn,
+.phone-input-wrapper:focus-within .phone-country-btn:not(.phone-country-btn--open) {
+  border-color: var(--border-focus);
+}
+
+/* Dropdown panel */
+.phone-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 100;
+  width: 280px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-input);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+  animation: dropdownFadeIn 0.12s ease;
+}
+
+@keyframes dropdownFadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Search bar inside dropdown */
+.phone-search-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-card);
+}
+
+.phone-search-icon {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.phone-search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+  background: transparent;
+}
+
+.phone-search-input::placeholder {
+  color: var(--text-placeholder);
+}
+
+/* Scrollable country list */
+.phone-country-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.phone-country-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-primary);
+  transition: background-color 0.1s ease;
+}
+
+.phone-country-item:hover {
+  background-color: #f9fafb;
+}
+
+.phone-country-item--active {
+  background-color: #f0fdf4;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.phone-country-name {
+  flex: 1;
+}
+
+.phone-country-dial {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.phone-country-item--active .phone-country-dial {
+  color: var(--color-primary);
+}
+
+.phone-no-results {
+  padding: 14px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* ── Coach Pending Banner ────────────────────────────────────────── */
+.auth-warning-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 18px;
+  background-color: #fffbeb;
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  border-radius: var(--radius-input);
+  color: #92400e;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.password-strength {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.password-strength-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.strength-label { font-size: 11px; }
+.strength-1 { color: #dc2626; }
+.strength-2 { color: #b45309; }
+.strength-3 { color: #15803d; }
+
+.password-strength-meter {
+  display: flex;
+  gap: 4px;
+}
+
+.password-strength-meter span {
+  height: 4px;
+  flex: 1;
+  border-radius: 999px;
+  background: #e5e7eb;
+}
+
+.password-strength-meter .strength-fill-1 { background: #dc2626; }
+.password-strength-meter .strength-fill-2 { background: #f59e0b; }
+.password-strength-meter .strength-fill-3 { background: #15803d; }
+
+.password-strength p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.terms-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: -2px;
+}
+
+.terms-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.terms-label input {
+  width: 16px;
+  height: 16px;
+  margin: 1px 0 0;
+  flex: 0 0 auto;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.terms-label--error { color: var(--color-error); }
