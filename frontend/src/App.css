@@ -684,3 +684,187 @@
 }
 
 .terms-label--error { color: var(--color-error); }
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   ANIMATED BACKGROUND
+   ═══════════════════════════════════════════════════════════════════ */
+
+.bg-anim {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(135deg, #f0fdf4 0%, #f4f7f5 50%, #ecfdf5 100%);
+}
+
+/* The card and controls sit above the background */
+.login-card,
+.lang-toggle-btn {
+  position: relative;
+  z-index: 1;
+}
+
+/* Soft gradient blobs */
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.45;
+}
+
+.blob-1 {
+  width: 520px;
+  height: 520px;
+  background: radial-gradient(circle, rgba(21,128,61,0.18) 0%, transparent 70%);
+  top: -120px;
+  left: -100px;
+  animation: blobDrift1 18s ease-in-out infinite alternate;
+}
+
+.blob-2 {
+  width: 400px;
+  height: 400px;
+  background: radial-gradient(circle, rgba(74,222,128,0.14) 0%, transparent 70%);
+  bottom: -80px;
+  right: -60px;
+  animation: blobDrift2 22s ease-in-out infinite alternate;
+}
+
+.blob-3 {
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle, rgba(21,128,61,0.10) 0%, transparent 70%);
+  top: 40%;
+  left: 55%;
+  animation: blobDrift3 26s ease-in-out infinite alternate;
+}
+
+@keyframes blobDrift1 {
+  from { transform: translate(0, 0) scale(1); }
+  to   { transform: translate(60px, 80px) scale(1.08); }
+}
+@keyframes blobDrift2 {
+  from { transform: translate(0, 0) scale(1); }
+  to   { transform: translate(-50px, -60px) scale(1.12); }
+}
+@keyframes blobDrift3 {
+  from { transform: translate(0, 0) scale(1); }
+  to   { transform: translate(40px, -50px) scale(0.92); }
+}
+
+/* SVG background layer */
+.bg-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Floating sport icon text nodes */
+.bg-icon {
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif;
+  opacity: 0.18;
+  transform-origin: center;
+}
+
+.fi-1 { animation: floatA 14s ease-in-out infinite; }
+.fi-2 { animation: floatB 17s ease-in-out infinite; }
+.fi-3 { animation: floatA 19s ease-in-out infinite reverse; }
+.fi-4 { animation: floatC 13s ease-in-out infinite; }
+.fi-5 { animation: floatB 21s ease-in-out infinite reverse; }
+.fi-6 { animation: floatC 16s ease-in-out infinite; }
+.fi-7 { animation: floatA 20s ease-in-out infinite; }
+.fi-8 { animation: floatB 15s ease-in-out infinite; }
+
+@keyframes floatA {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  33%       { transform: translateY(-18px) rotate(6deg); }
+  66%       { transform: translateY(10px) rotate(-4deg); }
+}
+@keyframes floatB {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  40%       { transform: translateY(14px) rotate(-8deg); }
+  70%       { transform: translateY(-12px) rotate(5deg); }
+}
+@keyframes floatC {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50%       { transform: translateY(-16px) scale(1.06); }
+}
+
+/* Pulsing rings */
+.ring {
+  transform-origin: center;
+}
+.r1 { animation: ringPulse 10s ease-in-out infinite; }
+.r2 { animation: ringPulse 13s ease-in-out infinite reverse; }
+.r3 { animation: ringPulse 8s  ease-in-out infinite; }
+
+@keyframes ringPulse {
+  0%, 100% { opacity: 0.5; transform: scale(1); }
+  50%       { opacity: 1;   transform: scale(1.08); }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   FIRST + LAST NAME SIDE-BY-SIDE ROW
+   ═══════════════════════════════════════════════════════════════════ */
+
+.form-row-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 360px) {
+  .form-row-two {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   SPORT SELECT (coach only)
+   ═══════════════════════════════════════════════════════════════════ */
+
+.sport-field {
+  animation: slideDown 0.22s ease;
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.select-wrapper {
+  position: relative;
+}
+
+.form-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-inline-end: 36px;
+  cursor: pointer;
+  background-color: var(--bg-input);
+}
+
+.form-select:focus:not(.has-error) {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--ring-focus);
+}
+
+.select-chevron {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--text-secondary);
+}
+
+/* Pending badge (amber/yellow variant of success badge) */
+.pending-badge {
+  background-color: #fef3c7;
+  color: #92400e;
+}

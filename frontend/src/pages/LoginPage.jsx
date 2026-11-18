@@ -1,6 +1,7 @@
 import { useState } from "react";
 import logo from "../assets/logo.svg";
 import { loginUser } from "../services/authApi";
+import AnimatedBackground from "../components/AnimatedBackground";
 
 const COPY = {
     en: {
@@ -148,6 +149,7 @@ export default function LoginPage({ onNavigateSignUp, lang, onToggleLang }) {
 
     return (
         <main className="login-page" dir={isRtl ? "rtl" : "ltr"} lang={lang}>
+            <AnimatedBackground />
             <button type="button" className="lang-toggle-btn" onClick={onToggleLang}>
                 {t.langButton}
             </button>
