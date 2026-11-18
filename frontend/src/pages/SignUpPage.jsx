@@ -4,20 +4,16 @@ import { registerUser } from "../services/authApi";
 import PhoneInput from "../components/PhoneInput";
 import AnimatedBackground from "../components/AnimatedBackground";
 
-/* ── Sports list ──────────────────────────────────────────────────── */
+/* ── Sports with courts only ──────────────────────────────────────── */
 const SPORTS = [
-    { value: "football",    en: "Football ⚽",      ar: "كرة القدم ⚽" },
-    { value: "basketball",  en: "Basketball 🏀",    ar: "كرة السلة 🏀" },
-    { value: "tennis",      en: "Tennis 🎾",        ar: "التنس 🎾" },
-    { value: "padel",       en: "Padel 🏓",         ar: "البادل 🏓" },
-    { value: "swimming",    en: "Swimming 🏊",      ar: "السباحة 🏊" },
-    { value: "volleyball",  en: "Volleyball 🏐",    ar: "الكرة الطائرة 🏐" },
-    { value: "badminton",   en: "Badminton 🏸",     ar: "الريشة الطائرة 🏸" },
-    { value: "squash",      en: "Squash 🟡",        ar: "الاسكواش 🟡" },
-    { value: "boxing",      en: "Boxing 🥊",        ar: "الملاكمة 🥊" },
-    { value: "yoga",        en: "Yoga 🧘",          ar: "اليوغا 🧘" },
-    { value: "athletics",   en: "Athletics 🏃",     ar: "ألعاب القوى 🏃" },
-    { value: "cycling",     en: "Cycling 🚴",       ar: "ركوب الدراجات 🚴" },
+    { value: "football",    en: "Football ⚽",           ar: "كرة القدم ⚽" },
+    { value: "basketball",  en: "Basketball 🏀",         ar: "كرة السلة 🏀" },
+    { value: "tennis",      en: "Tennis 🎾",             ar: "التنس 🎾" },
+    { value: "padel",       en: "Padel 🏓",              ar: "البادل 🏓" },
+    { value: "volleyball",  en: "Volleyball 🏐",         ar: "الكرة الطائرة 🏐" },
+    { value: "badminton",   en: "Badminton 🏸",          ar: "الريشة الطائرة 🏸" },
+    { value: "squash",      en: "Squash 🟡",             ar: "الاسكواش 🟡" },
+    { value: "futsal",      en: "Futsal (Indoor) ⚽",    ar: "فوتسال (داخلي) ⚽" },
 ];
 
 /* ── i18n copy ────────────────────────────────────────────────────── */
@@ -201,7 +197,7 @@ function validate(fields) {
 }
 
 /* ── Component ──────────────────────────────────────────────────────── */
-export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
+export default function SignUpPage({ onNavigateLogin, lang, onToggleLang, darkMode, onToggleDark }) {
     const [fields, setFields] = useState({
         firstName: "",
         lastName: "",
@@ -281,6 +277,10 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
             <main className="login-page signup-page" dir={isRtl ? "rtl" : "ltr"} lang={lang}>
                 <AnimatedBackground />
                 <button type="button" className="lang-toggle-btn" onClick={onToggleLang}>{t.langButton}</button>
+                <button type="button" className="dark-toggle-btn" onClick={onToggleDark}
+                    aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}>
+                    {darkMode ? "☀️" : "🌙"}
+                </button>
                 <section className="login-card signup-card" aria-labelledby="result-heading">
                     <div className="brand-row">
                         <img src={logo} alt="ClubHub logo" className="brand-logo" />
@@ -310,6 +310,10 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
         <main className="login-page signup-page" dir={isRtl ? "rtl" : "ltr"} lang={lang}>
             <AnimatedBackground />
             <button type="button" className="lang-toggle-btn" onClick={onToggleLang}>{t.langButton}</button>
+            <button type="button" className="dark-toggle-btn" onClick={onToggleDark}
+                aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}>
+                {darkMode ? "☀️" : "🌙"}
+            </button>
 
             <section className="login-card signup-card" aria-labelledby="signup-heading">
                 <div className="brand-row">

@@ -87,7 +87,7 @@ function EyeOffIcon() {
     );
 }
 
-export default function LoginPage({ onNavigateSignUp, lang, onToggleLang }) {
+export default function LoginPage({ onNavigateSignUp, lang, onToggleLang, darkMode, onToggleDark }) {
     const [identifier, setIdentifier] = useState("");
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
@@ -152,6 +152,10 @@ export default function LoginPage({ onNavigateSignUp, lang, onToggleLang }) {
             <AnimatedBackground />
             <button type="button" className="lang-toggle-btn" onClick={onToggleLang}>
                 {t.langButton}
+            </button>
+            <button type="button" className="dark-toggle-btn" onClick={onToggleDark}
+                aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}>
+                {darkMode ? "☀️" : "🌙"}
             </button>
 
             <section className="login-card" aria-labelledby="login-heading">

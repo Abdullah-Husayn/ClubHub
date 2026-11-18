@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
 
+/* ── Light mode (default) ───────────────────────────────────────── */
 :root {
   /* Page & Card Surfaces */
   --bg-page: #f4f7f5;
@@ -41,6 +42,47 @@
   /* Typography */
   --font-en: 'Inter', system-ui, -apple-system, sans-serif;
   --font-ar: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+
+  /* Dark mode toggle icon */
+  --dm-icon: "🌙";
+}
+
+/* ── Dark mode ──────────────────────────────────────────────────── */
+html.dark {
+  /* Page & Card Surfaces */
+  --bg-page: #0f172a;
+  --bg-card: #1e293b;
+  --bg-input: #0f172a;
+  --bg-input-disabled: #1e293b;
+
+  /* Brand colors stay green but lighter */
+  --color-primary: #4ade80;
+  --color-primary-hover: #22c55e;
+  --color-primary-disabled: #166534;
+  --color-primary-text: #0f172a;
+
+  /* Text */
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-placeholder: #475569;
+  --text-link: #4ade80;
+
+  /* Borders & Focus */
+  --border-default: #334155;
+  --border-card: #1e293b;
+  --border-focus: #4ade80;
+  --ring-focus: rgba(74, 222, 128, 0.18);
+
+  /* Error */
+  --color-error: #f87171;
+  --bg-error-subtle: #2d1515;
+  --ring-error: rgba(248, 113, 113, 0.18);
+
+  /* Shadows */
+  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.4);
+  --shadow-lang: 0 1px 4px rgba(0, 0, 0, 0.3);
+
+  --dm-icon: "☀️";
 }
 
 *,
@@ -60,4 +102,5 @@ body,
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.25s ease, color 0.2s ease;
 }

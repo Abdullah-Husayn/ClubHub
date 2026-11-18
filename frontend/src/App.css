@@ -699,11 +699,15 @@
   background: linear-gradient(135deg, #f0fdf4 0%, #f4f7f5 50%, #ecfdf5 100%);
 }
 
-/* The card and controls sit above the background */
-.login-card,
-.lang-toggle-btn {
+/* The card sits above the animated background */
+.login-card {
   position: relative;
   z-index: 1;
+}
+/* lang & dark-mode buttons are already fixed-positioned — just ensure z-index */
+.lang-toggle-btn,
+.dark-toggle-btn {
+  z-index: 11;
 }
 
 /* Soft gradient blobs */
@@ -867,4 +871,123 @@
 .pending-badge {
   background-color: #fef3c7;
   color: #92400e;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════
+   DARK MODE — component overrides
+   ═══════════════════════════════════════════════════════════════════ */
+
+html.dark .lang-toggle-btn:hover,
+html.dark .dark-toggle-btn:hover {
+  background-color: #334155;
+}
+
+html.dark .phone-country-btn {
+  background-color: #1e293b;
+}
+html.dark .phone-country-btn:hover:not(:disabled) {
+  background-color: #334155;
+  border-color: #475569;
+}
+
+html.dark .phone-dropdown {
+  background: #1e293b;
+  border-color: #334155;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+}
+html.dark .phone-country-item:hover {
+  background-color: #0f172a;
+}
+html.dark .phone-country-item--active {
+  background-color: #052e16;
+}
+
+html.dark .role-option {
+  background-color: var(--bg-input);
+}
+html.dark .role-option--active {
+  background-color: #052e16;
+}
+
+html.dark .password-toggle-btn:hover:not(:disabled) {
+  background-color: #334155;
+}
+
+html.dark .form-select {
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+}
+
+html.dark .success-badge {
+  background-color: #052e16;
+  color: var(--color-primary);
+}
+
+html.dark .pending-badge {
+  background-color: #2d1b00;
+  color: #fbbf24;
+}
+
+html.dark .bg-anim {
+  background: linear-gradient(135deg, #0a1628 0%, #0f172a 50%, #071a10 100%);
+}
+
+html.dark .blob-1 {
+  background: radial-gradient(circle, rgba(74,222,128,0.12) 0%, transparent 70%);
+}
+html.dark .blob-2 {
+  background: radial-gradient(circle, rgba(21,128,61,0.10) 0%, transparent 70%);
+}
+html.dark .blob-3 {
+  background: radial-gradient(circle, rgba(74,222,128,0.07) 0%, transparent 70%);
+}
+
+/* ── Dark Mode Toggle Button ──────────────────────────────────────── */
+.dark-toggle-btn {
+  position: fixed;
+  top: 20px;
+  left: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-card);
+  border-radius: 50%;
+  box-shadow: var(--shadow-lang);
+  font-size: 17px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease,
+              transform 0.2s ease;
+  z-index: 11;
+}
+
+.dark-toggle-btn:hover {
+  border-color: var(--border-default);
+  transform: rotate(20deg);
+}
+
+/* RTL: flip positions of both buttons */
+.login-page[dir='rtl'] .dark-toggle-btn {
+  left: auto;
+  right: 24px;
+}
+.login-page[dir='rtl'] .lang-toggle-btn {
+  right: auto;
+  left: 24px;
+}
+
+/* Make sure lang button returns to right on LTR */
+.login-page[dir='ltr'] .lang-toggle-btn {
+  right: 24px;
+  left: auto;
+}
+
+@media (max-width: 480px) {
+  .dark-toggle-btn { top: 16px; left: 16px; }
+  .login-page[dir='rtl'] .dark-toggle-btn { left: auto; right: 16px; }
 }
