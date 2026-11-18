@@ -11,8 +11,16 @@ const mockUsers = [
         username: "alex",
         password: "ClubHub2026",
         role: "member",
-        status: "active",   // members are active immediately
+        status: "active",
         fullName: "Alex Johnson",
+    },
+    {
+        email: "coach@clubhub.com",
+        username: "coach",
+        password: "Coach2026",
+        role: "coach",
+        status: "active",   // pre-approved demo coach account
+        fullName: "Ahmed Khaled",
     },
 ];
 

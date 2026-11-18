@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
 import LoginPage from "./pages/LoginPage";
 import SignUpPage from "./pages/SignUpPage";
+import CoachDashboard from "./pages/coach/CoachDashboard";
 import "./App.css";
 
 export default function App() {
-    const [page, setPage]       = useState("login");   // "login" | "signup"
-    const [lang, setLang]       = useState("en");
+    const [page, setPage]         = useState("login"); // "login" | "signup" | "coach"
+    const [loggedUser, setLoggedUser] = useState(null);
+    const [lang, setLang]         = useState("en");
     const [darkMode, setDarkMode] = useState(
         () => window.matchMedia("(prefers-color-scheme: dark)").matches
     );
@@ -15,13 +17,43 @@ export default function App() {
         document.documentElement.classList.toggle("dark", darkMode);
     }, [darkMode]);
 
-    const toggleLang    = () => setLang((p) => (p === "en" ? "ar" : "en"));
-    const toggleDark    = () => setDarkMode((p) => !p);
+    const toggleLang = () => setLang((p) => (p === "en" ? "ar" : "en"));
+    const toggleDark = () => setDarkMode((p) => !p);
+
+    const handleLoginSuccess = (user) => {
+        setLoggedUser(user);
+        if (user.role === "coach") {
+            setPage("coach");
+        } else {
+            // member / admin → will route to their own dashboards later
+            setPage("login"); // placeholder
+        }
+    };
+
+    const handleLogout = () => {
+        setLoggedUser(null);
+        setPage("login");
+    };
 
     const sharedProps = { lang, onToggleLang: toggleLang, darkMode, onToggleDark: toggleDark };
 
+    if (page === "coach") {
+        return (
+            <CoachDashboard
+                user={loggedUser}
+                onLogout={handleLogout}
+                {...sharedProps}
+            />
+        );
+    }
     if (page === "signup") {
         return <SignUpPage onNavigateLogin={() => setPage("login")} {...sharedProps} />;
     }
-    return <LoginPage onNavigateSignUp={() => setPage("signup")} {...sharedProps} />;
+    return (
+        <LoginPage
+            onNavigateSignUp={() => setPage("signup")}
+            onLoginSuccess={handleLoginSuccess}
+            {...sharedProps}
+        />
+    );
 }

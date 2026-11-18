@@ -87,7 +87,7 @@ function EyeOffIcon() {
     );
 }
 
-export default function LoginPage({ onNavigateSignUp, lang, onToggleLang, darkMode, onToggleDark }) {
+export default function LoginPage({ onNavigateSignUp, onLoginSuccess, lang, onToggleLang, darkMode, onToggleDark }) {
     const [identifier, setIdentifier] = useState("");
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
@@ -127,6 +127,8 @@ export default function LoginPage({ onNavigateSignUp, lang, onToggleLang, darkMo
         try {
             const result = await loginUser({ identifier, password });
             setAuthenticatedUser(result.user);
+            // Route to the correct dashboard via App
+            if (onLoginSuccess) onLoginSuccess(result.user);
         } catch (err) {
             setAuthError(
                 err.code === "SERVER_ERROR"
