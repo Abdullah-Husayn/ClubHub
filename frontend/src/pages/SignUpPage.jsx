@@ -2,15 +2,31 @@ import { useState } from "react";
 import logo from "../assets/logo.svg";
 import { registerUser } from "../services/authApi";
 import PhoneInput from "../components/PhoneInput";
+import AnimatedBackground from "../components/AnimatedBackground";
 
+/* ── Sports with courts only ──────────────────────────────────────── */
+const SPORTS = [
+    { value: "football",    en: "Football ⚽",           ar: "كرة القدم ⚽" },
+    { value: "basketball",  en: "Basketball 🏀",         ar: "كرة السلة 🏀" },
+    { value: "tennis",      en: "Tennis 🎾",             ar: "التنس 🎾" },
+    { value: "padel",       en: "Padel 🏓",              ar: "البادل 🏓" },
+    { value: "volleyball",  en: "Volleyball 🏐",         ar: "الكرة الطائرة 🏐" },
+    { value: "badminton",   en: "Badminton 🏸",          ar: "الريشة الطائرة 🏸" },
+    { value: "squash",      en: "Squash 🟡",             ar: "الاسكواش 🟡" },
+    { value: "futsal",      en: "Futsal (Indoor) ⚽",    ar: "فوتسال (داخلي) ⚽" },
+];
+
+/* ── i18n copy ────────────────────────────────────────────────────── */
 const COPY = {
     en: {
         langButton: "العربية",
         brand: "ClubHub",
         title: "Create your account",
         subtitle: "Join ClubHub to book courts, join training programs and manage your club",
-        fullNameLabel: "Full name",
-        fullNamePlaceholder: "Alex Johnson",
+        firstNameLabel: "First name",
+        firstNamePlaceholder: "Alex",
+        lastNameLabel: "Last name",
+        lastNamePlaceholder: "Johnson",
         usernameLabel: "Username",
         usernamePlaceholder: "alex_j",
         emailLabel: "Email address",
@@ -20,6 +36,8 @@ const COPY = {
         roleLabel: "I am joining as",
         roleMember: "Member (player)",
         roleCoach: "Coach",
+        sportLabel: "Sport you coach",
+        sportPlaceholder: "Select a sport...",
         passwordLabel: "Password",
         passwordPlaceholder: "Min 8 characters",
         passwordStrength: "Password strength",
@@ -38,12 +56,14 @@ const COPY = {
         coachNote: "Coach accounts are activated after an admin accepts them",
         termsText: "I agree to the Terms of Service and Privacy Policy.",
         errors: {
-            fullNameRequired: "Enter your full name",
+            firstNameRequired: "Enter your first name",
+            lastNameRequired: "Enter your last name",
             usernameRequired: "Enter a username",
             usernameInvalid: "Only letters, numbers and underscores allowed",
             emailRequired: "Enter your email address",
             emailInvalid: "Enter a valid email address",
             phoneRequired: "Enter your phone number",
+            sportRequired: "Select the sport you coach",
             passwordRequired: "Enter a password",
             passwordTooShort: "Password must be at least 8 characters",
             confirmPasswordRequired: "Please confirm your password",
@@ -53,12 +73,10 @@ const COPY = {
             usernameTaken: "This username is already taken",
             serverError: "Unable to connect to the server. Please try again.",
         },
-        // Member success
         successBadge: "Account created!",
         successTitle: "Welcome to ClubHub",
         successSubtitle: "Your account is ready. You can now log in.",
         goToLogin: "Go to Login",
-        // Coach pending success
         pendingBadge: "Request submitted!",
         pendingTitle: "Almost there!",
         pendingSubtitle:
@@ -70,8 +88,10 @@ const COPY = {
         brand: "ClubHub",
         title: "أنشئ حسابك",
         subtitle: "انضم إلى ClubHub لحجز الملاعب والبرامج التدريبية وإدارة ناديك",
-        fullNameLabel: "الاسم الكامل",
-        fullNamePlaceholder: "أحمد محمد",
+        firstNameLabel: "الاسم الأول",
+        firstNamePlaceholder: "أحمد",
+        lastNameLabel: "اسم العائلة",
+        lastNamePlaceholder: "محمد",
         usernameLabel: "اسم المستخدم",
         usernamePlaceholder: "ahmed_m",
         emailLabel: "البريد الإلكتروني",
@@ -81,6 +101,8 @@ const COPY = {
         roleLabel: "أنضم بصفتي",
         roleMember: "عضو (لاعب)",
         roleCoach: "مدرب",
+        sportLabel: "الرياضة التي تدرّبها",
+        sportPlaceholder: "اختر رياضة...",
         passwordLabel: "كلمة المرور",
         passwordPlaceholder: "8 أحرف على الأقل",
         passwordStrength: "قوة كلمة المرور",
@@ -99,12 +121,14 @@ const COPY = {
         coachNote: "تُفعّل حسابات المدربين بعد موافقة أحد المشرفين",
         termsText: "أوافق على شروط الخدمة وسياسة الخصوصية.",
         errors: {
-            fullNameRequired: "أدخل اسمك الكامل",
+            firstNameRequired: "أدخل اسمك الأول",
+            lastNameRequired: "أدخل اسم العائلة",
             usernameRequired: "أدخل اسم المستخدم",
             usernameInvalid: "يُسمح بالأحرف والأرقام والشرطة السفلية فقط",
             emailRequired: "أدخل بريدك الإلكتروني",
             emailInvalid: "أدخل بريدًا إلكترونيًا صحيحًا",
             phoneRequired: "أدخل رقم هاتفك",
+            sportRequired: "اختر الرياضة التي تدرّبها",
             passwordRequired: "أدخل كلمة مرور",
             passwordTooShort: "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل",
             confirmPasswordRequired: "يرجى تأكيد كلمة المرور",
@@ -126,6 +150,7 @@ const COPY = {
     },
 };
 
+/* ── Icons ──────────────────────────────────────────────────────────── */
 function EyeIcon() {
     return (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -136,7 +161,6 @@ function EyeIcon() {
         </svg>
     );
 }
-
 function EyeOffIcon() {
     return (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -150,45 +174,53 @@ function EyeOffIcon() {
     );
 }
 
+/* ── Validation ─────────────────────────────────────────────────────── */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_RE = /^[a-zA-Z0-9_]+$/;
 
 function validate(fields) {
     const errs = {};
-    if (!fields.fullName.trim())   errs.fullName = "fullNameRequired";
-    if (!fields.username.trim())   errs.username = "usernameRequired";
+    if (!fields.firstName.trim())  errs.firstName = "firstNameRequired";
+    if (!fields.lastName.trim())   errs.lastName  = "lastNameRequired";
+    if (!fields.username.trim())   errs.username  = "usernameRequired";
     else if (!USERNAME_RE.test(fields.username.trim())) errs.username = "usernameInvalid";
     if (!fields.email.trim())      errs.email = "emailRequired";
     else if (!EMAIL_RE.test(fields.email.trim())) errs.email = "emailInvalid";
     if (!fields.phone.trim())      errs.phone = "phoneRequired";
+    if (fields.role === "coach" && !fields.sport) errs.sport = "sportRequired";
     if (!fields.password)          errs.password = "passwordRequired";
     else if (fields.password.length < 8) errs.password = "passwordTooShort";
     if (!fields.confirmPassword)   errs.confirmPassword = "confirmPasswordRequired";
     else if (fields.password !== fields.confirmPassword) errs.confirmPassword = "passwordMismatch";
-    if (!fields.termsAccepted) errs.termsAccepted = "termsRequired";
+    if (!fields.termsAccepted)     errs.termsAccepted = "termsRequired";
     return errs;
 }
 
-export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
+/* ── Component ──────────────────────────────────────────────────────── */
+export default function SignUpPage({ onNavigateLogin, lang, onToggleLang, darkMode, onToggleDark }) {
     const [fields, setFields] = useState({
-        fullName: "",
+        firstName: "",
+        lastName: "",
         username: "",
         email: "",
         phone: "",
         role: "member",
+        sport: "",
         password: "",
         confirmPassword: "",
         termsAccepted: false,
     });
-    const [showPassword, setShowPassword] = useState(false);
+    const [showPassword, setShowPassword]           = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-    const [isLoading, setIsLoading] = useState(false);
-    const [fieldErrors, setFieldErrors] = useState({});
-    const [authError, setAuthError] = useState("");
-    const [registeredUser, setRegisteredUser] = useState(null); // { role, status }
+    const [isLoading, setIsLoading]                 = useState(false);
+    const [fieldErrors, setFieldErrors]             = useState({});
+    const [authError, setAuthError]                 = useState("");
+    const [registeredUser, setRegisteredUser]       = useState(null);
 
     const t = COPY[lang];
     const isRtl = lang === "ar";
+    const isCoach = fields.role === "coach";
+
     const passwordStrength = fields.password.length === 0 ? 0 : Math.min(3,
         (fields.password.length >= 8 ? 1 : 0) +
         (/[A-Za-z]/.test(fields.password) && /\d/.test(fields.password) ? 1 : 0) +
@@ -197,9 +229,14 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
     const strengthLabel = ["", t.strengthWeak, t.strengthFair, t.strengthStrong][passwordStrength];
 
     const handleChange = (name) => (e) => {
-        setFields((prev) => ({ ...prev, [name]: e.target.value }));
+        const val = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+        setFields((prev) => ({ ...prev, [name]: val }));
         if (fieldErrors[name]) setFieldErrors((prev) => ({ ...prev, [name]: "" }));
         if (authError) setAuthError("");
+        // Clear sport error when switching away from coach
+        if (name === "role" && val !== "coach" && fieldErrors.sport) {
+            setFieldErrors((prev) => ({ ...prev, sport: "" }));
+        }
     };
 
     const handlePhoneChange = (fullNumber) => {
@@ -211,18 +248,19 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (isLoading) return;
-
         const errs = validate(fields);
         setFieldErrors(errs);
         setAuthError("");
         if (Object.keys(errs).length > 0) return;
-
         setIsLoading(true);
         try {
-            const result = await registerUser(fields);
+            const result = await registerUser({
+                ...fields,
+                fullName: `${fields.firstName.trim()} ${fields.lastName.trim()}`,
+            });
             setRegisteredUser(result.user);
         } catch (err) {
-            if (err.code === "EMAIL_TAKEN")    setAuthError("emailTaken");
+            if (err.code === "EMAIL_TAKEN")       setAuthError("emailTaken");
             else if (err.code === "USERNAME_TAKEN") setAuthError("usernameTaken");
             else setAuthError("serverError");
         } finally {
@@ -230,16 +268,18 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
         }
     };
 
-    const inputClass = (name) =>
-        `form-input ${fieldErrors[name] ? "has-error" : ""}`;
+    const ic = (name) => `form-input ${fieldErrors[name] ? "has-error" : ""}`;
 
-    // ── Success / Pending screens ──────────────────────────────────────────
+    /* ── Success / Pending screen ─────────────────────────────────── */
     if (registeredUser) {
-        const isCoachPending = registeredUser.role === "coach" && registeredUser.status === "pending";
+        const isPending = registeredUser.role === "coach" && registeredUser.status === "pending";
         return (
             <main className="login-page signup-page" dir={isRtl ? "rtl" : "ltr"} lang={lang}>
-                <button type="button" className="lang-toggle-btn" onClick={onToggleLang}>
-                    {t.langButton}
+                <AnimatedBackground />
+                <button type="button" className="lang-toggle-btn" onClick={onToggleLang}>{t.langButton}</button>
+                <button type="button" className="dark-toggle-btn" onClick={onToggleDark}
+                    aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}>
+                    {darkMode ? "☀️" : "🌙"}
                 </button>
                 <section className="login-card signup-card" aria-labelledby="result-heading">
                     <div className="brand-row">
@@ -247,17 +287,17 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
                         <span className="brand-name">{t.brand}</span>
                     </div>
                     <div className="success-box">
-                        <span className={`success-badge ${isCoachPending ? "pending-badge" : ""}`}>
-                            {isCoachPending ? t.pendingBadge : t.successBadge}
+                        <span className={`success-badge ${isPending ? "pending-badge" : ""}`}>
+                            {isPending ? t.pendingBadge : t.successBadge}
                         </span>
                         <h1 id="result-heading" className="login-title">
-                            {isCoachPending ? t.pendingTitle : t.successTitle}
+                            {isPending ? t.pendingTitle : t.successTitle}
                         </h1>
                         <p className="login-subtitle" style={{ marginBottom: "24px" }}>
-                            {isCoachPending ? t.pendingSubtitle : t.successSubtitle}
+                            {isPending ? t.pendingSubtitle : t.successSubtitle}
                         </p>
                         <button type="button" className="submit-btn" onClick={onNavigateLogin}>
-                            {isCoachPending ? t.backToLogin : t.goToLogin}
+                            {isPending ? t.backToLogin : t.goToLogin}
                         </button>
                     </div>
                 </section>
@@ -265,11 +305,14 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
         );
     }
 
-    // ── Registration form ──────────────────────────────────────────────────
+    /* ── Registration form ────────────────────────────────────────── */
     return (
         <main className="login-page signup-page" dir={isRtl ? "rtl" : "ltr"} lang={lang}>
-            <button type="button" className="lang-toggle-btn" onClick={onToggleLang}>
-                {t.langButton}
+            <AnimatedBackground />
+            <button type="button" className="lang-toggle-btn" onClick={onToggleLang}>{t.langButton}</button>
+            <button type="button" className="dark-toggle-btn" onClick={onToggleDark}
+                aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}>
+                {darkMode ? "☀️" : "🌙"}
             </button>
 
             <section className="login-card signup-card" aria-labelledby="signup-heading">
@@ -291,28 +334,36 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
 
                 <form className="login-form" onSubmit={handleSubmit} noValidate>
 
-                    {/* Full Name */}
-                    <div className="form-group">
-                        <label htmlFor="su-fullname" className="form-label">{t.fullNameLabel}</label>
-                        <div className="input-wrapper">
-                            <input id="su-fullname" type="text" autoComplete="name"
-                                className={inputClass("fullName")}
-                                placeholder={t.fullNamePlaceholder}
-                                value={fields.fullName} onChange={handleChange("fullName")}
-                                disabled={isLoading} aria-invalid={Boolean(fieldErrors.fullName)} />
+                    {/* ── First & Last Name (side by side) ── */}
+                    <div className="form-row-two">
+                        <div className="form-group">
+                            <label htmlFor="su-firstname" className="form-label">{t.firstNameLabel}</label>
+                            <input id="su-firstname" type="text" autoComplete="given-name"
+                                className={ic("firstName")} placeholder={t.firstNamePlaceholder}
+                                value={fields.firstName} onChange={handleChange("firstName")}
+                                disabled={isLoading} aria-invalid={Boolean(fieldErrors.firstName)} />
+                            {fieldErrors.firstName && (
+                                <p className="field-error-text" role="alert">{t.errors[fieldErrors.firstName]}</p>
+                            )}
                         </div>
-                        {fieldErrors.fullName && (
-                            <p className="field-error-text" role="alert">{t.errors[fieldErrors.fullName]}</p>
-                        )}
+                        <div className="form-group">
+                            <label htmlFor="su-lastname" className="form-label">{t.lastNameLabel}</label>
+                            <input id="su-lastname" type="text" autoComplete="family-name"
+                                className={ic("lastName")} placeholder={t.lastNamePlaceholder}
+                                value={fields.lastName} onChange={handleChange("lastName")}
+                                disabled={isLoading} aria-invalid={Boolean(fieldErrors.lastName)} />
+                            {fieldErrors.lastName && (
+                                <p className="field-error-text" role="alert">{t.errors[fieldErrors.lastName]}</p>
+                            )}
+                        </div>
                     </div>
 
-                    {/* Username */}
+                    {/* ── Username ── */}
                     <div className="form-group">
                         <label htmlFor="su-username" className="form-label">{t.usernameLabel}</label>
                         <div className="input-wrapper">
                             <input id="su-username" type="text" autoComplete="username" dir="ltr"
-                                className={inputClass("username")}
-                                placeholder={t.usernamePlaceholder}
+                                className={ic("username")} placeholder={t.usernamePlaceholder}
                                 value={fields.username} onChange={handleChange("username")}
                                 disabled={isLoading} aria-invalid={Boolean(fieldErrors.username)} />
                         </div>
@@ -321,13 +372,12 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
                         )}
                     </div>
 
-                    {/* Email */}
+                    {/* ── Email ── */}
                     <div className="form-group">
                         <label htmlFor="su-email" className="form-label">{t.emailLabel}</label>
                         <div className="input-wrapper">
                             <input id="su-email" type="email" autoComplete="email" dir="ltr"
-                                className={inputClass("email")}
-                                placeholder={t.emailPlaceholder}
+                                className={ic("email")} placeholder={t.emailPlaceholder}
                                 value={fields.email} onChange={handleChange("email")}
                                 disabled={isLoading} aria-invalid={Boolean(fieldErrors.email)} />
                         </div>
@@ -336,23 +386,18 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
                         )}
                     </div>
 
-                    {/* Phone with Country Code Picker */}
+                    {/* ── Phone ── */}
                     <div className="form-group">
                         <label className="form-label">{t.phoneLabel}</label>
-                        <PhoneInput
-                            value={fields.phone}
-                            onChange={handlePhoneChange}
-                            disabled={isLoading}
-                            hasError={Boolean(fieldErrors.phone)}
-                            lang={lang}
-                            placeholder={t.phonePlaceholder}
-                        />
+                        <PhoneInput value={fields.phone} onChange={handlePhoneChange}
+                            disabled={isLoading} hasError={Boolean(fieldErrors.phone)}
+                            lang={lang} placeholder={t.phonePlaceholder} />
                         {fieldErrors.phone && (
                             <p className="field-error-text" role="alert">{t.errors[fieldErrors.phone]}</p>
                         )}
                     </div>
 
-                    {/* Role selector */}
+                    {/* ── Role ── */}
                     <div className="form-group">
                         <label className="form-label">{t.roleLabel}</label>
                         <div className="role-selector">
@@ -360,22 +405,47 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
                                 <label key={r}
                                     className={`role-option ${fields.role === r ? "role-option--active" : ""}`}>
                                     <input type="radio" name="role" value={r}
-                                        checked={fields.role === r}
-                                        onChange={handleChange("role")}
-                                        disabled={isLoading}
-                                        className="role-radio" />
+                                        checked={fields.role === r} onChange={handleChange("role")}
+                                        disabled={isLoading} className="role-radio" />
                                     <span>{r === "member" ? t.roleMember : t.roleCoach}</span>
                                 </label>
                             ))}
                         </div>
                     </div>
 
-                    {/* Password */}
+                    {/* ── Sport (coach only, animated slide-in) ── */}
+                    {isCoach && (
+                        <div className="form-group sport-field">
+                            <label htmlFor="su-sport" className="form-label">{t.sportLabel}</label>
+                            <div className="input-wrapper select-wrapper">
+                                <select id="su-sport"
+                                    className={`form-input form-select ${fieldErrors.sport ? "has-error" : ""}`}
+                                    value={fields.sport} onChange={handleChange("sport")}
+                                    disabled={isLoading} aria-invalid={Boolean(fieldErrors.sport)}>
+                                    <option value="">{t.sportPlaceholder}</option>
+                                    {SPORTS.map((s) => (
+                                        <option key={s.value} value={s.value}>
+                                            {lang === "ar" ? s.ar : s.en}
+                                        </option>
+                                    ))}
+                                </select>
+                                <svg className="select-chevron" width="14" height="14" viewBox="0 0 24 24"
+                                    fill="none" stroke="currentColor" strokeWidth="2.5"
+                                    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <polyline points="6 9 12 15 18 9" />
+                                </svg>
+                            </div>
+                            {fieldErrors.sport && (
+                                <p className="field-error-text" role="alert">{t.errors[fieldErrors.sport]}</p>
+                            )}
+                        </div>
+                    )}
+
+                    {/* ── Password ── */}
                     <div className="form-group">
                         <label htmlFor="su-password" className="form-label">{t.passwordLabel}</label>
                         <div className="input-wrapper">
-                            <input id="su-password"
-                                type={showPassword ? "text" : "password"}
+                            <input id="su-password" type={showPassword ? "text" : "password"}
                                 autoComplete="new-password"
                                 className={`form-input password-input ${fieldErrors.password ? "has-error" : ""}`}
                                 placeholder={t.passwordPlaceholder}
@@ -396,20 +466,19 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
                                 {strengthLabel && <strong className={`strength-label strength-${passwordStrength}`}>{strengthLabel}</strong>}
                             </div>
                             <div className="password-strength-meter" aria-hidden="true">
-                                {[1, 2, 3].map((level) => (
-                                    <span key={level} className={level <= passwordStrength ? `strength-fill strength-fill-${passwordStrength}` : ""} />
+                                {[1, 2, 3].map((lv) => (
+                                    <span key={lv} className={lv <= passwordStrength ? `strength-fill strength-fill-${passwordStrength}` : ""} />
                                 ))}
                             </div>
                             <p>{t.passwordTips}</p>
                         </div>
                     </div>
 
-                    {/* Confirm Password */}
+                    {/* ── Confirm Password ── */}
                     <div className="form-group">
                         <label htmlFor="su-confirm-password" className="form-label">{t.confirmPasswordLabel}</label>
                         <div className="input-wrapper">
-                            <input id="su-confirm-password"
-                                type={showConfirmPassword ? "text" : "password"}
+                            <input id="su-confirm-password" type={showConfirmPassword ? "text" : "password"}
                                 autoComplete="new-password"
                                 className={`form-input password-input ${fieldErrors.confirmPassword ? "has-error" : ""}`}
                                 placeholder={t.confirmPasswordPlaceholder}
@@ -426,13 +495,11 @@ export default function SignUpPage({ onNavigateLogin, lang, onToggleLang }) {
                         )}
                     </div>
 
+                    {/* ── Terms ── */}
                     <div className="terms-group">
                         <label className={`terms-label ${fieldErrors.termsAccepted ? "terms-label--error" : ""}`}>
                             <input type="checkbox" checked={fields.termsAccepted}
-                                onChange={(e) => {
-                                    setFields((prev) => ({ ...prev, termsAccepted: e.target.checked }));
-                                    if (fieldErrors.termsAccepted) setFieldErrors((prev) => ({ ...prev, termsAccepted: "" }));
-                                }}
+                                onChange={handleChange("termsAccepted")}
                                 disabled={isLoading} aria-invalid={Boolean(fieldErrors.termsAccepted)} />
                             <span>{t.termsText}</span>
                         </label>
