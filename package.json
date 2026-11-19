@@ -1,11 +1,13 @@
 {
   "name": "clubhub",
   "private": true,
+  "type": "module",
   "workspaces": [
     "frontend",
     "backend"
   ],
   "scripts": {
-    "dev": "node scripts/dev.js"
+    "dev": "node scripts/dev.js",
+    "setup-db": "node database/scripts/setup_db.js"
   }
 }

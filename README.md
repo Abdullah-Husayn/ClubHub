@@ -1,34 +1,64 @@
-# ClubHub
+# ClubHub 🏆
 
-A web application to search, book, and manage sports courts.
+A comprehensive web platform for sports clubs to manage court bookings, memberships, coaching programs, tournaments, and digital wallets.
 
-**Users:** Members (players), Coaches, and Admins.
+- **University**: Cairo University — Faculty of Engineering (Computer Engineering Department)
+- **Course**: Introduction to Database Systems
+- **Team**: Team 1 (Omar Moharam Hosny, Ahmed Mohamed AbdElazez, Abdullah Hussein Sayed, Shehab Akram Noaman)
+- **Stack**: React (Frontend) + Node.js Express (Backend) + Microsoft SQL Server 2025 (Database)
 
-**Stack:** React (frontend), Node.js with Express.js (backend), SQL Server (database).
+---
 
-**Features:** court search and booking with membership discounts, an internal wallet, training programs with enrollment and attendance, ratings, and admin reports.
+## 📖 Team Development Guide
+> 👉 **For all team members:** Please check the full setup and onboarding guide in [TEAM_GUIDE.md](TEAM_GUIDE.md).
 
-## Setup for developers
-- Read `AGENTS.md` before writing code.
-- Work on a `feature/<area>-<topic>` branch from `develop`. Never commit to `main` or `develop` directly.
-- Copy `.env.example` to `.env` and fill in your local values. Never commit `.env`.
+---
 
-## Run locally
-The frontend and backend run in separate terminals from the repository root:
+## ⚡ Quick Start for Developers
 
-1. Start the backend:
-   ```sh
-   cd backend
-   npm install
-   npm run dev
-   ```
-   It listens at `http://localhost:3000`.
-2. Start the frontend in another terminal:
-   ```sh
-   cd frontend
-   npm install
-   npm run dev
-   ```
-   Open the local URL printed by Vite (usually `http://localhost:5173`).
+### 1. Clone & Install Dependencies
+```sh
+npm install
+```
 
-The backend currently only starts an empty Express app; no API routes or database connection are set up yet.
+### 2. Configure Environment Variables
+Copy `.env.example` to `backend/.env`:
+```sh
+cp .env.example backend/.env
+```
+*(The pre-configured shared cloud database credentials are included in `.env.example`).*
+
+### 3. Run Frontend & Backend Together
+```sh
+npm run dev
+```
+- **Frontend App**: `http://localhost:5173`
+- **Backend API**: `http://localhost:4000`
+
+### 4. Run Automated Auth Tests
+```sh
+cd backend
+npm test
+```
+
+---
+
+## 🗄️ Database Information (SQL Server)
+The project is connected to a shared cloud Microsoft SQL Server 2025 database so all 4 team members share real-time data:
+- **Server:** `db81110.public.databaseasp.net`
+- **Port:** `1433`
+- **Database:** `db81110`
+- **User:** `db81110`
+- **Password:** `cT+4Q7t-dP@5`
+- **SSMS Access:** Connect using SQL Server Authentication with the credentials above.
+
+---
+
+## 🔑 Pre-Seeded Accounts
+
+| Role | Username / Identifier | Password | Status | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **Head Admin** | `admin@clubhub.com` / `headadmin` | `Admin@2026` | Active | Created via seed script. Can accept coaches & add admins. |
+| **Demo Coach** | `coach@clubhub.com` / `coach` | `Coach2026` | Active | Pre-approved tennis coach. |
+| **Demo Member** | `alex@clubhub.com` / `alex` | `ClubHub2026` | Active | Pre-funded with \$500 wallet balance. |
+| **Pending Coach** | *(Any coach registered via UI)* | *(User password)* | Pending | Awaits admin acceptance before login is permitted. |
