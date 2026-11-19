@@ -15,6 +15,9 @@ const labels = {
         courtSearch: "Find a court",
         ratings: "Coach ratings",
         bookings: "My bookings",
+        activeBookings: "Current bookings",
+        cancelledBookings: "Cancelled bookings",
+        noCancelledBookings: "No cancelled bookings.",
         wallet: "Wallet",
         membership: "Membership",
         training: "Training",
@@ -70,6 +73,15 @@ const labels = {
         availableProgramsTitle: "Programs you can join",
         nextSessionLabel: "Next session",
         programsEmpty: "You are all caught up. Check back for new programs.",
+        cancelBooking: "Cancel booking",
+        cancelBookingTitle: "Cancel this booking?",
+        cancelBookingPrompt: "You will receive a 50% refund of",
+        confirmCancellation: "Confirm cancellation",
+        keepBooking: "Keep booking",
+        cancelledStatus: "Cancelled",
+        refundReceived: "Refund received",
+        cancellationSuccess:
+            "Booking cancelled. Half of the amount paid was returned to your wallet.",
         spotsLeft: "spots left",
         rateCoach: "Rate this coach",
         rating: "Your rating",
@@ -78,14 +90,18 @@ const labels = {
         submitRating: "Submit rating",
         alreadyRated: "You have rated this coach.",
         oneActivePlan: "You can only have one active membership at a time.",
-        insufficientFunds: "Your wallet balance is too low. Add money to continue.",
+        insufficientFunds:
+            "Your wallet balance is too low. Add money to continue.",
         selectRequired: "Choose a court and time before confirming.",
-        bookingConflict: "That time has just been booked. Please choose another slot.",
+        bookingConflict:
+            "That time has just been booked. Please choose another slot.",
         invalidTopUp: "Enter a valid amount between EGP 50 and EGP 10,000.",
         commentRequired: "Please add a short comment (at least 5 characters).",
-        bookingSuccess: "Your court is booked. The amount paid was deducted from your wallet.",
+        bookingSuccess:
+            "Your court is booked. The amount paid was deducted from your wallet.",
         topUpSuccess: "Money was added to your wallet.",
-        membershipSuccess: "Your membership is active. Its discount will apply to future bookings.",
+        membershipSuccess:
+            "Your membership is active. Its discount will apply to future bookings.",
         enrollmentSuccess: "You are enrolled in the training program.",
         ratingSuccess: "Thanks for sharing your coach feedback.",
     },
@@ -125,6 +141,15 @@ const labels = {
         availableProgramsTitle: "برامج يمكنك الانضمام إليها",
         nextSessionLabel: "الجلسة القادمة",
         programsEmpty: "لا توجد برامج جديدة حالياً. تحقق لاحقاً.",
+        cancelBooking: "إلغاء الحجز",
+        cancelBookingTitle: "هل تريد إلغاء هذا الحجز؟",
+        cancelBookingPrompt: "سيتم إرجاع 50٪ من المبلغ المدفوع إلى محفظتك:",
+        confirmCancellation: "تأكيد الإلغاء",
+        keepBooking: "الاحتفاظ بالحجز",
+        cancelledStatus: "ملغي",
+        refundReceived: "تم استرداد المبلغ",
+        cancellationSuccess:
+            "تم إلغاء الحجز وإرجاع نصف المبلغ المدفوع إلى محفظتك.",
         spotsLeft: "أماكن متبقية",
         rateCoach: "قيّم هذا المدرب",
         rating: "تقييمك",
@@ -146,6 +171,9 @@ const labels = {
         dashboard: "لوحة التحكم",
         overview: "نظرة عامة",
         bookings: "حجوزاتي",
+        activeBookings: "الحجوزات الحالية",
+        cancelledBookings: "الحجوزات الملغاة",
+        noCancelledBookings: "لا توجد حجوزات ملغاة.",
         wallet: "المحفظة",
         membership: "العضوية",
         training: "التدريب",
@@ -181,8 +209,12 @@ const dateLabel = (value, lang) =>
 
 const readMemberState = (user) => {
     try {
-        const saved = window.localStorage.getItem(`clubhub-member-demo:${user?.email || "guest"}`);
-        return saved ? { ...structuredClone(mockMemberDashboard), ...JSON.parse(saved) } : structuredClone(mockMemberDashboard);
+        const saved = window.localStorage.getItem(
+            `clubhub-member-demo:${user?.email || "guest"}`,
+        );
+        return saved
+            ? { ...structuredClone(mockMemberDashboard), ...JSON.parse(saved) }
+            : structuredClone(mockMemberDashboard);
     } catch {
         return structuredClone(mockMemberDashboard);
     }
@@ -199,23 +231,46 @@ const minutesForTime = (time) => {
     return hours * 60 + minutes;
 };
 
-const timeForMinutes = (minutes) => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+const formatTime = (time) => {
+    const [hours, minutes] = time.split(":").map(Number);
+    const date = new Date(2000, 0, 1, hours, minutes);
+    return date.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+    });
+};
+
+const timeForMinutes = (minutes) =>
+    `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+const allDaySlots = Array.from({ length: 24 }, (_, hour) =>
+    `${String(hour).padStart(2, "0")}:00`,
+);
 
 const canBookDuration = (court, date, startTime, durationHours, bookings) => {
-    const start = minutesForTime(startTime);
-    for (let hour = 0; hour < durationHours; hour += 1) {
-        const segmentStart = start + hour * 60;
-        const segmentTime = timeForMinutes(segmentStart);
-        if (!court.availableSlots.includes(segmentTime)) return false;
-        const conflict = bookings.some((booking) => {
-            if (booking.date !== date || (booking.courtId !== court.id && booking.courtName !== court.name)) return false;
-            const bookingStart = minutesForTime(booking.startTime);
-            const bookingEnd = minutesForTime(booking.endTime);
-            return segmentStart < bookingEnd && segmentStart + 60 > bookingStart;
-        });
-        if (conflict) return false;
-    }
-    return start + durationHours * 60 <= 24 * 60;
+    const startDateTime = new Date(`${date}T${startTime}:00`);
+    const endDateTime = new Date(
+        startDateTime.getTime() + durationHours * 60 * 60 * 1000,
+    );
+    if (startDateTime < new Date()) return false;
+
+    return !bookings.some((booking) => {
+        if (booking.status === "cancelled") return false;
+        if (
+            booking.courtId !== court.id &&
+            booking.courtName !== court.name
+        )
+            return false;
+        const bookingStart = new Date(
+            `${booking.date}T${booking.startTime}:00`,
+        );
+        const bookingDuration = Number(booking.durationHours) || 1;
+        const bookingEnd = new Date(
+            bookingStart.getTime() + bookingDuration * 60 * 60 * 1000,
+        );
+        return startDateTime < bookingEnd && endDateTime > bookingStart;
+    });
 };
 
 function Icon({ name }) {
@@ -277,7 +332,14 @@ function Icon({ name }) {
     );
 }
 
-function BookingRow({ booking, lang }) {
+function BookingRow({
+    booking,
+    lang,
+    onCancel,
+    cancelLabel,
+    cancelledLabel,
+    refundLabel,
+}) {
     return (
         <article className="member-booking-row">
             <div className="member-booking-date">
@@ -297,12 +359,48 @@ function BookingRow({ booking, lang }) {
             <div className="member-booking-info">
                 <strong>{booking.courtName}</strong>
                 <span>
-                    {booking.sportName} · {booking.startTime}–{booking.endTime} ({booking.durationHours || 1}h)
+                    {booking.sportName} · {formatTime(booking.startTime)}–
+                    {formatTime(booking.endTime)}{" "}
+                    ({booking.durationHours || 1}h)
                 </span>
             </div>
             <div className="member-booking-payment">
-                <span>{money(booking.amountPaid)}</span>
-                <small>{lang === "ar" ? "مدفوع" : "Paid"}</small>
+                <span className="member-booking-payment-text">
+                    <strong>{money(booking.amountPaid)}</strong>
+                    <small
+                        className={
+                            booking.status === "cancelled"
+                                ? "member-booking-cancelled"
+                                : ""
+                        }
+                    >
+                        {booking.status === "cancelled"
+                            ? `${cancelledLabel} · ${refundLabel}: ${money(booking.refundAmount || 0)}`
+                            : lang === "ar"
+                              ? "مدفوع"
+                              : "Paid"}
+                    </small>
+                </span>
+                {booking.status === "confirmed" && onCancel && (
+                    <button
+                        type="button"
+                        className="member-cancel-booking"
+                        onClick={onCancel}
+                        aria-label={cancelLabel}
+                        title={cancelLabel}
+                    >
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            aria-hidden="true"
+                        >
+                            <path d="m6 6 12 12M18 6 6 18" />
+                        </svg>
+                    </button>
+                )}
             </div>
         </article>
     );
@@ -311,9 +409,18 @@ function BookingRow({ booking, lang }) {
 function FeedbackMessage({ feedback, onClose, lang }) {
     if (!feedback) return null;
     return (
-        <div className={`member-feedback member-feedback--${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>
+        <div
+            className={`member-feedback member-feedback--${feedback.type}`}
+            role={feedback.type === "error" ? "alert" : "status"}
+        >
             <span>{feedback.text}</span>
-            <button type="button" onClick={onClose} aria-label={lang === "ar" ? "إغلاق الرسالة" : "Close message"}>{"\u00D7"}</button>
+            <button
+                type="button"
+                onClick={onClose}
+                aria-label={lang === "ar" ? "إغلاق الرسالة" : "Close message"}
+            >
+                {"\u00D7"}
+            </button>
         </div>
     );
 }
@@ -332,18 +439,28 @@ export default function MemberDashboard({
     const [sportFilter, setSportFilter] = useState("All sports");
     const [selectedCourtId, setSelectedCourtId] = useState("");
     const [selectedTime, setSelectedTime] = useState("");
+    const [timeMenuOpen, setTimeMenuOpen] = useState(false);
     const [durationHours, setDurationHours] = useState("1");
     const [bookingDate, setBookingDate] = useState(localDateValue);
     const [topUpAmount, setTopUpAmount] = useState("");
     const [ratingValues, setRatingValues] = useState({});
     const [feedback, setFeedback] = useState(null);
+    const [bookingToCancel, setBookingToCancel] = useState(null);
     const data = memberData;
     const t = labels[lang] || labels.en;
     const isRtl = lang === "ar";
     const displayName = user?.name || "ClubHub Member";
     const firstName = displayName.trim().split(/\s+/)[0];
-    const nav = ["overview", "courtSearch", "bookings", "wallet", "membership", "training", "ratings"];
-    const say = (en, ar) => lang === "ar" ? ar : en;
+    const nav = [
+        "overview",
+        "courtSearch",
+        "bookings",
+        "wallet",
+        "membership",
+        "training",
+        "ratings",
+    ];
+    const say = (en, ar) => (lang === "ar" ? ar : en);
     const sectionSubtitle = {
         overview: t.overviewSub,
         courtSearch: t.searchSub,
@@ -351,47 +468,136 @@ export default function MemberDashboard({
         wallet: t.walletSub,
         membership: t.membershipSub,
         training: t.trainingSub,
-        ratings: say("Rate the coaches who helped you improve.", "قيّم المدربين الذين ساعدوك على التطور."),
+        ratings: say(
+            "Rate the coaches who helped you improve.",
+            "قيّم المدربين الذين ساعدوك على التطور.",
+        ),
     }[section];
 
     const saveMemberData = (updater) => {
         const next = updater(memberData);
         setMemberData(next);
         try {
-            window.localStorage.setItem(`clubhub-member-demo:${user?.email || "guest"}`, JSON.stringify(next));
+            window.localStorage.setItem(
+                `clubhub-member-demo:${user?.email || "guest"}`,
+                JSON.stringify(next),
+            );
         } catch {
             // The demo still works for this session when storage is unavailable.
         }
     };
+    const cancelBooking = (booking) => {
+        if (booking.status !== "confirmed") return;
+        const refundAmount =
+            Math.round(Number(booking.amountPaid) * 0.5 * 100) / 100;
+        saveMemberData((current) => ({
+            ...current,
+            walletBalance: current.walletBalance + refundAmount,
+            upcomingBookings: current.upcomingBookings.map((item) =>
+                item.id === booking.id
+                    ? { ...item, status: "cancelled", refundAmount }
+                    : item,
+            ),
+            transactions: [
+                {
+                    id: `tx-${data.transactions.length + 1}`,
+                    type: "booking-refund",
+                    amount: refundAmount,
+                    date: localDateValue(),
+                    description: `${say("50% booking refund", "استرداد 50٪ من الحجز")} · ${booking.courtName}`,
+                },
+                ...current.transactions,
+            ],
+        }));
+        setBookingToCancel(null);
+        showFeedback("success", t.cancellationSuccess);
+    };
     const showFeedback = (type, text) => setFeedback({ type, text });
     const activeMembership = data.activeMembership;
-    const enrolledPrograms = data.trainingPrograms.filter((program) => data.enrolledPrograms.includes(program.id));
-    const availablePrograms = data.trainingPrograms.filter((program) => !data.enrolledPrograms.includes(program.id));
-    const selectedCourt = mockCourts.find((court) => court.id === selectedCourtId);
-    const filteredCourts = mockCourts.filter((court) => sportFilter === "All sports" || court.sportName === sportFilter);
-    const durationSlots = selectedCourt?.availableSlots.filter((slot) => canBookDuration(selectedCourt, bookingDate, slot, Number(durationHours), data.upcomingBookings)) || [];
-    const discountPercent = activeMembership && activeMembership.expiresOn >= localDateValue() ? activeMembership.discountPercent : 0;
-    const bookingBasePrice = (selectedCourt?.pricePerHour || 0) * Number(durationHours);
+    const activeBookings = data.upcomingBookings.filter((booking) => booking.status !== "cancelled");
+    const cancelledBookings = data.upcomingBookings.filter((booking) => booking.status === "cancelled");
+    const enrolledPrograms = data.trainingPrograms.filter((program) =>
+        data.enrolledPrograms.includes(program.id),
+    );
+    const availablePrograms = data.trainingPrograms.filter(
+        (program) => !data.enrolledPrograms.includes(program.id),
+    );
+    const selectedCourt = mockCourts.find(
+        (court) => court.id === selectedCourtId,
+    );
+    const filteredCourts = mockCourts.filter(
+        (court) =>
+            sportFilter === "All sports" || court.sportName === sportFilter,
+    );
+    const durationSlots = selectedCourt
+        ? allDaySlots.filter((slot) =>
+            canBookDuration(
+                selectedCourt,
+                bookingDate,
+                slot,
+                Number(durationHours),
+                data.upcomingBookings,
+            ),
+        )
+        : [];
+    const discountPercent =
+        activeMembership && activeMembership.expiresOn >= localDateValue()
+            ? activeMembership.discountPercent
+            : 0;
+    const bookingBasePrice =
+        (selectedCourt?.pricePerHour || 0) * Number(durationHours);
     const bookingFinalPrice = bookingBasePrice * (1 - discountPercent / 100);
 
     const handleBooking = (event) => {
         event.preventDefault();
-        if (!selectedCourt || !selectedTime) return showFeedback("error", t.selectRequired);
-        if (!canBookDuration(selectedCourt, bookingDate, selectedTime, Number(durationHours), data.upcomingBookings)) return showFeedback("error", t.bookingConflict);
-        if (data.walletBalance < bookingFinalPrice) return showFeedback("error", t.insufficientFunds);
-        const endTime = timeForMinutes(minutesForTime(selectedTime) + Number(durationHours) * 60);
+        if (!selectedCourt || !selectedTime)
+            return showFeedback("error", t.selectRequired);
+        if (
+            !canBookDuration(
+                selectedCourt,
+                bookingDate,
+                selectedTime,
+                Number(durationHours),
+                data.upcomingBookings,
+            )
+        )
+            return showFeedback("error", t.bookingConflict);
+        if (data.walletBalance < bookingFinalPrice)
+            return showFeedback("error", t.insufficientFunds);
+        const endTime = timeForMinutes(
+            minutesForTime(selectedTime) + Number(durationHours) * 60,
+        );
         const nextBooking = {
-            id: `booking-${data.upcomingBookings.length + 1}-${bookingDate}-${selectedTime}`, courtId: selectedCourt.id, courtName: selectedCourt.name,
-            sportName: selectedCourt.sportName, date: bookingDate, startTime: selectedTime,
+            id: `booking-${data.upcomingBookings.length + 1}-${bookingDate}-${selectedTime}`,
+            courtId: selectedCourt.id,
+            courtName: selectedCourt.name,
+            sportName: selectedCourt.sportName,
+            date: bookingDate,
+            startTime: selectedTime,
             endTime,
             durationHours: Number(durationHours),
-            amountPaid: bookingFinalPrice, status: "confirmed",
+            amountPaid: bookingFinalPrice,
+            status: "confirmed",
         };
         saveMemberData((current) => ({
             ...current,
             walletBalance: current.walletBalance - bookingFinalPrice,
-            upcomingBookings: [...current.upcomingBookings, nextBooking].sort((a, b) => `${a.date}T${a.startTime}`.localeCompare(`${b.date}T${b.startTime}`)),
-            transactions: [{ id: `tx-${data.transactions.length + 1}`, type: "booking", amount: -bookingFinalPrice, date: bookingDate, description: selectedCourt.name }, ...current.transactions],
+            upcomingBookings: [...current.upcomingBookings, nextBooking].sort(
+                (a, b) =>
+                    `${a.date}T${a.startTime}`.localeCompare(
+                        `${b.date}T${b.startTime}`,
+                    ),
+            ),
+            transactions: [
+                {
+                    id: `tx-${data.transactions.length + 1}`,
+                    type: "booking",
+                    amount: -bookingFinalPrice,
+                    date: bookingDate,
+                    description: selectedCourt.name,
+                },
+                ...current.transactions,
+            ],
         }));
         setSelectedTime("");
         showFeedback("success", t.bookingSuccess);
@@ -400,27 +606,53 @@ export default function MemberDashboard({
     const handleTopUp = (event) => {
         event.preventDefault();
         const amount = Number(topUpAmount);
-        if (!Number.isFinite(amount) || amount < 50 || amount > 10000) return showFeedback("error", t.invalidTopUp);
+        if (!Number.isFinite(amount) || amount < 50 || amount > 10000)
+            return showFeedback("error", t.invalidTopUp);
         saveMemberData((current) => ({
             ...current,
             walletBalance: current.walletBalance + amount,
-            transactions: [{ id: `tx-${data.transactions.length + 1}`, type: "top-up", amount, date: localDateValue(), description: say("Wallet top-up", "شحن المحفظة") }, ...current.transactions],
+            transactions: [
+                {
+                    id: `tx-${data.transactions.length + 1}`,
+                    type: "top-up",
+                    amount,
+                    date: localDateValue(),
+                    description: say("Wallet top-up", "شحن المحفظة"),
+                },
+                ...current.transactions,
+            ],
         }));
         setTopUpAmount("");
         showFeedback("success", t.topUpSuccess);
     };
 
     const buyMembership = (plan) => {
-        if (activeMembership && activeMembership.expiresOn >= localDateValue()) return showFeedback("error", t.oneActivePlan);
-        if (data.walletBalance < plan.price) return showFeedback("error", t.insufficientFunds);
+        if (activeMembership && activeMembership.expiresOn >= localDateValue())
+            return showFeedback("error", t.oneActivePlan);
+        if (data.walletBalance < plan.price)
+            return showFeedback("error", t.insufficientFunds);
         const expires = new Date();
         expires.setMonth(expires.getMonth() + plan.durationMonths);
         const expiresOn = `${expires.getFullYear()}-${String(expires.getMonth() + 1).padStart(2, "0")}-${String(expires.getDate()).padStart(2, "0")}`;
         saveMemberData((current) => ({
             ...current,
             walletBalance: current.walletBalance - plan.price,
-            activeMembership: { id: plan.id, name: plan.name, discountPercent: plan.discountPercent, expiresOn },
-            transactions: [{ id: `tx-${data.transactions.length + 1}`, type: "membership", amount: -plan.price, date: localDateValue(), description: plan.name }, ...current.transactions],
+            activeMembership: {
+                id: plan.id,
+                name: plan.name,
+                discountPercent: plan.discountPercent,
+                expiresOn,
+            },
+            transactions: [
+                {
+                    id: `tx-${data.transactions.length + 1}`,
+                    type: "membership",
+                    amount: -plan.price,
+                    date: localDateValue(),
+                    description: plan.name,
+                },
+                ...current.transactions,
+            ],
         }));
         showFeedback("success", t.membershipSuccess);
     };
@@ -428,13 +660,27 @@ export default function MemberDashboard({
     const enrollProgram = (program) => {
         if (data.enrolledPrograms.includes(program.id)) return;
         if (program.enrolled >= program.capacity) return;
-        if (data.walletBalance < program.price) return showFeedback("error", t.insufficientFunds);
+        if (data.walletBalance < program.price)
+            return showFeedback("error", t.insufficientFunds);
         saveMemberData((current) => ({
             ...current,
             walletBalance: current.walletBalance - program.price,
             enrolledPrograms: [...current.enrolledPrograms, program.id],
-            trainingPrograms: current.trainingPrograms.map((item) => item.id === program.id ? { ...item, enrolled: item.enrolled + 1 } : item),
-            transactions: [{ id: `tx-${data.transactions.length + 1}`, type: "enrollment", amount: -program.price, date: localDateValue(), description: program.name }, ...current.transactions],
+            trainingPrograms: current.trainingPrograms.map((item) =>
+                item.id === program.id
+                    ? { ...item, enrolled: item.enrolled + 1 }
+                    : item,
+            ),
+            transactions: [
+                {
+                    id: `tx-${data.transactions.length + 1}`,
+                    type: "enrollment",
+                    amount: -program.price,
+                    date: localDateValue(),
+                    description: program.name,
+                },
+                ...current.transactions,
+            ],
         }));
         showFeedback("success", t.enrollmentSuccess);
     };
@@ -442,27 +688,89 @@ export default function MemberDashboard({
     const submitRating = (event, coach) => {
         event.preventDefault();
         const value = ratingValues[coach.id] || { score: "5", comment: "" };
-        if (String(value.comment).trim().length < 5) return showFeedback("error", t.commentRequired);
-        saveMemberData((current) => ({ ...current, ratings: [...current.ratings, { id: `rating-${data.ratings.length + 1}`, coachId: coach.id, coachName: coach.name, score: Number(value.score), comment: value.comment.trim(), date: localDateValue() }] }));
-        setRatingValues((current) => ({ ...current, [coach.id]: { score: "5", comment: "" } }));
+        if (String(value.comment).trim().length < 5)
+            return showFeedback("error", t.commentRequired);
+        saveMemberData((current) => ({
+            ...current,
+            ratings: [
+                ...current.ratings,
+                {
+                    id: `rating-${data.ratings.length + 1}`,
+                    coachId: coach.id,
+                    coachName: coach.name,
+                    score: Number(value.score),
+                    comment: value.comment.trim(),
+                    date: localDateValue(),
+                },
+            ],
+        }));
+        setRatingValues((current) => ({
+            ...current,
+            [coach.id]: { score: "5", comment: "" },
+        }));
         showFeedback("success", t.ratingSuccess);
     };
 
     const renderProgramCard = (program, isEnrolled = false) => {
         const isFull = program.enrolled >= program.capacity;
-        const sessionDate = new Date(program.nextSession).toLocaleString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
-            weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
-        });
+        const sessionDate = new Date(program.nextSession).toLocaleString(
+            lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB",
+            {
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+            },
+        );
         return (
-            <article className={`member-program-card ${isEnrolled ? "member-program-card--enrolled" : ""}`} key={program.id}>
-                <span className="member-program-sport">{program.sportName}</span>
+            <article
+                className={`member-program-card ${isEnrolled ? "member-program-card--enrolled" : ""}`}
+                key={program.id}
+            >
+                <span className="member-program-sport">
+                    {program.sportName}
+                </span>
                 <h3>{program.name}</h3>
-                <p>{say("Coach", "المدرب")} · {program.coachName}</p>
-                <div className="member-program-next"><small>{isEnrolled ? t.nextSessionLabel : say("Next session", "الجلسة القادمة")}</small><span>{sessionDate}</span></div>
+                <p>
+                    {say("Coach", "المدرب")} · {program.coachName}
+                </p>
+                <div className="member-program-next">
+                    <small>
+                        {isEnrolled
+                            ? t.nextSessionLabel
+                            : say("Next session", "الجلسة القادمة")}
+                    </small>
+                    <span>{sessionDate}</span>
+                </div>
                 {isEnrolled ? (
-                    <div className="member-enrolled-status"><span className="member-enrolled-check">✓</span><strong>{t.enrolled}</strong><span>{money(program.price)} · {say("Paid", "مدفوع")}</span></div>
+                    <div className="member-enrolled-status">
+                        <span className="member-enrolled-check">✓</span>
+                        <strong>{t.enrolled}</strong>
+                        <span>
+                            {money(program.price)} · {say("Paid", "مدفوع")}
+                        </span>
+                    </div>
                 ) : (
-                    <div className="member-program-action"><div><strong>{money(program.price)}</strong><small>{Math.max(0, program.capacity - program.enrolled)} {t.spotsLeft}</small></div><button className="member-button member-button--primary" disabled={isFull} onClick={() => enrollProgram(program)}>{isFull ? t.full : t.enroll}</button></div>
+                    <div className="member-program-action">
+                        <div>
+                            <strong>{money(program.price)}</strong>
+                            <small>
+                                {Math.max(
+                                    0,
+                                    program.capacity - program.enrolled,
+                                )}{" "}
+                                {t.spotsLeft}
+                            </small>
+                        </div>
+                        <button
+                            className="member-button member-button--primary"
+                            disabled={isFull}
+                            onClick={() => enrollProgram(program)}
+                        >
+                            {isFull ? t.full : t.enroll}
+                        </button>
+                    </div>
                 )}
             </article>
         );
@@ -472,17 +780,206 @@ export default function MemberDashboard({
         if (section === "courtSearch")
             return (
                 <section className="member-panel member-feature-panel">
-                    <div className="member-panel-heading"><div><h2>{t.courtSearch}</h2><p>{t.searchSub}</p></div></div>
-                    <form className="member-feature-form" onSubmit={handleBooking}>
-                        <label>{t.allSports}<select value={sportFilter} onChange={(event) => { setSportFilter(event.target.value); setSelectedCourtId(""); setSelectedTime(""); }}><option value="All sports">{t.allSports}</option>{[...new Set(mockCourts.map((court) => court.sportName))].map((sport) => <option key={sport}>{sport}</option>)}</select></label>
-                        <label>{t.date}<input type="date" min={localDateValue()} value={bookingDate} onChange={(event) => { setBookingDate(event.target.value); setSelectedTime(""); }} required /></label>
-                        <label>{t.court}<select value={selectedCourtId} onChange={(event) => { setSelectedCourtId(event.target.value); setSelectedTime(""); }} required><option value="">{t.chooseCourt}</option>{filteredCourts.map((court) => <option value={court.id} key={court.id}>{court.name} · {court.location}</option>)}</select></label>
-                        <label>{t.duration}<select value={durationHours} onChange={(event) => { setDurationHours(event.target.value); setSelectedTime(""); }} disabled={!selectedCourt}>{[1, 2, 3, 4].map((hours) => <option key={hours} value={hours}>{hours} {t.hours}</option>)}</select></label>
-                        <label>{t.time}<select value={selectedTime} onChange={(event) => setSelectedTime(event.target.value)} required disabled={!selectedCourt}><option value="">{t.chooseTime}</option>{durationSlots.map((slot) => <option value={slot} key={slot}>{slot}</option>)}</select></label>
-                        {filteredCourts.length === 0 && <p className="member-empty">{t.noCourts}</p>}
-                        {selectedCourt && <div className="member-price-summary"><div><span>{t.hourlyPrice} أ— {durationHours} {t.hours}</span><strong>{money(selectedCourt.pricePerHour)}</strong></div><div><span>{t.bookingSubtotal}</span><strong>{money(bookingBasePrice)}</strong></div>{discountPercent > 0 && <div><span>{t.discountApplied} ({discountPercent}%)</span><strong>−{money(bookingBasePrice - bookingFinalPrice)}</strong></div>}<div className="member-final-price"><span>{t.finalPrice} ({durationHours}h)</span><strong>{money(bookingFinalPrice)}</strong></div></div>}
-                        <FeedbackMessage feedback={feedback} onClose={() => setFeedback(null)} lang={lang} />
-                        <button className="member-button member-button--primary" type="submit">{t.confirmBooking}</button>
+                    <div className="member-panel-heading">
+                        <div>
+                            <h2>{t.courtSearch}</h2>
+                            <p>{t.searchSub}</p>
+                        </div>
+                    </div>
+                    <form
+                        className="member-feature-form"
+                        onSubmit={handleBooking}
+                    >
+                        <label>
+                            {t.allSports}
+                            <select
+                                value={sportFilter}
+                                onChange={(event) => {
+                                    setSportFilter(event.target.value);
+                                    setSelectedCourtId("");
+                                    setSelectedTime("");
+                                }}
+                            >
+                                <option value="All sports">
+                                    {t.allSports}
+                                </option>
+                                {[
+                                    ...new Set(
+                                        mockCourts.map(
+                                            (court) => court.sportName,
+                                        ),
+                                    ),
+                                ].map((sport) => (
+                                    <option key={sport}>{sport}</option>
+                                ))}
+                            </select>
+                        </label>
+                        <label>
+                            {t.date}
+                            <input
+                                type="date"
+                                min={localDateValue()}
+                                value={bookingDate}
+                                onChange={(event) => {
+                                    setBookingDate(event.target.value);
+                                    setSelectedTime("");
+                                }}
+                                required
+                            />
+                        </label>
+                        <label>
+                            {t.court}
+                            <select
+                                value={selectedCourtId}
+                                onChange={(event) => {
+                                    setSelectedCourtId(event.target.value);
+                                    setSelectedTime("");
+                                }}
+                                required
+                            >
+                                <option value="">{t.chooseCourt}</option>
+                                {filteredCourts.map((court) => (
+                                    <option value={court.id} key={court.id}>
+                                        {court.name} · {court.location}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label>
+                            {t.duration}
+                            <select
+                                value={durationHours}
+                                onChange={(event) => {
+                                    setDurationHours(event.target.value);
+                                    setSelectedTime("");
+                                }}
+                                disabled={!selectedCourt}
+                            >
+                                {[1, 2, 3, 4].map((hours) => (
+                                    <option key={hours} value={hours}>
+                                        {hours} {t.hours}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label>
+                            {t.time}
+                            <div
+                                className="member-time-picker"
+                                onBlur={(event) => {
+                                    if (
+                                        !event.currentTarget.contains(
+                                            event.relatedTarget,
+                                        )
+                                    )
+                                        setTimeMenuOpen(false);
+                                }}
+                            >
+                                <button
+                                    type="button"
+                                    className="member-time-picker-trigger"
+                                    aria-haspopup="listbox"
+                                    aria-expanded={timeMenuOpen}
+                                    aria-label={t.time}
+                                    disabled={!selectedCourt}
+                                    onClick={() =>
+                                        setTimeMenuOpen((open) => !open)
+                                    }
+                                    onKeyDown={(event) => {
+                                        if (event.key === "Escape")
+                                            setTimeMenuOpen(false);
+                                    }}
+                                >
+                                    <span>
+                                        {selectedTime
+                                            ? formatTime(selectedTime)
+                                            : t.chooseTime}
+                                    </span>
+                                    <span aria-hidden="true">⌄</span>
+                                </button>
+                                {timeMenuOpen && selectedCourt && (
+                                    <div
+                                        className="member-time-picker-options"
+                                        role="listbox"
+                                    >
+                                        {durationSlots.map((slot) => (
+                                            <button
+                                                type="button"
+                                                role="option"
+                                                aria-selected={
+                                                    selectedTime === slot
+                                                }
+                                                className="member-time-picker-option"
+                                                key={slot}
+                                                onClick={() => {
+                                                    setSelectedTime(slot);
+                                                    setTimeMenuOpen(false);
+                                                }}
+                                            >
+                                                {formatTime(slot)}
+                                            </button>
+                                        ))}
+                                        {durationSlots.length === 0 && (
+                                            <p className="member-empty">
+                                                {t.bookingConflict}
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        </label>
+                        {filteredCourts.length === 0 && (
+                            <p className="member-empty">{t.noCourts}</p>
+                        )}
+                        {selectedCourt && (
+                            <div className="member-price-summary">
+                                <div>
+                                    <span>
+                                        {t.hourlyPrice} - {durationHours}{" "}
+                                        {t.hours}
+                                    </span>
+                                    <strong>
+                                        {money(selectedCourt.pricePerHour)}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <span>{t.bookingSubtotal}</span>
+                                    <strong>{money(bookingBasePrice)}</strong>
+                                </div>
+                                {discountPercent > 0 && (
+                                    <div>
+                                        <span>
+                                            {t.discountApplied} (
+                                            {discountPercent}%)
+                                        </span>
+                                        <strong>
+                                            −
+                                            {money(
+                                                bookingBasePrice -
+                                                    bookingFinalPrice,
+                                            )}
+                                        </strong>
+                                    </div>
+                                )}
+                                <div className="member-final-price">
+                                    <span>
+                                        {t.finalPrice} ({durationHours}h)
+                                    </span>
+                                    <strong>{money(bookingFinalPrice)}</strong>
+                                </div>
+                            </div>
+                        )}
+                        <FeedbackMessage
+                            feedback={feedback}
+                            onClose={() => setFeedback(null)}
+                            lang={lang}
+                        />
+                        <button
+                            className="member-button member-button--primary"
+                            type="submit"
+                        >
+                            {t.confirmBooking}
+                        </button>
                     </form>
                 </section>
             );
@@ -501,62 +998,452 @@ export default function MemberDashboard({
                             {t.book}
                         </button>
                     </div>
-                    <div className="member-list">
-                        {data.upcomingBookings.length ? (
-                            data.upcomingBookings.map((booking) => (
-                                <BookingRow
-                                    key={booking.id}
-                                    booking={booking}
-                                    lang={lang}
-                                />
-                            ))
-                        ) : (
-                            <p className="member-empty">{t.noBookings}</p>
-                        )}
-                    </div>
+                    <section className="member-booking-group">
+                        <h3>{t.activeBookings}</h3>
+                        <div className="member-list">
+                            {activeBookings.length ? (
+                                activeBookings.map((booking) => (
+                                    <BookingRow
+                                        key={booking.id}
+                                        booking={booking}
+                                        lang={lang}
+                                        onCancel={() => setBookingToCancel(booking)}
+                                        cancelLabel={t.cancelBooking}
+                                        cancelledLabel={t.cancelledStatus}
+                                        refundLabel={t.refundReceived}
+                                    />
+                                ))
+                            ) : (
+                                <p className="member-empty">{t.noBookings}</p>
+                            )}
+                        </div>
+                    </section>
+                    <section className="member-booking-group">
+                        <h3>{t.cancelledBookings}</h3>
+                        <div className="member-list">
+                            {cancelledBookings.length ? (
+                                cancelledBookings.map((booking) => (
+                                    <BookingRow
+                                        key={booking.id}
+                                        booking={booking}
+                                        lang={lang}
+                                        cancelledLabel={t.cancelledStatus}
+                                        refundLabel={t.refundReceived}
+                                    />
+                                ))
+                            ) : (
+                                <p className="member-empty">{t.noCancelledBookings}</p>
+                            )}
+                        </div>
+                    </section>
+                    <FeedbackMessage
+                        feedback={feedback}
+                        onClose={() => setFeedback(null)}
+                        lang={lang}
+                    />
                 </section>
             );
         if (section === "wallet")
             return (
                 <div className="member-feature-stack">
-                    <section className="member-wallet-detail"><span className="member-eyebrow">{t.balance}</span><strong>{money(data.walletBalance)}</strong><p>{t.walletSub}</p></section>
-                    <section className="member-panel member-feature-panel"><div className="member-panel-heading"><div><h2>{t.topUp}</h2><p>{t.topUpHint}</p></div></div><form className="member-inline-form" onSubmit={handleTopUp}><label>{t.topUpAmount}<input type="number" inputMode="decimal" min="50" max="10000" step="0.01" value={topUpAmount} onChange={(event) => setTopUpAmount(event.target.value)} required /></label><button className="member-button member-button--primary" type="submit">{t.topUpAction}</button></form><FeedbackMessage feedback={feedback} onClose={() => setFeedback(null)} lang={lang} /></section>
-                    <section className="member-panel member-feature-panel"><div className="member-panel-heading"><div><h2>{t.activity}</h2></div></div><div className="member-transaction-list">{data.transactions.map((transaction) => <div className="member-transaction-row" key={transaction.id}><span className={`member-transaction-mark ${transaction.amount > 0 ? "member-transaction-mark--plus" : ""}`}>{transaction.amount > 0 ? "+" : "−"}</span><span><strong>{transaction.description}</strong><small>{dateLabel(transaction.date, lang)}</small></span><b className={transaction.amount > 0 ? "member-credit" : ""}>{money(Math.abs(transaction.amount))}</b></div>)}</div></section>
+                    <section className="member-wallet-detail">
+                        <span className="member-eyebrow">{t.balance}</span>
+                        <strong>{money(data.walletBalance)}</strong>
+                        <p>{t.walletSub}</p>
+                    </section>
+                    <section className="member-panel member-feature-panel">
+                        <div className="member-panel-heading">
+                            <div>
+                                <h2>{t.topUp}</h2>
+                                <p>{t.topUpHint}</p>
+                            </div>
+                        </div>
+                        <form
+                            className="member-inline-form"
+                            onSubmit={handleTopUp}
+                        >
+                            <label>
+                                {t.topUpAmount}
+                                <input
+                                    type="number"
+                                    inputMode="decimal"
+                                    min="50"
+                                    max="10000"
+                                    step="0.01"
+                                    value={topUpAmount}
+                                    onChange={(event) =>
+                                        setTopUpAmount(event.target.value)
+                                    }
+                                    required
+                                />
+                            </label>
+                            <button
+                                className="member-button member-button--primary"
+                                type="submit"
+                            >
+                                {t.topUpAction}
+                            </button>
+                        </form>
+                        <FeedbackMessage
+                            feedback={feedback}
+                            onClose={() => setFeedback(null)}
+                            lang={lang}
+                        />
+                    </section>
+                    <section className="member-panel member-feature-panel">
+                        <div className="member-panel-heading">
+                            <div>
+                                <h2>{t.activity}</h2>
+                            </div>
+                        </div>
+                        <div className="member-transaction-list">
+                            {data.transactions.map((transaction) => (
+                                <div
+                                    className="member-transaction-row"
+                                    key={transaction.id}
+                                >
+                                    <span
+                                        className={`member-transaction-mark ${transaction.amount > 0 ? "member-transaction-mark--plus" : ""}`}
+                                    >
+                                        {transaction.amount > 0 ? "+" : "−"}
+                                    </span>
+                                    <span>
+                                        <strong>
+                                            {transaction.description}
+                                        </strong>
+                                        <small>
+                                            {dateLabel(transaction.date, lang)}
+                                        </small>
+                                    </span>
+                                    <b
+                                        className={
+                                            transaction.amount > 0
+                                                ? "member-credit"
+                                                : ""
+                                        }
+                                    >
+                                        {money(Math.abs(transaction.amount))}
+                                    </b>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
                 </div>
             );
         if (section === "membership")
             return (
                 <div className="member-feature-stack">
-                    {activeMembership && activeMembership.expiresOn >= localDateValue() && <section className="member-membership-detail"><div className="member-membership-mark"><Icon name="membership" /></div><span className="member-eyebrow">{t.activeBadge}</span><h2>{activeMembership.name}</h2><strong>{activeMembership.discountPercent}% <span>{t.discount}</span></strong><p>{t.expires} {dateLabel(activeMembership.expiresOn, lang)}</p></section>}
-                    <section className="member-panel member-feature-panel"><div className="member-panel-heading"><div><h2>{t.membershipPlans}</h2><p>{activeMembership && activeMembership.expiresOn >= localDateValue() ? t.oneActivePlan : t.membershipSub}</p></div></div><div className="member-plan-grid">{mockMembershipPlans.map((plan) => { const alreadyActive = activeMembership?.id === plan.id && activeMembership.expiresOn >= localDateValue(); const locked = Boolean(activeMembership && activeMembership.expiresOn >= localDateValue()); return <article className="member-plan-card" key={plan.id}><span className="member-program-sport">{plan.durationMonths} {t.planDuration}</span><h3>{plan.name}</h3><p className="member-plan-price">{money(plan.price)}</p><strong>{plan.discountPercent}% <small>{t.discount}</small></strong><ul>{plan.benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}</ul><button className="member-button member-button--primary" disabled={locked || data.walletBalance < plan.price} onClick={() => buyMembership(plan)}>{alreadyActive ? t.activeBadge : t.buyPlan}</button>{data.walletBalance < plan.price && !locked && <small className="member-form-hint">{t.insufficientFunds}</small>}</article>; })}</div><FeedbackMessage feedback={feedback} onClose={() => setFeedback(null)} lang={lang} /></section>
-                <section className="member-membership-detail member-membership-legacy">
-                    <div className="member-membership-mark">
-                        <Icon name="membership" />
-                    </div>
-                    <span className="member-eyebrow">{t.activePlan}</span>
-                    <h2>{activeMembership?.name || say("No active membership", "لا توجد عضوية نشطة")}</h2>
-                    <strong>
-                        {activeMembership?.discountPercent || 0}%{" "}
-                        <span>{t.discount}</span>
-                    </strong>
-                    <p>
-                        {lang === "ar" ? "تنتهي في" : "Renews through"}{" "}
-                        {activeMembership ? dateLabel(activeMembership.expiresOn, lang) : say("Choose a plan below", "اختر خطة بالأسفل")}
-                    </p>
-                </section>
+                    {activeMembership &&
+                        activeMembership.expiresOn >= localDateValue() && (
+                            <section className="member-membership-detail">
+                                <div className="member-membership-mark">
+                                    <Icon name="membership" />
+                                </div>
+                                <span className="member-eyebrow">
+                                    {t.activeBadge}
+                                </span>
+                                <h2>{activeMembership.name}</h2>
+                                <strong>
+                                    {activeMembership.discountPercent}%{" "}
+                                    <span>{t.discount}</span>
+                                </strong>
+                                <p>
+                                    {t.expires}{" "}
+                                    {dateLabel(
+                                        activeMembership.expiresOn,
+                                        lang,
+                                    )}
+                                </p>
+                            </section>
+                        )}
+                    <section className="member-panel member-feature-panel">
+                        <div className="member-panel-heading">
+                            <div>
+                                <h2>{t.membershipPlans}</h2>
+                                <p>
+                                    {activeMembership &&
+                                    activeMembership.expiresOn >=
+                                        localDateValue()
+                                        ? t.oneActivePlan
+                                        : t.membershipSub}
+                                </p>
+                            </div>
+                        </div>
+                        <div className="member-plan-grid">
+                            {mockMembershipPlans.map((plan) => {
+                                const alreadyActive =
+                                    activeMembership?.id === plan.id &&
+                                    activeMembership.expiresOn >=
+                                        localDateValue();
+                                const locked = Boolean(
+                                    activeMembership &&
+                                    activeMembership.expiresOn >=
+                                        localDateValue(),
+                                );
+                                return (
+                                    <article
+                                        className="member-plan-card"
+                                        key={plan.id}
+                                    >
+                                        <span className="member-program-sport">
+                                            {plan.durationMonths}{" "}
+                                            {t.planDuration}
+                                        </span>
+                                        <h3>{plan.name}</h3>
+                                        <p className="member-plan-price">
+                                            {money(plan.price)}
+                                        </p>
+                                        <strong>
+                                            {plan.discountPercent}%{" "}
+                                            <small>{t.discount}</small>
+                                        </strong>
+                                        <ul>
+                                            {plan.benefits.map((benefit) => (
+                                                <li key={benefit}>{benefit}</li>
+                                            ))}
+                                        </ul>
+                                        <button
+                                            className="member-button member-button--primary"
+                                            disabled={
+                                                locked ||
+                                                data.walletBalance < plan.price
+                                            }
+                                            onClick={() => buyMembership(plan)}
+                                        >
+                                            {alreadyActive
+                                                ? t.activeBadge
+                                                : t.buyPlan}
+                                        </button>
+                                        {data.walletBalance < plan.price &&
+                                            !locked && (
+                                                <small className="member-form-hint">
+                                                    {t.insufficientFunds}
+                                                </small>
+                                            )}
+                                    </article>
+                                );
+                            })}
+                        </div>
+                        <FeedbackMessage
+                            feedback={feedback}
+                            onClose={() => setFeedback(null)}
+                            lang={lang}
+                        />
+                    </section>
+                    <section className="member-membership-detail member-membership-legacy">
+                        <div className="member-membership-mark">
+                            <Icon name="membership" />
+                        </div>
+                        <span className="member-eyebrow">{t.activePlan}</span>
+                        <h2>
+                            {activeMembership?.name ||
+                                say(
+                                    "No active membership",
+                                    "لا توجد عضوية نشطة",
+                                )}
+                        </h2>
+                        <strong>
+                            {activeMembership?.discountPercent || 0}%{" "}
+                            <span>{t.discount}</span>
+                        </strong>
+                        <p>
+                            {lang === "ar" ? "تنتهي في" : "Renews through"}{" "}
+                            {activeMembership
+                                ? dateLabel(activeMembership.expiresOn, lang)
+                                : say(
+                                      "Choose a plan below",
+                                      "اختر خطة بالأسفل",
+                                  )}
+                        </p>
+                    </section>
                 </div>
             );
         if (section === "training")
             return (
                 <div className="member-feature-stack member-training-sections">
-                    {enrolledPrograms.length > 0 && <section className="member-panel member-feature-panel"><div className="member-panel-heading"><div><h2>{t.enrolledProgramsTitle}</h2><p>{say("Track your current programs and upcoming sessions.", "تابع برامجك الحالية وجلساتك القادمة.")}</p></div><span className="member-updates-count">{enrolledPrograms.length}</span></div><div className="member-program-grid">{enrolledPrograms.map((program) => renderProgramCard(program, true))}</div></section>}
-                    <section className="member-panel member-feature-panel"><div className="member-panel-heading"><div><h2>{t.availableProgramsTitle}</h2><p>{t.trainingSub}</p></div></div>{availablePrograms.length > 0 ? <div className="member-program-grid">{availablePrograms.map((program) => renderProgramCard(program))}</div> : <p className="member-empty">{t.programsEmpty}</p>}<FeedbackMessage feedback={feedback} onClose={() => setFeedback(null)} lang={lang} /></section>
+                    {enrolledPrograms.length > 0 && (
+                        <section className="member-panel member-feature-panel">
+                            <div className="member-panel-heading">
+                                <div>
+                                    <h2>{t.enrolledProgramsTitle}</h2>
+                                    <p>
+                                        {say(
+                                            "Track your current programs and upcoming sessions.",
+                                            "تابع برامجك الحالية وجلساتك القادمة.",
+                                        )}
+                                    </p>
+                                </div>
+                                <span className="member-updates-count">
+                                    {enrolledPrograms.length}
+                                </span>
+                            </div>
+                            <div className="member-program-grid">
+                                {enrolledPrograms.map((program) =>
+                                    renderProgramCard(program, true),
+                                )}
+                            </div>
+                        </section>
+                    )}
+                    <section className="member-panel member-feature-panel">
+                        <div className="member-panel-heading">
+                            <div>
+                                <h2>{t.availableProgramsTitle}</h2>
+                                <p>{t.trainingSub}</p>
+                            </div>
+                        </div>
+                        {availablePrograms.length > 0 ? (
+                            <div className="member-program-grid">
+                                {availablePrograms.map((program) =>
+                                    renderProgramCard(program),
+                                )}
+                            </div>
+                        ) : (
+                            <p className="member-empty">{t.programsEmpty}</p>
+                        )}
+                        <FeedbackMessage
+                            feedback={feedback}
+                            onClose={() => setFeedback(null)}
+                            lang={lang}
+                        />
+                    </section>
                 </div>
             );
         if (section === "ratings")
             return (
                 <div className="member-feature-stack">
-                    <section className="member-panel member-feature-panel"><div className="member-panel-heading"><div><h2>{t.ratings}</h2><p>{say("Share feedback about a coach you have trained with.", "شارك رأيك عن مدرب تدربت معه.")}</p></div></div><div className="member-rating-grid">{mockRateableCoaches.map((coach) => { const existing = data.ratings.find((rating) => rating.coachId === coach.id); const value = ratingValues[coach.id] || { score: "5", comment: "" }; return <article className="member-rating-card" key={coach.id}><div><span className="member-program-sport">{coach.sportName}</span><h3>{coach.name}</h3><p>{coach.programName}</p></div>{existing ? <div className="member-rating-submitted"><strong>{"★".repeat(existing.score)}{"☆".repeat(5 - existing.score)}</strong><p>“{existing.comment}”</p><small>{t.alreadyRated}</small></div> : <form className="member-rating-form" onSubmit={(event) => submitRating(event, coach)}><label>{t.rating}<select value={value.score} onChange={(event) => setRatingValues((current) => ({ ...current, [coach.id]: { ...value, score: event.target.value } }))}>{[5, 4, 3, 2, 1].map((score) => <option key={score} value={score}>{score} {"★".repeat(score)}</option>)}</select></label><label>{t.comment}<textarea rows="3" maxLength="500" minLength="5" placeholder={t.commentHint} value={value.comment} onChange={(event) => setRatingValues((current) => ({ ...current, [coach.id]: { ...value, comment: event.target.value } }))} required /></label><button className="member-button member-button--primary" type="submit">{t.submitRating}</button></form>}</article>; })}</div><FeedbackMessage feedback={feedback} onClose={() => setFeedback(null)} lang={lang} /></section>
+                    <section className="member-panel member-feature-panel">
+                        <div className="member-panel-heading">
+                            <div>
+                                <h2>{t.ratings}</h2>
+                                <p>
+                                    {say(
+                                        "Share feedback about a coach you have trained with.",
+                                        "شارك رأيك عن مدرب تدربت معه.",
+                                    )}
+                                </p>
+                            </div>
+                        </div>
+                        <div className="member-rating-grid">
+                            {mockRateableCoaches.map((coach) => {
+                                const existing = data.ratings.find(
+                                    (rating) => rating.coachId === coach.id,
+                                );
+                                const value = ratingValues[coach.id] || {
+                                    score: "5",
+                                    comment: "",
+                                };
+                                return (
+                                    <article
+                                        className="member-rating-card"
+                                        key={coach.id}
+                                    >
+                                        <div>
+                                            <span className="member-program-sport">
+                                                {coach.sportName}
+                                            </span>
+                                            <h3>{coach.name}</h3>
+                                            <p>{coach.programName}</p>
+                                        </div>
+                                        {existing ? (
+                                            <div className="member-rating-submitted">
+                                                <strong>
+                                                    {"★".repeat(existing.score)}
+                                                    {"☆".repeat(
+                                                        5 - existing.score,
+                                                    )}
+                                                </strong>
+                                                <p>“{existing.comment}”</p>
+                                                <small>{t.alreadyRated}</small>
+                                            </div>
+                                        ) : (
+                                            <form
+                                                className="member-rating-form"
+                                                onSubmit={(event) =>
+                                                    submitRating(event, coach)
+                                                }
+                                            >
+                                                <label>
+                                                    {t.rating}
+                                                    <select
+                                                        value={value.score}
+                                                        onChange={(event) =>
+                                                            setRatingValues(
+                                                                (current) => ({
+                                                                    ...current,
+                                                                    [coach.id]:
+                                                                        {
+                                                                            ...value,
+                                                                            score: event
+                                                                                .target
+                                                                                .value,
+                                                                        },
+                                                                }),
+                                                            )
+                                                        }
+                                                    >
+                                                        {[5, 4, 3, 2, 1].map(
+                                                            (score) => (
+                                                                <option
+                                                                    key={score}
+                                                                    value={
+                                                                        score
+                                                                    }
+                                                                >
+                                                                    {score}{" "}
+                                                                    {"★".repeat(
+                                                                        score,
+                                                                    )}
+                                                                </option>
+                                                            ),
+                                                        )}
+                                                    </select>
+                                                </label>
+                                                <label>
+                                                    {t.comment}
+                                                    <textarea
+                                                        rows="3"
+                                                        maxLength="500"
+                                                        minLength="5"
+                                                        placeholder={
+                                                            t.commentHint
+                                                        }
+                                                        value={value.comment}
+                                                        onChange={(event) =>
+                                                            setRatingValues(
+                                                                (current) => ({
+                                                                    ...current,
+                                                                    [coach.id]:
+                                                                        {
+                                                                            ...value,
+                                                                            comment:
+                                                                                event
+                                                                                    .target
+                                                                                    .value,
+                                                                        },
+                                                                }),
+                                                            )
+                                                        }
+                                                        required
+                                                    />
+                                                </label>
+                                                <button
+                                                    className="member-button member-button--primary"
+                                                    type="submit"
+                                                >
+                                                    {t.submitRating}
+                                                </button>
+                                            </form>
+                                        )}
+                                    </article>
+                                );
+                            })}
+                        </div>
+                        <FeedbackMessage
+                            feedback={feedback}
+                            onClose={() => setFeedback(null)}
+                            lang={lang}
+                        />
+                    </section>
                 </div>
             );
         return (
@@ -565,9 +1452,11 @@ export default function MemberDashboard({
                     <div>
                         <span className="member-eyebrow">{t.overview}</span>
                         <h1>
-                            {lang === "ar"
-                                ? <>اهلا بيك يا {firstName}</>
-                                : <>Welcome back, {firstName}</>}
+                            {lang === "ar" ? (
+                                <>اهلا بيك يا {firstName}</>
+                            ) : (
+                                <>Welcome back, {firstName}</>
+                            )}
                         </h1>
                         <p>{t.overviewSub}</p>
                         <button
@@ -584,6 +1473,11 @@ export default function MemberDashboard({
                         <b />
                     </div>
                 </section>
+                <FeedbackMessage
+                    feedback={feedback}
+                    onClose={() => setFeedback(null)}
+                    lang={lang}
+                />
                 <section className="member-stat-grid" aria-label={t.overview}>
                     <article className="member-stat-card">
                         <span className="member-stat-icon member-stat-icon--green">
@@ -607,7 +1501,7 @@ export default function MemberDashboard({
                             {activeMembership?.name || t.noActivePlan}
                         </strong>
                         <button onClick={() => setSection("membership")}>
-                        {activeMembership?.discountPercent || 0}%{" "}
+                            {activeMembership?.discountPercent || 0}%{" "}
                             {t.discount} →
                         </button>
                     </article>
@@ -617,8 +1511,11 @@ export default function MemberDashboard({
                         </span>
                         <span className="member-eyebrow">{t.upcoming}</span>
                         <strong>
-                            {data.upcomingBookings.length
-                                .toString()
+                            {data.upcomingBookings
+                                .filter(
+                                    (booking) => booking.status === "confirmed",
+                                )
+                                .length.toString()
                                 .padStart(2, "0")}
                         </strong>
                         <button onClick={() => setSection("bookings")}>
@@ -646,12 +1543,21 @@ export default function MemberDashboard({
                         </div>
                         <div className="member-list">
                             {data.upcomingBookings
+                                .filter(
+                                    (booking) => booking.status === "confirmed",
+                                )
                                 .slice(0, 2)
                                 .map((booking) => (
                                     <BookingRow
                                         key={booking.id}
                                         booking={booking}
                                         lang={lang}
+                                        onCancel={() =>
+                                            setBookingToCancel(booking)
+                                        }
+                                        cancelLabel={t.cancelBooking}
+                                        cancelledLabel={t.cancelledStatus}
+                                        refundLabel={t.refundReceived}
                                     />
                                 ))}
                         </div>
@@ -749,7 +1655,6 @@ export default function MemberDashboard({
                         <strong>{displayName}</strong>
                         <small>{t.member}</small>
                     </span>
-                    <span className="member-user-chevron">⌄</span>
                 </div>
                 <span className="member-nav-label">
                     {lang === "ar" ? "القائمة" : "MENU"}
@@ -813,8 +1718,16 @@ export default function MemberDashboard({
                         <strong>{t[section]}</strong>
                     </div>
                     <div className="member-topbar-actions">
-                        <span className="member-preview-tag"><i />{t.mock}</span>
-                        <button className="member-notification-button" aria-label={t.notifications}>♧<i /></button>
+                        <span className="member-preview-tag">
+                            <i />
+                            {t.mock}
+                        </span>
+                        <button
+                            className="member-notification-button"
+                            aria-label={t.notifications}
+                        >
+                            ♧<i />
+                        </button>
                     </div>
                 </header>
                 <main className="member-main">
@@ -838,6 +1751,66 @@ export default function MemberDashboard({
                             )}
                         </span>
                     </div>
+                    {bookingToCancel && (
+                        <div
+                            className="member-modal-backdrop"
+                            onClick={() => setBookingToCancel(null)}
+                        >
+                            <section
+                                className="member-cancel-dialog"
+                                role="dialog"
+                                aria-modal="true"
+                                aria-labelledby="member-cancel-title"
+                                onClick={(event) => event.stopPropagation()}
+                            >
+                                <span
+                                    className="member-cancel-icon"
+                                    aria-hidden="true"
+                                >
+                                    !
+                                </span>
+                                <h2 id="member-cancel-title">
+                                    {t.cancelBookingTitle}
+                                </h2>
+                                <p>
+                                    {bookingToCancel.courtName} ·{" "}
+                                    {dateLabel(bookingToCancel.date, lang)}
+                                </p>
+                                <div className="member-refund-summary">
+                                    <span>{t.cancelBookingPrompt}</span>
+                                    <strong>
+                                        {money(
+                                            Math.round(
+                                                Number(
+                                                    bookingToCancel.amountPaid,
+                                                ) *
+                                                    0.5 *
+                                                    100,
+                                            ) / 100,
+                                        )}
+                                    </strong>
+                                </div>
+                                <div className="member-cancel-actions">
+                                    <button
+                                        type="button"
+                                        className="member-button member-button--secondary"
+                                        onClick={() => setBookingToCancel(null)}
+                                    >
+                                        {t.keepBooking}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="member-button member-button--danger"
+                                        onClick={() =>
+                                            cancelBooking(bookingToCancel)
+                                        }
+                                    >
+                                        {t.confirmCancellation}
+                                    </button>
+                                </div>
+                            </section>
+                        </div>
+                    )}
                     {renderContent()}
                     <footer className="member-footer">
                         ClubHub <span>·</span>{" "}
@@ -850,5 +1823,3 @@ export default function MemberDashboard({
         </div>
     );
 }
-
-
