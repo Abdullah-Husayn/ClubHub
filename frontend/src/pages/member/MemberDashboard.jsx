@@ -65,6 +65,11 @@ const labels = {
         planDuration: "months",
         enroll: "Enroll",
         enrolled: "Enrolled",
+        full: "Full",
+        enrolledProgramsTitle: "Your enrolled programs",
+        availableProgramsTitle: "Programs you can join",
+        nextSessionLabel: "Next session",
+        programsEmpty: "You are all caught up. Check back for new programs.",
         spotsLeft: "spots left",
         rateCoach: "Rate this coach",
         rating: "Your rating",
@@ -115,6 +120,11 @@ const labels = {
         planDuration: "أشهر",
         enroll: "اشترك",
         enrolled: "مسجل",
+        full: "مكتمل العدد",
+        enrolledProgramsTitle: "البرامج التي اشتركت فيها",
+        availableProgramsTitle: "برامج يمكنك الانضمام إليها",
+        nextSessionLabel: "الجلسة القادمة",
+        programsEmpty: "لا توجد برامج جديدة حالياً. تحقق لاحقاً.",
         spotsLeft: "أماكن متبقية",
         rateCoach: "قيّم هذا المدرب",
         rating: "تقييمك",
@@ -355,6 +365,8 @@ export default function MemberDashboard({
     };
     const showFeedback = (type, text) => setFeedback({ type, text });
     const activeMembership = data.activeMembership;
+    const enrolledPrograms = data.trainingPrograms.filter((program) => data.enrolledPrograms.includes(program.id));
+    const availablePrograms = data.trainingPrograms.filter((program) => !data.enrolledPrograms.includes(program.id));
     const selectedCourt = mockCourts.find((court) => court.id === selectedCourtId);
     const filteredCourts = mockCourts.filter((court) => sportFilter === "All sports" || court.sportName === sportFilter);
     const durationSlots = selectedCourt?.availableSlots.filter((slot) => canBookDuration(selectedCourt, bookingDate, slot, Number(durationHours), data.upcomingBookings)) || [];
@@ -434,6 +446,26 @@ export default function MemberDashboard({
         saveMemberData((current) => ({ ...current, ratings: [...current.ratings, { id: `rating-${data.ratings.length + 1}`, coachId: coach.id, coachName: coach.name, score: Number(value.score), comment: value.comment.trim(), date: localDateValue() }] }));
         setRatingValues((current) => ({ ...current, [coach.id]: { score: "5", comment: "" } }));
         showFeedback("success", t.ratingSuccess);
+    };
+
+    const renderProgramCard = (program, isEnrolled = false) => {
+        const isFull = program.enrolled >= program.capacity;
+        const sessionDate = new Date(program.nextSession).toLocaleString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
+            weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+        });
+        return (
+            <article className={`member-program-card ${isEnrolled ? "member-program-card--enrolled" : ""}`} key={program.id}>
+                <span className="member-program-sport">{program.sportName}</span>
+                <h3>{program.name}</h3>
+                <p>{say("Coach", "المدرب")} · {program.coachName}</p>
+                <div className="member-program-next"><small>{isEnrolled ? t.nextSessionLabel : say("Next session", "الجلسة القادمة")}</small><span>{sessionDate}</span></div>
+                {isEnrolled ? (
+                    <div className="member-enrolled-status"><span className="member-enrolled-check">✓</span><strong>{t.enrolled}</strong><span>{money(program.price)} · {say("Paid", "مدفوع")}</span></div>
+                ) : (
+                    <div className="member-program-action"><div><strong>{money(program.price)}</strong><small>{Math.max(0, program.capacity - program.enrolled)} {t.spotsLeft}</small></div><button className="member-button member-button--primary" disabled={isFull} onClick={() => enrollProgram(program)}>{isFull ? t.full : t.enroll}</button></div>
+                )}
+            </article>
+        );
     };
 
     const renderContent = () => {
@@ -516,48 +548,10 @@ export default function MemberDashboard({
             );
         if (section === "training")
             return (
-                <section className="member-panel">
-                    <div className="member-panel-heading">
-                        <div>
-                            <h2>{t.trainingTitle}</h2>
-                            <p>{t.trainingSub}</p>
-                        </div>
-                    </div>
-                    <div className="member-program-grid">
-                        {data.trainingPrograms.map((program) => (
-                            <article
-                                className="member-program-card"
-                                key={program.id}
-                            >
-                                <span className="member-program-sport">
-                                    {program.sportName}
-                                </span>
-                                <h3>{program.name}</h3>
-                                <p>
-                                    {lang === "ar" ? "المدرب" : "Coach"} ·{" "}
-                                    {program.coachName}
-                                </p>
-                                <span>
-                                    {new Date(
-                                        program.nextSession,
-                                    ).toLocaleString(
-                                        lang === "ar"
-                                            ? "ar-EG-u-nu-latn"
-                                            : "en-GB",
-                                        {
-                                            weekday: "short",
-                                            day: "numeric",
-                                            month: "short",
-                                            hour: "2-digit",
-                                            minute: "2-digit",
-                                        },
-                                    )}
-                                </span>
-                                <div className="member-program-action"><div><strong>{money(program.price)}</strong><small>{Math.max(0, program.capacity - program.enrolled)} {t.spotsLeft}</small></div><button className="member-button member-button--primary" disabled={data.enrolledPrograms.includes(program.id) || program.enrolled >= program.capacity || data.walletBalance < program.price} onClick={() => enrollProgram(program)}>{data.enrolledPrograms.includes(program.id) ? t.enrolled : t.enroll}</button></div>
-                            </article>
-                        ))}
-                    </div>
-                </section>
+                <div className="member-feature-stack member-training-sections">
+                    {enrolledPrograms.length > 0 && <section className="member-panel member-feature-panel"><div className="member-panel-heading"><div><h2>{t.enrolledProgramsTitle}</h2><p>{say("Track your current programs and upcoming sessions.", "تابع برامجك الحالية وجلساتك القادمة.")}</p></div><span className="member-updates-count">{enrolledPrograms.length}</span></div><div className="member-program-grid">{enrolledPrograms.map((program) => renderProgramCard(program, true))}</div></section>}
+                    <section className="member-panel member-feature-panel"><div className="member-panel-heading"><div><h2>{t.availableProgramsTitle}</h2><p>{t.trainingSub}</p></div></div>{availablePrograms.length > 0 ? <div className="member-program-grid">{availablePrograms.map((program) => renderProgramCard(program))}</div> : <p className="member-empty">{t.programsEmpty}</p>}<FeedbackMessage feedback={feedback} onClose={() => setFeedback(null)} lang={lang} /></section>
+                </div>
             );
         if (section === "ratings")
             return (
