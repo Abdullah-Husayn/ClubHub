@@ -2,6 +2,11 @@ import express from 'express';
 import cors from 'cors';
 import authRoutes from './src/modules/auth/authRoutes.js';
 import adminRoutes from './src/modules/admin/adminRoutes.js';
+import courtRoutes from './src/modules/courts/courtRoutes.js';
+import membershipRoutes from './src/modules/membership/membershipRoutes.js';
+import walletRoutes from './src/modules/wallet/walletRoutes.js';
+import bookingRoutes from './src/modules/booking/bookingRoutes.js';
+import maintenanceRoutes from './src/modules/maintenance/maintenanceRoutes.js';
 import { isDbConnected } from './src/config/db.js';
 
 const app = express();
@@ -11,13 +16,11 @@ const app = express();
  * GLOBAL MIDDLEWARES
  * ============================================================================
  */
-// 1. CORS: Allows requests from the React frontend (running on Vite, e.g. port 5173)
 app.use(cors({
-    origin: '*', // In development, allow frontend requests
+    origin: '*',
     credentials: true,
 }));
 
-// 2. Body Parsers: Converts incoming JSON request bodies into req.body objects
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -26,7 +29,7 @@ app.use(express.urlencoded({ extended: true }));
  * API ROUTES
  * ============================================================================
  */
-// Health & status check endpoint
+// Health & status check
 app.get('/api/health', (req, res) => {
     res.status(200).json({
         status: 'ok',
@@ -36,11 +39,24 @@ app.get('/api/health', (req, res) => {
     });
 });
 
-// Authentication routes (Register, Login)
+// Task 3: Auth & Admin
 app.use('/api/auth', authRoutes);
-
-// Admin-only routes (Accept coaches, create admins)
 app.use('/api/admin', adminRoutes);
+
+// Task 4: Sports and Courts
+app.use('/api/courts', courtRoutes);
+
+// Task 5: Membership plans & subscriptions
+app.use('/api/memberships', membershipRoutes);
+
+// Task 6: Wallet operations
+app.use('/api/wallet', walletRoutes);
+
+// Task 7: Bookings (search, book, cancel)
+app.use('/api/bookings', bookingRoutes);
+
+// Task 8: Court Maintenance blocks
+app.use('/api/maintenance', maintenanceRoutes);
 
 // 404 handler for unknown routes
 app.use((req, res) => {
