@@ -15,6 +15,8 @@ import {
     getCoachNotificationsFromDb,
     markCoachNotificationsReadInDb,
     saveSessionAttendanceInDb,
+    getAvailableCourtsForCoachFromDb,
+    submitCoachRatingInDb,
 } from '../../data/coachDao.js';
 
 /**
@@ -45,6 +47,19 @@ export async function updateCoachProfile(req, res) {
         res.status(200).json({ success: true, profile: updated });
     } catch (err) {
         console.error('updateCoachProfile error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// GET /api/coach/courts
+export async function getCoachCourts(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const { date, startTime, endTime } = req.query;
+        const courts = await getAvailableCourtsForCoachFromDb(coachId, { date, startTime, endTime });
+        res.status(200).json({ success: true, courts });
+    } catch (err) {
+        console.error('getCoachCourts error:', err);
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
     }
 }
@@ -88,7 +103,7 @@ export async function createCoachProgram(req, res) {
     }
 }
 
-// POST /api/coach/programs/:programId/sessions
+// POST /api/coach/programs/:programId/sessions (Books Court with Availability Check)
 export async function addCoachSession(req, res) {
     try {
         const coachId = req.user.userId || req.user.user_id;
@@ -107,22 +122,34 @@ export async function addCoachSession(req, res) {
         res.status(201).json({ success: true, session });
     } catch (err) {
         console.error('addCoachSession error:', err);
+        if (['COURT_UNDER_MAINTENANCE', 'COURT_ALREADY_BOOKED', 'COURT_SESSION_OVERLAP', 'COURT_CLOSED'].includes(err.code)) {
+            return res.status(409).json({ success: false, code: err.code, message: err.message });
+        }
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
     }
 }
 
-// PUT /api/coach/programs/:programId/sessions/:sessionNumber
+// PUT /api/coach/programs/:programId/sessions/:sessionNumber (Reschedules with Availability Check)
 export async function updateCoachSession(req, res) {
     try {
         const coachId = req.user.userId || req.user.user_id;
         const programId = parseInt(req.params.programId.replace('prog-', ''), 10);
         const sessionNumber = parseInt(req.params.sessionNumber, 10);
-        const { date, startTime, endTime } = req.body;
+        const { courtId, court, date, startTime, endTime } = req.body;
 
-        const updated = await updateProgramSessionInDb(coachId, programId, sessionNumber, { date, startTime, endTime });
+        const updated = await updateProgramSessionInDb(coachId, programId, sessionNumber, {
+            courtId,
+            courtName: court,
+            date,
+            startTime,
+            endTime,
+        });
         res.status(200).json({ success: true, session: updated });
     } catch (err) {
         console.error('updateCoachSession error:', err);
+        if (['COURT_UNDER_MAINTENANCE', 'COURT_ALREADY_BOOKED', 'COURT_SESSION_OVERLAP', 'COURT_CLOSED'].includes(err.code)) {
+            return res.status(409).json({ success: false, code: err.code, message: err.message });
+        }
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
     }
 }
@@ -192,6 +219,20 @@ export async function getCoachRatings(req, res) {
     }
 }
 
+// POST /api/coach/ratings (Submit rating)
+export async function submitCoachRating(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const { memberId, score, comment } = req.body;
+        const rawMemberId = memberId ? parseInt(String(memberId).replace('m-', ''), 10) : 2;
+        await submitCoachRatingInDb({ memberId: rawMemberId, coachId, score: parseInt(score, 10), comment });
+        res.status(201).json({ success: true, message: 'Rating submitted successfully.' });
+    } catch (err) {
+        console.error('submitCoachRating error:', err);
+        res.status(400).json({ success: false, code: err.code || 'INVALID_INPUT', message: err.message });
+    }
+}
+
 // GET /api/coach/wallet
 export async function getCoachWallet(req, res) {
     try {
@@ -204,15 +245,15 @@ export async function getCoachWallet(req, res) {
     }
 }
 
-// POST /api/coach/wallet/withdraw
+// POST /api/coach/wallet/withdraw (Prevents negative values & over-withdrawal)
 export async function requestCoachWithdrawal(req, res) {
     try {
         const coachId = req.user.userId || req.user.user_id;
         const { amount } = req.body;
         const val = parseFloat(amount);
 
-        if (!val || val <= 0) {
-            return res.status(400).json({ success: false, code: 'INVALID_AMOUNT', message: 'Amount must be greater than zero.' });
+        if (!val || val <= 0 || isNaN(val)) {
+            return res.status(400).json({ success: false, code: 'INVALID_AMOUNT', message: 'Withdrawal amount must be greater than zero.' });
         }
 
         const result = await requestCoachWithdrawalInDb(coachId, val);
@@ -220,7 +261,7 @@ export async function requestCoachWithdrawal(req, res) {
     } catch (err) {
         console.error('requestCoachWithdrawal error:', err);
         if (err.code === 'INSUFFICIENT_BALANCE') {
-            return res.status(400).json({ success: false, code: 'INSUFFICIENT_BALANCE', message: 'Insufficient wallet balance.' });
+            return res.status(400).json({ success: false, code: 'INSUFFICIENT_BALANCE', message: 'Cannot withdraw an amount greater than available balance.' });
         }
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
     }

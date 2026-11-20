@@ -3,6 +3,7 @@ import { authenticateToken, requireCoach } from '../../middleware/authMiddleware
 import {
     getCoachProfile,
     updateCoachProfile,
+    getCoachCourts,
     getCoachPrograms,
     createCoachProgram,
     addCoachSession,
@@ -12,6 +13,7 @@ import {
     approveCoachProgram,
     getCoachTrainees,
     getCoachRatings,
+    submitCoachRating,
     getCoachWallet,
     requestCoachWithdrawal,
     getCoachNotifications,
@@ -30,7 +32,10 @@ router.use(requireCoach);
 router.get('/profile', getCoachProfile);
 router.put('/profile', updateCoachProfile);
 
-// 2. Programs & Sessions
+// 2. Courts & Availability
+router.get('/courts', getCoachCourts);
+
+// 3. Programs & Sessions
 router.get('/programs', getCoachPrograms);
 router.post('/programs', createCoachProgram);
 router.post('/programs/:programId/sessions', addCoachSession);
@@ -39,20 +44,21 @@ router.patch('/programs/:programId/sessions/:sessionNumber/cancel', cancelCoachS
 router.patch('/programs/:programId/cancel', cancelCoachProgram);
 router.patch('/programs/:programId/approve', approveCoachProgram);
 
-// 3. Trainees & Ratings
+// 4. Trainees & Ratings
 router.get('/trainees', getCoachTrainees);
 router.get('/ratings', getCoachRatings);
+router.post('/ratings', submitCoachRating);
 
-// 4. Wallet & Withdrawals
+// 5. Wallet & Withdrawals
 router.get('/wallet', getCoachWallet);
 router.post('/wallet/withdraw', requestCoachWithdrawal);
 
-// 5. Notifications
+// 6. Notifications
 router.get('/notifications', getCoachNotifications);
 router.patch('/notifications/read-all', markAllCoachNotificationsRead);
 router.patch('/notifications/:id/read', markCoachNotificationRead);
 
-// 6. Attendance
+// 7. Attendance
 router.post('/attendance', saveSessionAttendance);
 
 export default router;

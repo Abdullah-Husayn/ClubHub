@@ -289,7 +289,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
     const [submitted, setSubmitted] = useState(false);
     const [formError, setFormError] = useState("");
     const [sessionProgramId, setSessionProgramId] = useState(null);
-    const [sessionDraft, setSessionDraft] = useState({ date: "", startTime: "", endTime: "" });
+    const [sessionDraft, setSessionDraft] = useState({ date: "", startTime: "", endTime: "", court: "" });
     const [sessionError, setSessionError] = useState("");
     const [editingSessionNumber, setEditingSessionNumber] = useState(null);
     const [attendanceSessionNumber, setAttendanceSessionNumber] = useState(null);
@@ -387,36 +387,46 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
 
         const isReschedule = editingSessionNumber !== null;
         const sessionNumber = isReschedule ? editingSessionNumber : Math.max(0, ...(program.sessions || []).map((session) => session.sessionNumber)) + 1;
-        const recipients = (trainees || []).filter((member) => member.program === program.title);
+        const courtToBook = sessionDraft.court || program.court || availableCourts[0];
 
         try {
             const pId = program.rawId || parseInt(String(program.id).replace('prog-', ''), 10);
             if (isReschedule) {
-                await updateCoachSession(pId, sessionNumber, sessionDraft);
+                await updateCoachSession(pId, sessionNumber, { ...sessionDraft, court: courtToBook });
             } else {
-                await addCoachSession(pId, { sessionNumber, ...sessionDraft, court: program.court });
+                await addCoachSession(pId, { sessionNumber, ...sessionDraft, court: courtToBook });
             }
 
             setPrograms((prev) => prev.map((item) => item.id === program.id
                 ? { ...item, sessions: isReschedule
-                    ? (item.sessions || []).map((session) => session.sessionNumber === sessionNumber ? { ...session, ...sessionDraft } : session)
-                    : [...(item.sessions || []), { sessionNumber, ...sessionDraft, status: "scheduled", court: program.court }] }
+                    ? (item.sessions || []).map((session) => session.sessionNumber === sessionNumber ? { ...session, ...sessionDraft, court: courtToBook } : session)
+                    : [...(item.sessions || []), { sessionNumber, ...sessionDraft, status: "scheduled", court: courtToBook }] }
                 : item));
 
             setNotifications((prev) => [{
                 id: `n-${Date.now()}`,
-                message: `${isReschedule ? "Session updated" : "Session added"}: "${program.title}", ${fmtDate(sessionDraft.date, lang)} at ${sessionDraft.startTime}.`,
-                messageAr: `${isReschedule ? "تم تعديل الجلسة" : "تمت إضافة الجلسة"} «${program.title}» في ${fmtDate(sessionDraft.date, lang)} الساعة ${sessionDraft.startTime}.`,
+                message: `${isReschedule ? "Session updated" : "Session added"}: "${program.title}" on ${courtToBook}, ${fmtDate(sessionDraft.date, lang)} at ${sessionDraft.startTime}.`,
+                messageAr: `${isReschedule ? "تم تعديل الجلسة" : "تمت إضافة الجلسة"} «${program.title}» بالملعب (${courtToBook}) في ${fmtDate(sessionDraft.date, lang)} الساعة ${sessionDraft.startTime}.`,
                 type: "session",
                 sentAt: new Date().toISOString(),
                 read: false,
             }, ...prev]);
 
-            setSessionDraft({ date: "", startTime: "", endTime: "" });
+            setSessionDraft({ date: "", startTime: "", endTime: "", court: "" });
             setSessionProgramId(null);
             setEditingSessionNumber(null);
         } catch (err) {
-            setSessionError(err.message || "Failed to save session.");
+            let msg = err.message || "Failed to save session.";
+            if (err.code === 'COURT_UNDER_MAINTENANCE' || (err.message && err.message.toLowerCase().includes('maintenance'))) {
+                msg = t(lang, err.message, "الملعب المحدد في صيانة مجدولة خلال هذا التوقيت. يرجى اختيار موعد أو ملعب آخر.");
+            } else if (err.code === 'COURT_ALREADY_BOOKED' || (err.message && err.message.toLowerCase().includes('already booked'))) {
+                msg = t(lang, err.message, "الملعب المحدد محجوز بالفعل من قِبل عضو في هذا التوقيت. يرجى اختيار ملعب آخر.");
+            } else if (err.code === 'COURT_SESSION_OVERLAP' || (err.message && err.message.toLowerCase().includes('another session'))) {
+                msg = t(lang, err.message, "الملعب المحدد لديه جلسة تدريبية أخرى مجدولة في نفس التوقيت.");
+            } else if (err.code === 'COURT_CLOSED') {
+                msg = t(lang, err.message, "هذا الملعب مغلق حالياً ولا يمكن حجزه.");
+            }
+            setSessionError(msg);
         }
     };
 
@@ -672,6 +682,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
                                         return <div className="ch-session-block" key={s.sessionNumber}>
                                             <div className="ch-session-item">
                                                 <span className="ch-sess-num">#{s.sessionNumber}</span>
+                                                <span className="ch-sess-court" style={{ fontWeight: 600, color: "var(--accent, #15803d)" }}>{s.court || p.court}</span>
                                                 <span dir="auto">{fmtDate(s.date, lang)}</span>
                                                 <span dir="ltr">{s.startTime} – {s.endTime}</span>
                                                 <span className={`ch-badge ch-badge--sm ${STATUS_CSS[s.status] || ""}`}>{statusText(s.status, lang)}</span>
@@ -680,7 +691,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
                                                         {t(lang, `Take attendance ${markedCount}/${roster.length}`, `تسجيل الحضور ${markedCount}/${roster.length}`)}
                                                     </button>}
                                                     {s.status === "scheduled" && s.date >= localDateInput() && <>
-                                                        <button className="ch-btn ch-btn--ghost ch-btn--xs" onClick={() => { setSessionProgramId(p.id); setEditingSessionNumber(s.sessionNumber); setSessionDraft({ date: s.date, startTime: s.startTime, endTime: s.endTime }); setSessionError(""); }}>{t(lang, "Reschedule", "تغيير الموعد")}</button>
+                                                        <button className="ch-btn ch-btn--ghost ch-btn--xs" onClick={() => { setSessionProgramId(p.id); setEditingSessionNumber(s.sessionNumber); setSessionDraft({ date: s.date, startTime: s.startTime, endTime: s.endTime, court: s.court || p.court || availableCourts[0] }); setSessionError(""); }}>{t(lang, "Reschedule", "تغيير الموعد")}</button>
                                                         <button className="ch-btn ch-btn--danger ch-btn--xs" onClick={() => handleCancelSession(p, s)}>{t(lang, "Cancel session", "إلغاء الجلسة")}</button>
                                                     </>}
                                                 </div>
@@ -711,7 +722,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
                                 }
                                 {p.status !== "cancelled" && p.status !== "completed" && (
                                     <div className="ch-sessions-actions">
-                                        {p.status !== "pending" && <button className="ch-btn ch-btn--primary ch-btn--sm" onClick={() => { setSessionProgramId(p.id); setEditingSessionNumber(null); setSessionDraft({ date: "", startTime: "", endTime: "" }); setSessionError(""); }}>
+                                        {p.status !== "pending" && <button className="ch-btn ch-btn--primary ch-btn--sm" onClick={() => { setSessionProgramId(p.id); setEditingSessionNumber(null); setSessionDraft({ date: "", startTime: "", endTime: "", court: p.court || availableCourts[0] }); setSessionError(""); }}>
                                             <span className="ch-btn-icon">{Icons.plus}</span> {t(lang, "Add Session", "إضافة جلسة")}
                                         </button>}
                                         <button className="ch-btn ch-btn--danger ch-btn--sm" onClick={() => handleCancel(p.id)}>
@@ -720,14 +731,22 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
                                     </div>
                                 )}
                                 {sessionProgramId === p.id && <form className="ch-session-form" onSubmit={(e) => handleCreateSession(e, p)}>
-                                    <h4 className="ch-session-form-title">{editingSessionNumber !== null ? t(lang, "Reschedule session", "تغيير موعد الجلسة") : t(lang, "Add a session", "إضافة جلسة")}</h4>
+                                    <h4 className="ch-session-form-title">{editingSessionNumber !== null ? t(lang, "Reschedule session & select court", "تغيير موعد الجلسة والملعب") : t(lang, "Add a session & book court", "إضافة جلسة وحجز ملعب")}</h4>
                                     <div className="ch-form-row">
+                                        <div className="ch-form-group">
+                                            <label htmlFor={`session-court-${p.id}`}>{t(lang, "Court to Book", "الملعب المطلوب حجزه")}</label>
+                                            <select id={`session-court-${p.id}`} className="ch-input ch-select" value={sessionDraft.court || p.court || availableCourts[0]} onChange={(e) => setSessionDraft((draft) => ({ ...draft, court: e.target.value }))} required>
+                                                {availableCourts.map((c) => <option key={c} value={c}>{c}</option>)}
+                                            </select>
+                                        </div>
                                         <div className="ch-form-group"><label htmlFor={`session-date-${p.id}`}>{t(lang, "Session date", "تاريخ الجلسة")}</label><input id={`session-date-${p.id}`} className="ch-input" type="date" min={localDateInput()} max={p.endDate} value={sessionDraft.date} onChange={(e) => setSessionDraft((draft) => ({ ...draft, date: e.target.value }))} required /></div>
+                                    </div>
+                                    <div className="ch-form-row">
                                         <div className="ch-form-group"><label htmlFor={`session-start-${p.id}`}>{t(lang, "Starts at", "وقت البداية")}</label><input id={`session-start-${p.id}`} className="ch-input" type="time" value={sessionDraft.startTime} onChange={(e) => setSessionDraft((draft) => ({ ...draft, startTime: e.target.value }))} required /></div>
                                         <div className="ch-form-group"><label htmlFor={`session-end-${p.id}`}>{t(lang, "Ends at", "وقت النهاية")}</label><input id={`session-end-${p.id}`} className="ch-input" type="time" min={sessionDraft.startTime || undefined} value={sessionDraft.endTime} onChange={(e) => setSessionDraft((draft) => ({ ...draft, endTime: e.target.value }))} required /></div>
                                     </div>
                                     {sessionError && <div className="ch-alert ch-alert--error" role="alert">{sessionError}</div>}
-                                    <div className="ch-modal-actions"><button type="button" className="ch-btn ch-btn--ghost" onClick={() => { setSessionProgramId(null); setEditingSessionNumber(null); setSessionError(""); }}>{t(lang, "Cancel", "إلغاء")}</button><button className="ch-btn ch-btn--primary" type="submit">{t(lang, editingSessionNumber !== null ? "Save new time" : "Save Session", editingSessionNumber !== null ? "حفظ الموعد الجديد" : "حفظ الجلسة")}</button></div>
+                                    <div className="ch-modal-actions"><button type="button" className="ch-btn ch-btn--ghost" onClick={() => { setSessionProgramId(null); setEditingSessionNumber(null); setSessionError(""); }}>{t(lang, "Cancel", "إلغاء")}</button><button className="ch-btn ch-btn--primary" type="submit">{t(lang, editingSessionNumber !== null ? "Book & Save new time" : "Book Court & Save Session", editingSessionNumber !== null ? "حجز الملعب وحفظ الموعد" : "حجز الملعب وحفظ الجلسة")}</button></div>
                                 </form>}
                             </div>
                         )}
@@ -852,20 +871,25 @@ function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
             return; 
         }
         if (val > balance) { 
-            setError(t(lang, "Insufficient balance.", "الرصيد المتاح غير كافٍ.")); 
+            setError(t(lang, "Cannot withdraw an amount greater than available balance.", "لا يمكن سحب مبلغ أكبر من الرصيد المتاح.")); 
             return; 
         }
 
         try {
             const tx = await requestCoachWithdrawal(val);
-            setBalance((b) => Math.max(0, Math.round((b - val) * 100) / 100));
+            const newBal = typeof tx?.newBalance === "number" ? tx.newBalance : Math.max(0, Math.round((balance - val) * 100) / 100);
+            setBalance(newBal);
             setActivity((prev) => [tx, ...prev]);
             setAmount(""); 
             setError("");
             setSuccess(t(lang, `Withdrawal request for ${fmtMoney(val)} was recorded.`, `تم تسجيل طلب سحب بقيمة ${fmtMoney(val)}.`));
             setTimeout(() => setSuccess(""), 4000);
         } catch (err) {
-            setError(err.message || t(lang, "Withdrawal failed.", "فشلت عملية السحب."));
+            if (err.code === 'INSUFFICIENT_BALANCE') {
+                setError(t(lang, "Cannot withdraw an amount greater than available balance.", "لا يمكن سحب مبلغ أكبر من الرصيد المتاح."));
+            } else {
+                setError(err.message || t(lang, "Withdrawal failed.", "فشلت عملية السحب."));
+            }
         }
     };
 
@@ -1114,6 +1138,13 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
                 }
                 if (progs.status === "fulfilled" && Array.isArray(progs.value)) {
                     setPrograms(progs.value);
+                    const initialAttendance = {};
+                    for (const p of progs.value) {
+                        if (p.attendance) {
+                            Object.assign(initialAttendance, p.attendance);
+                        }
+                    }
+                    setAttendance((prev) => ({ ...initialAttendance, ...prev }));
                 }
                 if (traineelist.status === "fulfilled" && Array.isArray(traineelist.value)) {
                     setTrainees(traineelist.value);

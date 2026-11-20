@@ -51,7 +51,23 @@ export async function updateCoachProfile(profileData) {
     return data.profile;
 }
 
-// 2. Training Programs & Sessions
+// 2. Courts & Availability
+export async function fetchCoachCourts(date = '', startTime = '', endTime = '') {
+    const params = new URLSearchParams();
+    if (date) params.append('date', date);
+    if (startTime) params.append('startTime', startTime);
+    if (endTime) params.append('endTime', endTime);
+
+    const query = params.toString() ? `?${params.toString()}` : '';
+    const res = await fetch(`${API_BASE_URL}/coach/courts${query}`, {
+        method: 'GET',
+        headers: getAuthHeaders(),
+    });
+    const data = await handleResponse(res);
+    return data.courts || [];
+}
+
+// 3. Training Programs & Sessions
 export async function fetchCoachPrograms() {
     const res = await fetch(`${API_BASE_URL}/coach/programs`, {
         method: 'GET',
@@ -115,7 +131,7 @@ export async function approveCoachProgram(programId) {
     return handleResponse(res);
 }
 
-// 3. Trainees & Ratings
+// 4. Trainees & Ratings
 export async function fetchCoachTrainees() {
     const res = await fetch(`${API_BASE_URL}/coach/trainees`, {
         method: 'GET',
@@ -134,7 +150,16 @@ export async function fetchCoachRatings() {
     return data.ratings || [];
 }
 
-// 4. Wallet & Withdrawals
+export async function submitCoachRating(ratingData) {
+    const res = await fetch(`${API_BASE_URL}/coach/ratings`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(ratingData),
+    });
+    return handleResponse(res);
+}
+
+// 5. Wallet & Withdrawals
 export async function fetchCoachWallet() {
     const res = await fetch(`${API_BASE_URL}/coach/wallet`, {
         method: 'GET',
@@ -154,7 +179,7 @@ export async function requestCoachWithdrawal(amount) {
     return data.withdrawal;
 }
 
-// 5. Notifications
+// 6. Notifications
 export async function fetchCoachNotifications() {
     const res = await fetch(`${API_BASE_URL}/coach/notifications`, {
         method: 'GET',
@@ -180,7 +205,7 @@ export async function markCoachNotificationRead(notificationId) {
     return handleResponse(res);
 }
 
-// 6. Attendance
+// 7. Attendance
 export async function saveSessionAttendance(programId, sessionNumber, records) {
     const res = await fetch(`${API_BASE_URL}/coach/attendance`, {
         method: 'POST',

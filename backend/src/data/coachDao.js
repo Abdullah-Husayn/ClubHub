@@ -138,7 +138,7 @@ export async function updateCoachProfileInDb(coachId, { bio, days, startTime, en
 }
 
 /**
- * 3. Get Coach Programs (with Sessions & Enrolled Counts)
+ * 3. Get Coach Programs (with Sessions, Enrolled Counts & Saved Attendance)
  */
 export async function getCoachProgramsFromDb(coachId) {
     const pool = await getDbPool();
@@ -185,6 +185,26 @@ export async function getCoachProgramsFromDb(coachId) {
         ORDER BY ts.program_id, ts.session_number;
     `);
 
+    // Fetch saved attendance for these sessions from database
+    let attendanceByProgSession = {};
+    try {
+        const attRes = await pool.request().query(`
+            SELECT program_id, session_number, member_id, present, rating
+            FROM dbo.session_attendance
+            WHERE program_id IN (${programIds.join(',')});
+        `);
+        for (const a of attRes.recordset) {
+            const key = `prog-${a.program_id}-${a.session_number}`;
+            if (!attendanceByProgSession[key]) attendanceByProgSession[key] = { _confirmed: true };
+            attendanceByProgSession[key][`m-${a.member_id}`] = {
+                present: Boolean(a.present),
+                rating: a.rating,
+            };
+        }
+    } catch (err) {
+        console.warn('Session attendance read note:', err.message);
+    }
+
     const sessionsByProg = {};
     for (const sess of sessionsRes.recordset) {
         if (!sessionsByProg[sess.program_id]) {
@@ -217,12 +237,172 @@ export async function getCoachProgramsFromDb(coachId) {
             status: p.status,
             court: firstCourt,
             sessions: progSessions,
+            attendance: attendanceByProgSession,
         };
     });
 }
 
 /**
- * 4. Create a Training Program
+ * 4. Helper: Check Court Availability
+ * Verifies:
+ * - Court is NOT closed or deactivated for maintenance
+ * - Court does NOT have scheduled maintenance during slot
+ * - Court is NOT already booked by a club member during slot
+ * - Court does NOT have another active training session during slot
+ */
+export async function checkCourtAvailabilityInDb({ courtId, sessionDate, startTime, endTime, excludeProgramId = null, excludeSessionNumber = null }) {
+    const pool = await getDbPool();
+    if (!pool) return { available: true };
+
+    // 1. Verify court exists and status is available
+    const courtRes = await pool.request()
+        .input('court_id', sql.Int, courtId)
+        .query(`SELECT court_id, name, status, sport_id FROM dbo.court WHERE court_id = @court_id`);
+
+    const court = courtRes.recordset[0];
+    if (!court) {
+        const err = new Error('Court was not found.');
+        err.code = 'COURT_NOT_FOUND';
+        throw err;
+    }
+
+    if (court.status === 'closed') {
+        const err = new Error(`Court "${court.name}" is closed and cannot be booked.`);
+        err.code = 'COURT_CLOSED';
+        throw err;
+    }
+
+    if (court.status === 'maintenance') {
+        const err = new Error(`Court "${court.name}" is deactivated for maintenance.`);
+        err.code = 'COURT_UNDER_MAINTENANCE';
+        throw err;
+    }
+
+    // 2. Check conflict with scheduled maintenance blocks
+    const maintRes = await pool.request()
+        .input('court_id', sql.Int, courtId)
+        .input('session_date', sql.Date, sessionDate)
+        .input('start_time', sql.VarChar(10), startTime)
+        .input('end_time', sql.VarChar(10), endTime)
+        .query(`
+            DECLARE @start_datetime DATETIME2 = CAST(CONCAT(@session_date, ' ', @start_time) AS DATETIME2);
+            DECLARE @end_datetime DATETIME2 = CAST(CONCAT(@session_date, ' ', @end_time) AS DATETIME2);
+
+            SELECT maintenance_id, reason, start_date, end_date
+            FROM dbo.court_maintenance
+            WHERE court_id = @court_id
+              AND status IN ('scheduled', 'in_progress')
+              AND NOT (end_date <= @start_datetime OR start_date >= @end_datetime);
+        `);
+
+    if (maintRes.recordset.length > 0) {
+        const reason = maintRes.recordset[0].reason || 'Scheduled maintenance';
+        const err = new Error(`Court "${court.name}" is under maintenance during this time: ${reason}.`);
+        err.code = 'COURT_UNDER_MAINTENANCE';
+        throw err;
+    }
+
+    // 3. Check conflict with confirmed member bookings
+    const bookingRes = await pool.request()
+        .input('court_id', sql.Int, courtId)
+        .input('session_date', sql.Date, sessionDate)
+        .input('start_time', sql.VarChar(10), startTime)
+        .input('end_time', sql.VarChar(10), endTime)
+        .query(`
+            SELECT booking_id, start_time, end_time
+            FROM dbo.booking
+            WHERE court_id = @court_id
+              AND play_date = @session_date
+              AND status = 'confirmed'
+              AND (
+                  CAST(@start_time AS TIME) < end_time AND CAST(@end_time AS TIME) > start_time
+              );
+        `);
+
+    if (bookingRes.recordset.length > 0) {
+        const err = new Error(`Court "${court.name}" is already booked by a club member during this time slot.`);
+        err.code = 'COURT_ALREADY_BOOKED';
+        throw err;
+    }
+
+    // 4. Check conflict with other scheduled training sessions
+    const sessionRes = await pool.request()
+        .input('court_id', sql.Int, courtId)
+        .input('session_date', sql.Date, sessionDate)
+        .input('start_time', sql.VarChar(10), startTime)
+        .input('end_time', sql.VarChar(10), endTime)
+        .input('exclude_program_id', sql.Int, excludeProgramId || 0)
+        .input('exclude_session_number', sql.Int, excludeSessionNumber || 0)
+        .query(`
+            SELECT ts.program_id, ts.session_number, tp.title AS program_title
+            FROM dbo.training_session ts
+            JOIN dbo.training_program tp ON ts.program_id = tp.program_id
+            WHERE ts.court_id = @court_id
+              AND ts.session_date = @session_date
+              AND ts.status = 'scheduled'
+              AND NOT (ts.program_id = @exclude_program_id AND ts.session_number = @exclude_session_number)
+              AND (
+                  CAST(@start_time AS TIME) < ts.end_time AND CAST(@end_time AS TIME) > ts.start_time
+              );
+        `);
+
+    if (sessionRes.recordset.length > 0) {
+        const otherTitle = sessionRes.recordset[0].program_title;
+        const err = new Error(`Court "${court.name}" already has another session scheduled for "${otherTitle}" at this time.`);
+        err.code = 'COURT_SESSION_OVERLAP';
+        throw err;
+    }
+
+    return { available: true, court };
+}
+
+/**
+ * 5. Get Courts for Coach Sport with Availability Check
+ */
+export async function getAvailableCourtsForCoachFromDb(coachId, { date, startTime, endTime }) {
+    const pool = await getDbPool();
+    if (!pool) return [];
+
+    // Get coach sport
+    const sportRes = await pool.request()
+        .input('coach_id', sql.Int, coachId)
+        .query(`SELECT sport_id FROM dbo.coach WHERE user_id = @coach_id`);
+
+    const sportId = sportRes.recordset[0]?.sport_id || 3;
+
+    const courtsRes = await pool.request()
+        .input('sport_id', sql.Int, sportId)
+        .query(`SELECT court_id, name, status, price_per_hour FROM dbo.court WHERE sport_id = @sport_id ORDER BY court_id`);
+
+    const courts = courtsRes.recordset;
+    if (!date || !startTime || !endTime) {
+        return courts.map((c) => ({
+            id: c.court_id,
+            name: c.name,
+            status: c.status,
+            available: c.status === 'available',
+        }));
+    }
+
+    const result = [];
+    for (const c of courts) {
+        try {
+            await checkCourtAvailabilityInDb({
+                courtId: c.court_id,
+                sessionDate: date,
+                startTime,
+                endTime,
+            });
+            result.push({ id: c.court_id, name: c.name, status: c.status, available: true });
+        } catch (err) {
+            result.push({ id: c.court_id, name: c.name, status: c.status, available: false, reason: err.message, code: err.code });
+        }
+    }
+    return result;
+}
+
+/**
+ * 6. Create a Training Program
  */
 export async function createTrainingProgramInDb(coachId, { title, sportId, courtId, price, capacity, startDate, endDate, status = 'pending', courtName = '' }) {
     const pool = await getDbPool();
@@ -292,14 +472,14 @@ export async function createTrainingProgramInDb(coachId, { title, sportId, court
         startDate,
         endDate,
         status,
-        court: courtName || 'Court A',
+        court: courtName || 'Center Court (Clay)',
         courtId: resolvedCourtId,
         sessions: [],
     };
 }
 
 /**
- * 5. Add a Session to a Program
+ * 7. Add a Session to a Program (Books Court & Checks Availability)
  */
 export async function addProgramSessionInDb(coachId, programId, { sessionNumber, courtId, courtName, date, startTime, endTime }) {
     const pool = await getDbPool();
@@ -321,7 +501,7 @@ export async function addProgramSessionInDb(coachId, programId, { sessionNumber,
     // Determine courtId
     let resolvedCourtId = courtId;
     if (!resolvedCourtId && courtName) {
-        const cRes = await pool.request().input('name', sql.NVarChar(100), courtName).query(`SELECT court_id FROM dbo.court WHERE name = @name`);
+        const cRes = await pool.request().input('name', sql.NVarChar(100), courtName).query(`SELECT court_id, name FROM dbo.court WHERE name = @name`);
         resolvedCourtId = cRes.recordset[0]?.court_id;
     }
     if (!resolvedCourtId) {
@@ -336,6 +516,15 @@ export async function addProgramSessionInDb(coachId, programId, { sessionNumber,
         resolvedNum = maxNumRes.recordset[0].next_num;
     }
 
+    // STRICT COURT AVAILABILITY CHECK & BOOKING
+    const availabilityCheck = await checkCourtAvailabilityInDb({
+        courtId: resolvedCourtId,
+        sessionDate: date,
+        startTime,
+        endTime,
+    });
+
+    // Book court by inserting training session
     await pool.request()
         .input('program_id', sql.Int, programId)
         .input('session_number', sql.Int, resolvedNum)
@@ -351,6 +540,7 @@ export async function addProgramSessionInDb(coachId, programId, { sessionNumber,
     return {
         sessionNumber: resolvedNum,
         courtId: resolvedCourtId,
+        court: availabilityCheck.court?.name || courtName || 'Court A',
         date,
         startTime,
         endTime,
@@ -359,21 +549,48 @@ export async function addProgramSessionInDb(coachId, programId, { sessionNumber,
 }
 
 /**
- * 6. Reschedule a Session
+ * 8. Reschedule a Session (Checks Court Availability)
  */
-export async function updateProgramSessionInDb(coachId, programId, sessionNumber, { date, startTime, endTime }) {
+export async function updateProgramSessionInDb(coachId, programId, sessionNumber, { courtId, courtName, date, startTime, endTime }) {
     const pool = await getDbPool();
     if (!pool) return null;
+
+    // Get existing session court
+    const sessRes = await pool.request()
+        .input('program_id', sql.Int, programId)
+        .input('session_number', sql.Int, sessionNumber)
+        .query(`SELECT court_id FROM dbo.training_session WHERE program_id = @program_id AND session_number = @session_number`);
+
+    let targetCourtId = courtId;
+    if (!targetCourtId && courtName) {
+        const cRes = await pool.request().input('name', sql.NVarChar(100), courtName).query(`SELECT court_id, name FROM dbo.court WHERE name = @name`);
+        targetCourtId = cRes.recordset[0]?.court_id;
+    }
+    if (!targetCourtId) {
+        targetCourtId = sessRes.recordset[0]?.court_id || 4;
+    }
+
+    // STRICT COURT AVAILABILITY CHECK
+    await checkCourtAvailabilityInDb({
+        courtId: targetCourtId,
+        sessionDate: date,
+        startTime,
+        endTime,
+        excludeProgramId: programId,
+        excludeSessionNumber: sessionNumber,
+    });
 
     await pool.request()
         .input('program_id', sql.Int, programId)
         .input('session_number', sql.Int, sessionNumber)
+        .input('court_id', sql.Int, targetCourtId)
         .input('session_date', sql.Date, date)
         .input('start_time', sql.VarChar(10), startTime)
         .input('end_time', sql.VarChar(10), endTime)
         .query(`
             UPDATE dbo.training_session
             SET 
+                court_id = @court_id,
                 session_date = @session_date,
                 start_time = @start_time,
                 end_time = @end_time,
@@ -381,7 +598,12 @@ export async function updateProgramSessionInDb(coachId, programId, sessionNumber
             WHERE program_id = @program_id AND session_number = @session_number;
         `);
 
-    return { sessionNumber, date, startTime, endTime, status: 'scheduled' };
+        const courtNameRes = await pool.request()
+        .input('court_id', sql.Int, targetCourtId)
+        .query(`SELECT name FROM dbo.court WHERE court_id = @court_id`);
+    const resolvedCourtName = courtNameRes.recordset[0]?.name || courtName || 'Court A';
+
+    return { sessionNumber, courtId: targetCourtId, court: resolvedCourtName, date, startTime, endTime, status: 'scheduled' };
 }
 
 /**
@@ -712,6 +934,38 @@ export async function saveSessionAttendanceInDb(coachId, programId, sessionNumbe
                     VALUES (@program_id, @session_number, @member_id, @present, @rating, SYSUTCDATETIME());
             `);
     }
+
+    return { success: true };
+}
+
+/**
+ * 17. Submit Coach Rating (persists in dbo.coach_rating)
+ */
+export async function submitCoachRatingInDb({ memberId, coachId, score, comment }) {
+    if (score < 1 || score > 5) {
+        const err = new Error('Rating score must be between 1 and 5.');
+        err.code = 'INVALID_SCORE';
+        throw err;
+    }
+
+    const pool = await getDbPool();
+    if (!pool) return null;
+
+    await pool.request()
+        .input('member_id', sql.Int, memberId)
+        .input('coach_id', sql.Int, coachId)
+        .input('score', sql.Int, score)
+        .input('comment', sql.NVarChar(500), comment || null)
+        .query(`
+            MERGE INTO dbo.coach_rating AS target
+            USING (VALUES (@member_id, @coach_id)) AS source (member_id, coach_id)
+            ON target.member_id = source.member_id AND target.coach_id = source.coach_id
+            WHEN MATCHED THEN
+                UPDATE SET score = @score, comment = @comment, created_at = SYSUTCDATETIME()
+            WHEN NOT MATCHED THEN
+                INSERT (member_id, coach_id, score, comment, created_at)
+                VALUES (@member_id, @coach_id, @score, @comment, SYSUTCDATETIME());
+        `);
 
     return { success: true };
 }
