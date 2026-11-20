@@ -1,0 +1,279 @@
+import {
+    getCoachProfileFromDb,
+    updateCoachProfileInDb,
+    getCoachProgramsFromDb,
+    createTrainingProgramInDb,
+    addProgramSessionInDb,
+    updateProgramSessionInDb,
+    cancelProgramSessionInDb,
+    cancelTrainingProgramInDb,
+    approveTrainingProgramInDb,
+    getCoachTraineesFromDb,
+    getCoachRatingsFromDb,
+    getCoachWalletDataFromDb,
+    requestCoachWithdrawalInDb,
+    getCoachNotificationsFromDb,
+    markCoachNotificationsReadInDb,
+    saveSessionAttendanceInDb,
+} from '../../data/coachDao.js';
+
+/**
+ * Controller: Coach Dashboard
+ */
+
+// GET /api/coach/profile
+export async function getCoachProfile(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const profile = await getCoachProfileFromDb(coachId);
+        if (!profile) {
+            return res.status(404).json({ success: false, code: 'COACH_NOT_FOUND', message: 'Coach profile not found.' });
+        }
+        res.status(200).json({ success: true, profile });
+    } catch (err) {
+        console.error('getCoachProfile error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// PUT /api/coach/profile
+export async function updateCoachProfile(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const { bio, days, startTime, endTime } = req.body;
+        const updated = await updateCoachProfileInDb(coachId, { bio, days, startTime, endTime });
+        res.status(200).json({ success: true, profile: updated });
+    } catch (err) {
+        console.error('updateCoachProfile error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// GET /api/coach/programs
+export async function getCoachPrograms(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const programs = await getCoachProgramsFromDb(coachId);
+        res.status(200).json({ success: true, programs });
+    } catch (err) {
+        console.error('getCoachPrograms error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// POST /api/coach/programs
+export async function createCoachProgram(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const { title, price, capacity, startDate, endDate, court, sport, status } = req.body;
+
+        if (!title || !startDate || !endDate) {
+            return res.status(400).json({ success: false, code: 'INVALID_INPUT', message: 'Title, start date, and end date are required.' });
+        }
+
+        const newProg = await createTrainingProgramInDb(coachId, {
+            title,
+            courtName: court,
+            price: Number(price) || 0,
+            capacity: Number(capacity) || 10,
+            startDate,
+            endDate,
+            status: status || 'pending',
+        });
+
+        res.status(201).json({ success: true, program: newProg });
+    } catch (err) {
+        console.error('createCoachProgram error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// POST /api/coach/programs/:programId/sessions
+export async function addCoachSession(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const programId = parseInt(req.params.programId.replace('prog-', ''), 10);
+        const { sessionNumber, court, courtId, date, startTime, endTime } = req.body;
+
+        const session = await addProgramSessionInDb(coachId, programId, {
+            sessionNumber,
+            courtName: court,
+            courtId,
+            date,
+            startTime,
+            endTime,
+        });
+
+        res.status(201).json({ success: true, session });
+    } catch (err) {
+        console.error('addCoachSession error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// PUT /api/coach/programs/:programId/sessions/:sessionNumber
+export async function updateCoachSession(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const programId = parseInt(req.params.programId.replace('prog-', ''), 10);
+        const sessionNumber = parseInt(req.params.sessionNumber, 10);
+        const { date, startTime, endTime } = req.body;
+
+        const updated = await updateProgramSessionInDb(coachId, programId, sessionNumber, { date, startTime, endTime });
+        res.status(200).json({ success: true, session: updated });
+    } catch (err) {
+        console.error('updateCoachSession error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// PATCH /api/coach/programs/:programId/sessions/:sessionNumber/cancel
+export async function cancelCoachSession(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const programId = parseInt(req.params.programId.replace('prog-', ''), 10);
+        const sessionNumber = parseInt(req.params.sessionNumber, 10);
+
+        await cancelProgramSessionInDb(coachId, programId, sessionNumber);
+        res.status(200).json({ success: true, message: 'Session cancelled.' });
+    } catch (err) {
+        console.error('cancelCoachSession error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// PATCH /api/coach/programs/:programId/cancel
+export async function cancelCoachProgram(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const programId = parseInt(req.params.programId.replace('prog-', ''), 10);
+
+        await cancelTrainingProgramInDb(coachId, programId);
+        res.status(200).json({ success: true, message: 'Program cancelled.' });
+    } catch (err) {
+        console.error('cancelCoachProgram error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// PATCH /api/coach/programs/:programId/approve
+export async function approveCoachProgram(req, res) {
+    try {
+        const programId = parseInt(req.params.programId.replace('prog-', ''), 10);
+        await approveTrainingProgramInDb(programId);
+        res.status(200).json({ success: true, message: 'Program approved.' });
+    } catch (err) {
+        console.error('approveCoachProgram error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// GET /api/coach/trainees
+export async function getCoachTrainees(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const trainees = await getCoachTraineesFromDb(coachId);
+        res.status(200).json({ success: true, trainees });
+    } catch (err) {
+        console.error('getCoachTrainees error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// GET /api/coach/ratings
+export async function getCoachRatings(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const ratings = await getCoachRatingsFromDb(coachId);
+        res.status(200).json({ success: true, ratings });
+    } catch (err) {
+        console.error('getCoachRatings error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// GET /api/coach/wallet
+export async function getCoachWallet(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const wallet = await getCoachWalletDataFromDb(coachId);
+        res.status(200).json({ success: true, wallet });
+    } catch (err) {
+        console.error('getCoachWallet error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// POST /api/coach/wallet/withdraw
+export async function requestCoachWithdrawal(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const { amount } = req.body;
+        const val = parseFloat(amount);
+
+        if (!val || val <= 0) {
+            return res.status(400).json({ success: false, code: 'INVALID_AMOUNT', message: 'Amount must be greater than zero.' });
+        }
+
+        const result = await requestCoachWithdrawalInDb(coachId, val);
+        res.status(200).json({ success: true, withdrawal: result });
+    } catch (err) {
+        console.error('requestCoachWithdrawal error:', err);
+        if (err.code === 'INSUFFICIENT_BALANCE') {
+            return res.status(400).json({ success: false, code: 'INSUFFICIENT_BALANCE', message: 'Insufficient wallet balance.' });
+        }
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// GET /api/coach/notifications
+export async function getCoachNotifications(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const notifications = await getCoachNotificationsFromDb(coachId);
+        res.status(200).json({ success: true, notifications });
+    } catch (err) {
+        console.error('getCoachNotifications error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// PATCH /api/coach/notifications/read-all
+export async function markAllCoachNotificationsRead(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        await markCoachNotificationsReadInDb(coachId);
+        res.status(200).json({ success: true, message: 'All notifications marked as read.' });
+    } catch (err) {
+        console.error('markAllCoachNotificationsRead error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// PATCH /api/coach/notifications/:id/read
+export async function markCoachNotificationRead(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const notifId = parseInt(req.params.id.replace('n-', ''), 10);
+        await markCoachNotificationsReadInDb(coachId, notifId);
+        res.status(200).json({ success: true, message: 'Notification marked as read.' });
+    } catch (err) {
+        console.error('markCoachNotificationRead error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// POST /api/coach/attendance
+export async function saveSessionAttendance(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const { programId, sessionNumber, records } = req.body;
+        const pId = parseInt(String(programId).replace('prog-', ''), 10);
+
+        await saveSessionAttendanceInDb(coachId, pId, sessionNumber, records);
+        res.status(200).json({ success: true, message: 'Attendance saved successfully.' });
+    } catch (err) {
+        console.error('saveSessionAttendance error:', err);
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}

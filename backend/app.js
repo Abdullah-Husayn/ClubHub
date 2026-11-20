@@ -7,6 +7,7 @@ import membershipRoutes from './src/modules/membership/membershipRoutes.js';
 import walletRoutes from './src/modules/wallet/walletRoutes.js';
 import bookingRoutes from './src/modules/booking/bookingRoutes.js';
 import maintenanceRoutes from './src/modules/maintenance/maintenanceRoutes.js';
+import coachRoutes from './src/modules/coach/coachRoutes.js';
 import { isDbConnected } from './src/config/db.js';
 
 const app = express();
@@ -57,6 +58,9 @@ app.use('/api/bookings', bookingRoutes);
 
 // Task 8: Court Maintenance blocks
 app.use('/api/maintenance', maintenanceRoutes);
+
+// Coach Dashboard APIs
+app.use('/api/coach', coachRoutes);
 
 // 404 handler for unknown routes
 app.use((req, res) => {

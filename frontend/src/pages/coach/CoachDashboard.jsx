@@ -2,21 +2,36 @@ import { useState, useEffect, useRef } from "react";
 import logo from "../../assets/logo.svg";
 import AnimatedBackground from "../../components/AnimatedBackground";
 import {
-    mockCoach, mockPrograms, mockTrainees,
-    mockRatings, mockNotifications, mockWithdrawals, mockEarnings,
-} from "../../services/coachMockData";
+    fetchCoachProfile,
+    updateCoachProfile,
+    fetchCoachPrograms,
+    createCoachProgram,
+    addCoachSession,
+    updateCoachSession,
+    cancelCoachSession,
+    cancelCoachProgram,
+    approveCoachProgram,
+    fetchCoachTrainees,
+    fetchCoachRatings,
+    fetchCoachWallet,
+    requestCoachWithdrawal,
+    fetchCoachNotifications,
+    markAllCoachNotificationsRead,
+    markCoachNotificationRead,
+    saveSessionAttendance,
+} from "../../services/coachApi";
 import "../../styles/coach.css";
 
 /* ─── Available sports & courts ───────────────────────────────── */
 const COURTS_BY_SPORT = {
-    Football:   ["Field 1 – Football", "Field 2 – Football"],
-    Basketball: ["Court 1 – Basketball", "Court 2 – Basketball"],
-    Tennis:     ["Court A – Tennis", "Court B – Tennis", "Court C – Tennis"],
-    Padel:      ["Padel Court 1", "Padel Court 2", "Padel Court 3"],
-    Volleyball: ["Volleyball Court 1", "Volleyball Court 2"],
-    Badminton:  ["Badminton Hall A", "Badminton Hall B"],
-    Squash:     ["Squash Court 1", "Squash Court 2"],
-    Futsal:     ["Futsal Arena 1", "Futsal Arena 2"],
+    Football:   ["Main Stadium Pitch (Grass)", "Field 2 (Artificial Turf)", "Field 3 – Youth Academy Pitch"],
+    Basketball: ["Main Indoor Arena (Hardwood)", "Court B (Outdoor Court)"],
+    Tennis:     ["Center Court (Clay)", "Court 2 (Hard Court)", "Court 3 (Grass Court)", "Court 4 (Hard Court - Floodlit)"],
+    Padel:      ["Padel Court 1 (Panoramic Glass)", "Padel Court 2 (Panoramic Glass)", "Padel Court 3 (Standard)", "Padel Court 4 (Standard)"],
+    Volleyball: ["Olympic Indoor Volleyball Court", "Beach Volleyball Arena"],
+    Badminton:  ["Hall A – Court 1", "Hall A – Court 2"],
+    Squash:     ["Glass Court 1 (Championship)", "Court 2 (Standard Air Conditioned)", "Court 3 (Standard Air Conditioned)", "Court 4 (Standard Air Conditioned)"],
+    Futsal:     ["Indoor Futsal Arena 1"],
 };
 const SPORT_LABELS_AR = {
     Football: "كرة القدم", Basketball: "كرة السلة", Tennis: "التنس", Padel: "بادل",
@@ -26,27 +41,31 @@ const t = (lang, english, arabic) => lang === "ar" ? arabic : english;
 
 /* ─── Helpers ─────────────────────────────────────────────────── */
 const parseLocalDate = (d) => {
-    const [year, month, day] = d.split("-").map(Number);
-    return new Date(year, month - 1, day);
+    if (!d) return new Date();
+    const [year, month, day] = String(d).split("-").map(Number);
+    return new Date(year, (month || 1) - 1, day || 1);
 };
 const fmtDate  = (d, lang = "en") => parseLocalDate(d).toLocaleDateString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { day: "2-digit", month: "short", year: "numeric" });
-const fmtMoney = (n) => `EGP ${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const starStr  = (n) => "★".repeat(Math.round(n)) + "☆".repeat(5 - Math.round(n));
+const fmtMoney = (n) => `EGP ${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const starStr  = (n) => "★".repeat(Math.round(n || 0)) + "☆".repeat(5 - Math.round(n || 0));
 const localDateInput = (date = new Date()) => {
     const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
     return local.toISOString().slice(0, 10);
 };
 const timeToMinutes = (time) => {
+    if (!time) return 0;
     const [hours, minutes] = time.split(":").map(Number);
-    return hours * 60 + minutes;
+    return (hours || 0) * 60 + (minutes || 0);
 };
 const dateAtTime = (date, time) => {
     const result = parseLocalDate(date);
-    const [hours, minutes] = time.split(":").map(Number);
-    result.setHours(hours, minutes, 0, 0);
+    if (time) {
+        const [hours, minutes] = time.split(":").map(Number);
+        result.setHours(hours || 0, minutes || 0, 0, 0);
+    }
     return result;
 };
-const nextSessionFor = (program) => program.sessions
+const nextSessionFor = (program) => (program.sessions || [])
     .filter((session) => session.status === "scheduled" && dateAtTime(session.date, session.startTime) > new Date())
     .sort((a, b) => `${a.date}T${a.startTime}`.localeCompare(`${b.date}T${b.startTime}`))[0];
 
@@ -197,9 +216,9 @@ function StatCard({ label, value, sub, icon, accent }) {
 
 /* ─── Section: Dashboard ──────────────────────────────────────── */
 function DashboardSection({ coach, programs, lang, totalEarnings }) {
-    const upcoming = programs
+    const upcoming = (programs || [])
         .filter((p) => p.status === "active" || p.status === "upcoming")
-        .flatMap((p) => p.sessions.filter((s) => s.status === "scheduled").map((s) => ({ ...s, program: p.title })))
+        .flatMap((p) => (p.sessions || []).filter((s) => s.status === "scheduled").map((s) => ({ ...s, program: p.title })))
         .sort((a, b) => new Date(a.date) - new Date(b.date))
         .slice(0, 5);
 
@@ -214,27 +233,27 @@ function DashboardSection({ coach, programs, lang, totalEarnings }) {
 
             <div className="ch-stats-grid">
                 <StatCard label={t(lang, "Wallet Balance", "رصيد المحفظة")} value={fmtMoney(coach.walletBalance)} icon="EGP" accent="#15803d" />
-                <StatCard label={t(lang, "Total Earnings", "إجمالي الأرباح")} value={fmtMoney(totalEarnings)} icon="↑" accent="#2563eb" />
-                <StatCard label={t(lang, "Total Trainees", "إجمالي المتدربين")} value={coach.totalTrainees} icon="👤" accent="#7c3aed" />
-                <StatCard label={t(lang, "Average Rating", "متوسط التقييم")} value={`${coach.averageRating} / 5`}
-                    sub={t(lang, `${coach.ratingCount} reviews`, `${coach.ratingCount} تقييماً`)} icon="★" accent="#d97706" />
+                <StatCard label={t(lang, "Total Earnings", "إجمالي الأرباح")} value={fmtMoney(totalEarnings || coach.totalEarnings)} icon="↑" accent="#2563eb" />
+                <StatCard label={t(lang, "Total Trainees", "إجمالي المتدربين")} value={coach.totalTrainees || 0} icon="👤" accent="#7c3aed" />
+                <StatCard label={t(lang, "Average Rating", "متوسط التقييم")} value={`${coach.averageRating || 5} / 5`}
+                    sub={t(lang, `${coach.ratingCount || 0} reviews`, `${coach.ratingCount || 0} تقييماً`)} icon="★" accent="#d97706" />
             </div>
 
             <div className="ch-dash-row">
                 <div className="ch-dash-card">
                     <h3 className="ch-card-title">{t(lang, "Active Programs", "البرامج النشطة")}</h3>
-                    {programs.filter((p) => p.status === "active").length === 0
+                    {(programs || []).filter((p) => p.status === "active").length === 0
                         ? <p className="ch-empty">{t(lang, "No active programs right now.", "لا توجد برامج نشطة حالياً.")}</p>
-                        : programs.filter((p) => p.status === "active").map((p) => (
+                        : (programs || []).filter((p) => p.status === "active").map((p) => (
                             <div key={p.id} className="ch-mini-prog-row">
                                 <div className="ch-mini-prog-info">
                                     <span className="ch-mini-title">{p.title}</span>
                                     <span className="ch-mini-meta">{p.sport} · {p.enrolled}/{p.capacity} enrolled</span>
                                 </div>
                                 <div className="ch-mini-bar-wrap">
-                                    <div className="ch-mini-bar" style={{ width: `${(p.enrolled / p.capacity) * 100}%` }} />
+                                    <div className="ch-mini-bar" style={{ width: `${Math.min(100, (p.enrolled / (p.capacity || 1)) * 100)}%` }} />
                                 </div>
-                                <span className="ch-mini-pct">{Math.round((p.enrolled / p.capacity) * 100)}%</span>
+                                <span className="ch-mini-pct">{Math.round((p.enrolled / (p.capacity || 1)) * 100)}%</span>
                             </div>
                         ))
                     }
@@ -264,7 +283,7 @@ function DashboardSection({ coach, programs, lang, totalEarnings }) {
 }
 
 /* ─── Section: Programs ───────────────────────────────────────── */
-function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNotifications, attendance, setAttendance, coachSport, lang }) {
+function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNotifications, attendance, setAttendance, coachSport, lang, trainees }) {
     const [selected, setSelected]   = useState(null);
     const [showForm, setShowForm]   = useState(false);
     const [submitted, setSubmitted] = useState(false);
@@ -277,7 +296,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
     const [attendanceError, setAttendanceError] = useState("");
     const [now, setNow] = useState(() => new Date());
     const availableCourts = COURTS_BY_SPORT[coachSport] || COURTS_BY_SPORT.Tennis;
-    const [form, setForm]           = useState({
+    const [form, setForm] = useState({
         title: "", price: "", capacity: "",
         startDate: "", endDate: "",
         sport: coachSport, court: availableCourts[0],
@@ -292,7 +311,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
         setForm({ title: "", price: "", capacity: "", startDate: "", endDate: "", sport: coachSport, court: availableCourts[0] });
     };
 
-    const handleCreate = (e) => {
+    const handleCreate = async (e) => {
         e.preventDefault();
         setFormError("");
         if (!form.title.trim()) {
@@ -303,37 +322,42 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
             setFormError(t(lang, "Choose a start date of today or later and an end date on or after it.", "اختر تاريخ بداية اليوم أو بعده، وتاريخ نهاية لا يسبقه."));
             return;
         }
-        const newProg = {
-            id: `prog-${Date.now()}`,
-            ...form,
-            title: form.title.trim(),
-            price: Number(form.price),
-            capacity: Number(form.capacity),
-            enrolled: 0,
-            status: "pending",   // waits for admin approval
-            sessions: [],
-        };
-        setPrograms((prev) => [newProg, ...prev]);
 
-        // Notify coach: program is pending
-        setNotifications((prev) => [
-            {
-                id: `n-${Date.now()}`,
-                message: `Your program "${form.title.trim()}" has been submitted for admin approval.`,
-                type: "program",
-                sentAt: new Date().toISOString(),
-                read: false,
-            },
-            ...prev,
-        ]);
+        try {
+            const newProg = await createCoachProgram({
+                title: form.title.trim(),
+                price: Number(form.price),
+                capacity: Number(form.capacity),
+                startDate: form.startDate,
+                endDate: form.endDate,
+                court: form.court,
+                sport: coachSport,
+                status: "pending",
+            });
 
-        setShowForm(false);
-        setSubmitted(true);
-        setTimeout(() => setSubmitted(false), 5000);
-        resetForm();
+            setPrograms((prev) => [newProg, ...prev]);
+
+            setNotifications((prev) => [
+                {
+                    id: `n-${Date.now()}`,
+                    message: `Your program "${form.title.trim()}" has been submitted for admin approval.`,
+                    type: "program",
+                    sentAt: new Date().toISOString(),
+                    read: false,
+                },
+                ...prev,
+            ]);
+
+            setShowForm(false);
+            setSubmitted(true);
+            setTimeout(() => setSubmitted(false), 5000);
+            resetForm();
+        } catch (err) {
+            setFormError(err.message || t(lang, "Failed to create program.", "فشل إنشاء البرنامج."));
+        }
     };
 
-    const handleCreateSession = (e, program) => {
+    const handleCreateSession = async (e, program) => {
         e.preventDefault();
         setSessionError("");
         const today = localDateInput();
@@ -349,14 +373,10 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
             setSessionError(t(lang, "The end time must be later than the start time.", "يجب أن يكون وقت النهاية بعد وقت البداية."));
             return;
         }
-        if (dateAtTime(sessionDraft.date, sessionDraft.startTime) <= new Date()) {
-            setSessionError(t(lang, "Choose a start time that is still in the future.", "اختر وقت بداية ما زال في المستقبل."));
-            return;
-        }
 
         const start = timeToMinutes(sessionDraft.startTime);
         const end = timeToMinutes(sessionDraft.endTime);
-        const overlaps = programs.some((otherProgram) => otherProgram.status !== "cancelled" && otherProgram.sessions.some((session) =>
+        const overlaps = (programs || []).some((otherProgram) => otherProgram.status !== "cancelled" && (otherProgram.sessions || []).some((session) =>
             session.status === "scheduled" && !(otherProgram.id === program.id && session.sessionNumber === editingSessionNumber) && session.date === sessionDraft.date &&
             start < timeToMinutes(session.endTime) && end > timeToMinutes(session.startTime)
         ));
@@ -366,63 +386,50 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
         }
 
         const isReschedule = editingSessionNumber !== null;
-        const sessionNumber = isReschedule ? editingSessionNumber : Math.max(0, ...program.sessions.map((session) => session.sessionNumber)) + 1;
-        const recipients = mockTrainees.filter((member) => member.program === program.title);
-        const alertMessage = isReschedule
-            ? `Session ${sessionNumber} for "${program.title}" has changed to ${fmtDate(sessionDraft.date, lang)} at ${sessionDraft.startTime}.`
-            : `Session ${sessionNumber} for "${program.title}" is scheduled for ${fmtDate(sessionDraft.date, lang)} at ${sessionDraft.startTime}.`;
-        const alertMessageAr = isReschedule
-            ? `تم تغيير موعد الجلسة ${sessionNumber} من برنامج «${program.title}» إلى ${fmtDate(sessionDraft.date, lang)} الساعة ${sessionDraft.startTime}.`
-            : `تم تحديد موعد الجلسة ${sessionNumber} من برنامج «${program.title}» في ${fmtDate(sessionDraft.date, lang)} الساعة ${sessionDraft.startTime}.`;
-        const memberAlerts = recipients.map((member) => ({
-            id: `ma-${Date.now()}-${member.id}`,
-            memberId: member.id,
-            memberName: member.name,
-            program: program.title,
-            sessionNumber,
-            message: alertMessage,
-            messageAr: alertMessageAr,
-            sentAt: new Date().toISOString(),
-            read: false,
-        }));
-        setPrograms((prev) => prev.map((item) => item.id === program.id
-            ? { ...item, sessions: isReschedule
-                ? item.sessions.map((session) => session.sessionNumber === sessionNumber ? { ...session, ...sessionDraft } : session)
-                : [...item.sessions, { sessionNumber, ...sessionDraft, status: "scheduled" }] }
-            : item));
-        setMemberNotifications((prev) => [...memberAlerts, ...prev]);
-        setNotifications((prev) => [{
-            id: `n-${Date.now()}`,
-            message: `${isReschedule ? "Session updated" : "Session added"}: "${program.title}", ${fmtDate(sessionDraft.date, lang)} at ${sessionDraft.startTime}. Mock alerts created for ${recipients.length} enrolled members.`,
-            messageAr: `${isReschedule ? "تم تعديل الجلسة" : "تمت إضافة الجلسة"} «${program.title}» في ${fmtDate(sessionDraft.date, lang)} الساعة ${sessionDraft.startTime}. أُنشئت إشعارات تجريبية لـ ${recipients.length} متدرباً.`,
-            type: "session",
-            sentAt: new Date().toISOString(),
-            read: false,
-        }, ...prev]);
-        setSessionDraft({ date: "", startTime: "", endTime: "" });
-        setSessionProgramId(null);
-        setEditingSessionNumber(null);
+        const sessionNumber = isReschedule ? editingSessionNumber : Math.max(0, ...(program.sessions || []).map((session) => session.sessionNumber)) + 1;
+        const recipients = (trainees || []).filter((member) => member.program === program.title);
+
+        try {
+            const pId = program.rawId || parseInt(String(program.id).replace('prog-', ''), 10);
+            if (isReschedule) {
+                await updateCoachSession(pId, sessionNumber, sessionDraft);
+            } else {
+                await addCoachSession(pId, { sessionNumber, ...sessionDraft, court: program.court });
+            }
+
+            setPrograms((prev) => prev.map((item) => item.id === program.id
+                ? { ...item, sessions: isReschedule
+                    ? (item.sessions || []).map((session) => session.sessionNumber === sessionNumber ? { ...session, ...sessionDraft } : session)
+                    : [...(item.sessions || []), { sessionNumber, ...sessionDraft, status: "scheduled", court: program.court }] }
+                : item));
+
+            setNotifications((prev) => [{
+                id: `n-${Date.now()}`,
+                message: `${isReschedule ? "Session updated" : "Session added"}: "${program.title}", ${fmtDate(sessionDraft.date, lang)} at ${sessionDraft.startTime}.`,
+                messageAr: `${isReschedule ? "تم تعديل الجلسة" : "تمت إضافة الجلسة"} «${program.title}» في ${fmtDate(sessionDraft.date, lang)} الساعة ${sessionDraft.startTime}.`,
+                type: "session",
+                sentAt: new Date().toISOString(),
+                read: false,
+            }, ...prev]);
+
+            setSessionDraft({ date: "", startTime: "", endTime: "" });
+            setSessionProgramId(null);
+            setEditingSessionNumber(null);
+        } catch (err) {
+            setSessionError(err.message || "Failed to save session.");
+        }
     };
 
-    const handleCancelSession = (program, session) => {
-        const recipients = mockTrainees.filter((member) => member.program === program.title);
-        const sentAt = new Date().toISOString();
-        const memberAlerts = recipients.map((member) => ({
-            id: `ma-${Date.now()}-${member.id}`,
-            memberId: member.id,
-            memberName: member.name,
-            program: program.title,
-            sessionNumber: session.sessionNumber,
-            message: `Session ${session.sessionNumber} for "${program.title}" on ${fmtDate(session.date, lang)} has been cancelled.`,
-            messageAr: `تم إلغاء الجلسة ${session.sessionNumber} من برنامج «${program.title}» بتاريخ ${fmtDate(session.date, lang)}.`,
-            sentAt,
-            read: false,
-        }));
-        setPrograms((prev) => prev.map((item) => item.id === program.id
-            ? { ...item, sessions: item.sessions.map((entry) => entry.sessionNumber === session.sessionNumber ? { ...entry, status: "cancelled" } : entry) }
-            : item));
-        setMemberNotifications((prev) => [...memberAlerts, ...prev]);
-        setNotifications((prev) => [{ id: `n-${Date.now()}`, message: `Session ${session.sessionNumber} was cancelled. Mock alerts created for ${recipients.length} enrolled members.`, messageAr: `تم إلغاء الجلسة ${session.sessionNumber}. أُنشئت إشعارات تجريبية لـ ${recipients.length} متدرباً.`, type: "session", sentAt, read: false }, ...prev]);
+    const handleCancelSession = async (program, session) => {
+        try {
+            const pId = program.rawId || parseInt(String(program.id).replace('prog-', ''), 10);
+            await cancelCoachSession(pId, session.sessionNumber);
+            setPrograms((prev) => prev.map((item) => item.id === program.id
+                ? { ...item, sessions: (item.sessions || []).map((entry) => entry.sessionNumber === session.sessionNumber ? { ...entry, status: "cancelled" } : entry) }
+                : item));
+        } catch (err) {
+            console.error("Cancel session error:", err);
+        }
     };
 
     const handleMarkAttendance = (program, session, memberId, present) => {
@@ -449,7 +456,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
         }));
     };
 
-    const handleConfirmAttendance = (program, session, roster) => {
+    const handleConfirmAttendance = async (program, session, roster) => {
         const key = `${program.id}-${session.sessionNumber}`;
         const records = attendance[key] || {};
         if (dateAtTime(session.date, session.startTime) > new Date()) {
@@ -466,29 +473,23 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
         }
 
         const confirmedAt = new Date().toISOString();
-        const presentMembers = roster.filter((member) => records[member.id].present);
-        const ratingAlerts = presentMembers.map((member) => {
-            const rating = records[member.id].rating;
-            return {
-                id: `ma-${Date.now()}-${member.id}-rating`,
-                memberId: member.id,
-                memberName: member.name,
-                program: program.title,
-                sessionNumber: session.sessionNumber,
-                type: "attendance-rating",
-                rating,
-                message: `Attendance confirmed: you were marked present for Session ${session.sessionNumber} and received ${rating}/5.`,
-                messageAr: `تم تأكيد حضورك في الجلسة ${session.sessionNumber} وتقييمك ${rating} من ٥.`,
-                sentAt: confirmedAt,
-                read: false,
-            };
-        });
+        try {
+            const pId = program.rawId || parseInt(String(program.id).replace('prog-', ''), 10);
+            const recordsList = roster.map((m) => ({
+                memberId: m.id,
+                present: records[m.id]?.present,
+                rating: records[m.id]?.rating,
+            }));
+            await saveSessionAttendance(pId, session.sessionNumber, recordsList);
+        } catch (err) {
+            console.error("Save attendance error:", err);
+        }
+
         setAttendance((prev) => ({ ...prev, [key]: { ...(prev[key] || {}), _confirmed: true, _confirmedAt: confirmedAt } }));
-        setMemberNotifications((prev) => [...ratingAlerts, ...prev]);
         setNotifications((prev) => [{
             id: `n-${Date.now()}`,
-            message: `Attendance confirmed for Session ${session.sessionNumber}. Rating alerts created for ${ratingAlerts.length} present members.`,
-            messageAr: `تم تأكيد حضور الجلسة ${session.sessionNumber}. أُنشئت إشعارات تقييم لـ ${ratingAlerts.length} متدربين حاضرين.`,
+            message: `Attendance confirmed for Session ${session.sessionNumber}.`,
+            messageAr: `تم تأكيد حضور الجلسة ${session.sessionNumber}.`,
             type: "session",
             sentAt: confirmedAt,
             read: false,
@@ -496,56 +497,35 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
         setAttendanceError("");
     };
 
-    const handleNotifyAbsentMembers = (program, session, roster) => {
-        const key = `${program.id}-${session.sessionNumber}`;
-        const records = attendance[key] || {};
-        if (!records._confirmed || records._absenceNotified) return;
-        const absentMembers = roster.filter((member) => records[member.id]?.present === false);
-        if (absentMembers.length === 0) return;
-
-        const sentAt = new Date().toISOString();
-        const absenceAlerts = absentMembers.map((member) => ({
-            id: `ma-${Date.now()}-${member.id}-absence`,
-            memberId: member.id,
-            memberName: member.name,
-            program: program.title,
-            sessionNumber: session.sessionNumber,
-            type: "attendance-absence",
-            message: `You were marked absent for Session ${session.sessionNumber} of "${program.title}".`,
-            messageAr: `تم تسجيل غيابك عن الجلسة ${session.sessionNumber} من برنامج «${program.title}».`,
-            sentAt,
-            read: false,
-        }));
-        setAttendance((prev) => ({ ...prev, [key]: { ...(prev[key] || {}), _absenceNotified: true } }));
-        setMemberNotifications((prev) => [...absenceAlerts, ...prev]);
-        setNotifications((prev) => [{
-            id: `n-${Date.now()}`,
-            message: `Absence notifications created for ${absentMembers.length} members in Session ${session.sessionNumber}.`,
-            messageAr: `أُنشئت إشعارات غياب لـ ${absentMembers.length} متدربين في الجلسة ${session.sessionNumber}.`,
-            type: "session",
-            sentAt,
-            read: false,
-        }, ...prev]);
+    const handleCancel = async (id) => {
+        try {
+            const pId = parseInt(String(id).replace('prog-', ''), 10);
+            await cancelCoachProgram(pId);
+            setPrograms((prev) => prev.map((p) => p.id === id ? { ...p, status: "cancelled" } : p));
+            setSelected(null);
+        } catch (err) {
+            console.error("Cancel program error:", err);
+        }
     };
 
-    const handleCancel = (id) => {
-        setPrograms((prev) => prev.map((p) => p.id === id ? { ...p, status: "cancelled" } : p));
-        setSelected(null);
-    };
-
-    // Simulate admin approving a pending program
-    const handleAdminApprove = (id, title) => {
-        setPrograms((prev) => prev.map((p) => p.id === id ? { ...p, status: "upcoming" } : p));
-        setNotifications((prev) => [
-            {
-                id: `n-${Date.now()}`,
-                message: `Admin approved your program "${title}". It's now live!`,
-                type: "program",
-                sentAt: new Date().toISOString(),
-                read: false,
-            },
-            ...prev,
-        ]);
+    const handleAdminApprove = async (id, title) => {
+        try {
+            const pId = parseInt(String(id).replace('prog-', ''), 10);
+            await approveCoachProgram(pId);
+            setPrograms((prev) => prev.map((p) => p.id === id ? { ...p, status: "upcoming" } : p));
+            setNotifications((prev) => [
+                {
+                    id: `n-${Date.now()}`,
+                    message: `Admin approved your program "${title}". It's now live!`,
+                    type: "program",
+                    sentAt: new Date().toISOString(),
+                    read: false,
+                },
+                ...prev,
+            ]);
+        } catch (err) {
+            console.error("Approve program error:", err);
+        }
     };
 
     return (
@@ -638,7 +618,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
 
             {/* Program list */}
             <div className="ch-programs-list">
-                {programs.map((p) => (
+                {(programs || []).map((p) => (
                     <div key={p.id} className={`ch-program-card ${selected === p.id ? "ch-program-card--open" : ""}`}>
                         <div className="ch-prog-header" onClick={() => setSelected(selected === p.id ? null : p.id)}>
                             <div className="ch-prog-left">
@@ -663,10 +643,9 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
                             : t(lang, "Not scheduled", "غير محددة")}</p>
 
                         <div className="ch-enroll-track">
-                            <div className="ch-enroll-fill" style={{ width: p.capacity ? `${(p.enrolled / p.capacity) * 100}%` : "0%" }} />
+                            <div className="ch-enroll-fill" style={{ width: p.capacity ? `${Math.min(100, (p.enrolled / p.capacity) * 100)}%` : "0%" }} />
                         </div>
 
-                        {/* Admin-approve simulation strip — only for pending programs */}
                         {p.status === "pending" && (
                             <div className="ch-pending-strip">
                                 <span>⏳ {t(lang, "Awaiting admin approval", "بانتظار موافقة المسؤول")}</span>
@@ -680,10 +659,10 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
                         {selected === p.id && (
                             <div className="ch-sessions-list">
                                 <p className="ch-sessions-heading">{t(lang, "Sessions", "الجلسات")}</p>
-                                {p.sessions.length === 0
+                                {(p.sessions || []).length === 0
                                     ? <p className="ch-empty">{t(lang, "No sessions added yet.", "لم تتم إضافة جلسات بعد.")}</p>
-                                    : p.sessions.map((s) => {
-                                        const roster = mockTrainees.filter((member) => member.program === p.title);
+                                    : (p.sessions || []).map((s) => {
+                                        const roster = (trainees || []).filter((member) => member.program === p.title);
                                         const attendanceKey = `${p.id}-${s.sessionNumber}`;
                                         const sessionAttendance = attendance[attendanceKey] || {};
                                         const markedCount = roster.filter((member) => typeof sessionAttendance[member.id]?.present === "boolean").length;
@@ -711,7 +690,6 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
                                                 <div className="ch-attendance-summary">{sessionAttendance._confirmed
                                                     ? t(lang, "Attendance confirmed. Present members received their rating notification.", "تم تأكيد الحضور وإرسال إشعارات التقييم للمتدربين الحاضرين.")
                                                     : t(lang, "Mark each enrolled member as present or absent. Rate each present member from 1 to 5.", "حدّد الحضور أو الغياب لكل متدرب، وقيّم كل حاضر من ١ إلى ٥.")}</div>
-                                                <p className="ch-form-note">{t(lang, "Demo only: confirmation and notifications are recorded in this screen.", "نسخة تجريبية: يُسجّل التأكيد والإشعارات في هذه الشاشة فقط.")}</p>
                                                 {roster.map((member) => {
                                                     const value = sessionAttendance[member.id];
                                                     return <div className="ch-attendance-row" key={member.id}>
@@ -726,11 +704,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
                                                 {attendanceError && attendanceSessionNumber === attendanceKey && <div className="ch-alert ch-alert--error" role="alert">{attendanceError}</div>}
                                                 {!sessionAttendance._confirmed
                                                     ? <button type="button" className="ch-btn ch-btn--primary" onClick={() => handleConfirmAttendance(p, s, roster)}>{t(lang, "Confirm attendance", "تأكيد الحضور")}</button>
-                                                    : absentCount > 0 && !sessionAttendance._absenceNotified
-                                                        ? <button type="button" className="ch-btn ch-btn--primary" onClick={() => handleNotifyAbsentMembers(p, s, roster)}>{t(lang, `Send notification to ${absentCount} absent member${absentCount === 1 ? "" : "s"}`, `إرسال إشعار إلى ${absentCount} متغيبين`)}</button>
-                                                        : absentCount > 0
-                                                            ? <p className="ch-form-note">{t(lang, "Absence notifications sent.", "تم إرسال إشعارات الغياب.")}</p>
-                                                            : <p className="ch-form-note">{t(lang, "No absent members to notify.", "لا يوجد متغيبون لإشعارهم.")}</p>}
+                                                    : <p className="ch-form-note">{t(lang, "Attendance recorded.", "تم حفظ الحضور.")}</p>}
                                             </div>}
                                         </div>;
                                     })
@@ -753,7 +727,6 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
                                         <div className="ch-form-group"><label htmlFor={`session-end-${p.id}`}>{t(lang, "Ends at", "وقت النهاية")}</label><input id={`session-end-${p.id}`} className="ch-input" type="time" min={sessionDraft.startTime || undefined} value={sessionDraft.endTime} onChange={(e) => setSessionDraft((draft) => ({ ...draft, endTime: e.target.value }))} required /></div>
                                     </div>
                                     {sessionError && <div className="ch-alert ch-alert--error" role="alert">{sessionError}</div>}
-                                    <p className="ch-form-note">{t(lang, "Session changes create in-app mock alerts for enrolled members. No real messages are sent.", "تُنشأ إشعارات تجريبية داخل التطبيق للمتدربين المسجلين، ولا تُرسل رسائل فعلية.")}</p>
                                     <div className="ch-modal-actions"><button type="button" className="ch-btn ch-btn--ghost" onClick={() => { setSessionProgramId(null); setEditingSessionNumber(null); setSessionError(""); }}>{t(lang, "Cancel", "إلغاء")}</button><button className="ch-btn ch-btn--primary" type="submit">{t(lang, editingSessionNumber !== null ? "Save new time" : "Save Session", editingSessionNumber !== null ? "حفظ الموعد الجديد" : "حفظ الجلسة")}</button></div>
                                 </form>}
                             </div>
@@ -768,9 +741,9 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
 /* ─── Section: Trainees ───────────────────────────────────────── */
 function TraineesSection({ trainees, lang }) {
     const [search, setSearch] = useState("");
-    const filtered = trainees.filter((t) =>
-        t.name.toLowerCase().includes(search.toLowerCase()) ||
-        t.program.toLowerCase().includes(search.toLowerCase())
+    const filtered = (trainees || []).filter((t) =>
+        (t.name || "").toLowerCase().includes(search.toLowerCase()) ||
+        (t.program || "").toLowerCase().includes(search.toLowerCase())
     );
 
     return (
@@ -778,7 +751,7 @@ function TraineesSection({ trainees, lang }) {
             <div className="ch-page-header">
                 <div>
                     <h2 className="ch-page-title">{t(lang, "My Trainees", "المتدربون لديّ")}</h2>
-                    <p className="ch-page-sub">{t(lang, `${trainees.length} members enrolled across your programs.`, `عدد المسجلين في برامجك: ${trainees.length}.`)}</p>
+                    <p className="ch-page-sub">{t(lang, `${(trainees || []).length} members enrolled across your programs.`, `عدد المسجلين في برامجك: ${(trainees || []).length}.`)}</p>
                 </div>
             </div>
 
@@ -823,7 +796,8 @@ function TraineesSection({ trainees, lang }) {
 
 /* ─── Section: Ratings ────────────────────────────────────────── */
 function RatingsSection({ ratings, lang }) {
-    const avg = ratings.reduce((s, r) => s + r.score, 0) / (ratings.length || 1);
+    const list = ratings || [];
+    const avg = list.reduce((s, r) => s + (r.score || 0), 0) / (list.length || 1);
     return (
         <div className="ch-section">
             <div className="ch-page-header">
@@ -837,15 +811,15 @@ function RatingsSection({ ratings, lang }) {
                 <div className="ch-rating-score">{avg.toFixed(1)}</div>
                 <div className="ch-rating-detail">
                     <div className="ch-rating-stars">{starStr(avg)}</div>
-                    <p className="ch-rating-count">{t(lang, `${ratings.length} reviews total`, `إجمالي التقييمات: ${ratings.length}`)}</p>
+                    <p className="ch-rating-count">{t(lang, `${list.length} reviews total`, `إجمالي التقييمات: ${list.length}`)}</p>
                 </div>
             </div>
 
             <div className="ch-reviews-list">
-                {ratings.map((r, i) => (
-                    <div key={r.id} className="ch-review-card" style={{ animationDelay: `${i * 0.06}s` }}>
+                {list.map((r, i) => (
+                    <div key={r.id || i} className="ch-review-card" style={{ animationDelay: `${i * 0.06}s` }}>
                         <div className="ch-review-top">
-                            <div className="ch-review-avatar">{r.member[0]}</div>
+                            <div className="ch-review-avatar">{(r.member || "M")[0]}</div>
                             <div className="ch-review-info">
                                 <p className="ch-review-name">{r.member}</p>
                                 <p className="ch-review-prog">{r.program}</p>
@@ -865,22 +839,34 @@ function RatingsSection({ ratings, lang }) {
 
 /* ─── Section: Wallet ─────────────────────────────────────────── */
 function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
-    const [amount, setAmount]       = useState("");
-    const [success, setSuccess]     = useState("");
-    const [error, setError]         = useState("");
-    const sortedActivity = [...activity].sort((a, b) => new Date(b.date) - new Date(a.date));
+    const [amount, setAmount]   = useState("");
+    const [success, setSuccess] = useState("");
+    const [error, setError]     = useState("");
+    const sortedActivity = [...(activity || [])].sort((a, b) => new Date(b.date) - new Date(a.date));
 
-    const handleWithdraw = (e) => {
+    const handleWithdraw = async (e) => {
         e.preventDefault();
         const val = Number(amount);
-        if (!Number.isFinite(val) || val <= 0 || Math.abs(val * 100 - Math.round(val * 100)) > 1e-7) { setError(t(lang, "Enter an amount greater than zero with no more than two decimal places.", "أدخل مبلغاً أكبر من صفر وبحد أقصى منزلتين عشريتين.")); return; }
-        if (val > balance)     { setError(t(lang, "Insufficient balance.", "الرصيد المتاح غير كافٍ.")); return; }
-        const cents = Math.round(val * 100);
-        setBalance((b) => Math.round((b * 100 - cents)) / 100);
-        setActivity((prev) => [{ id: `w-${Date.now()}`, amount: cents / 100, date: new Date().toISOString(), status: "pending", type: "withdrawal", description: "Withdrawal request", descriptionAr: "طلب سحب" }, ...prev]);
-        setAmount(""); setError("");
-        setSuccess(t(lang, `Withdrawal request for ${fmtMoney(val)} was recorded.`, `تم تسجيل طلب سحب بقيمة ${fmtMoney(val)}.`));
-        setTimeout(() => setSuccess(""), 4000);
+        if (!Number.isFinite(val) || val <= 0 || Math.abs(val * 100 - Math.round(val * 100)) > 1e-7) { 
+            setError(t(lang, "Enter an amount greater than zero with no more than two decimal places.", "أدخل مبلغاً أكبر من صفر وبحد أقصى منزلتين عشريتين.")); 
+            return; 
+        }
+        if (val > balance) { 
+            setError(t(lang, "Insufficient balance.", "الرصيد المتاح غير كافٍ.")); 
+            return; 
+        }
+
+        try {
+            const tx = await requestCoachWithdrawal(val);
+            setBalance((b) => Math.max(0, Math.round((b - val) * 100) / 100));
+            setActivity((prev) => [tx, ...prev]);
+            setAmount(""); 
+            setError("");
+            setSuccess(t(lang, `Withdrawal request for ${fmtMoney(val)} was recorded.`, `تم تسجيل طلب سحب بقيمة ${fmtMoney(val)}.`));
+            setTimeout(() => setSuccess(""), 4000);
+        } catch (err) {
+            setError(err.message || t(lang, "Withdrawal failed.", "فشلت عملية السحب."));
+        }
     };
 
     return (
@@ -908,8 +894,7 @@ function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
                         <button className="ch-btn ch-btn--ghost ch-wallet-max" type="button" disabled={balance <= 0} onClick={() => { setAmount(balance.toFixed(2)); setError(""); }}>{t(lang, "Use full balance", "استخدام كامل الرصيد")}</button>
                         <button className="ch-btn ch-btn--primary" type="submit" disabled={balance <= 0}>{t(lang, "Request withdrawal", "طلب سحب")}</button>
                     </div>
-                    <p className="ch-wallet-hint">{t(lang, "Available to request:", "المتاح للسحب:")} <strong dir="ltr">{fmtMoney(balance)}</strong>. {t(lang, "New requests appear as pending.", "تظهر الطلبات الجديدة بحالة قيد الانتظار.")}</p>
-                    <p className="ch-wallet-hint ch-wallet-demo">{t(lang, "Demo only: withdrawal requests stay on this screen and are not submitted to the backend yet.", "نسخة تجريبية: يُحفظ طلب السحب على هذه الشاشة فقط ولا يُرسل إلى الخادم.")}</p>
+                    <p className="ch-wallet-hint">{t(lang, "Available to request:", "المتاح للسحب:")} <strong dir="ltr">{fmtMoney(balance)}</strong>.</p>
                 </form>
             </div>
 
@@ -942,19 +927,29 @@ const WEEKDAYS_AR = ["الأحد", "الإثنين", "الثلاثاء", "الأ
 
 function ProfileSection({ profile, setProfile, coachName, lang }) {
     const [draft, setDraft] = useState(() => ({
-        bio: profile.bio,
-        days: [...profile.availability.days],
-        startTime: profile.availability.startTime,
-        endTime: profile.availability.endTime,
+        bio: profile.bio || "",
+        days: [...(profile.availability?.days || WEEKDAYS.slice(0, 5))],
+        startTime: profile.availability?.startTime || "09:00",
+        endTime: profile.availability?.endTime || "17:00",
     }));
     const [error, setError] = useState("");
     const [saved, setSaved] = useState(false);
+
+    useEffect(() => {
+        setDraft({
+            bio: profile.bio || "",
+            days: [...(profile.availability?.days || WEEKDAYS.slice(0, 5))],
+            startTime: profile.availability?.startTime || "09:00",
+            endTime: profile.availability?.endTime || "17:00",
+        });
+    }, [profile]);
 
     const toggleDay = (day) => setDraft((prev) => ({
         ...prev,
         days: prev.days.includes(day) ? prev.days.filter((item) => item !== day) : [...prev.days, day],
     }));
-    const handleSave = (event) => {
+
+    const handleSave = async (event) => {
         event.preventDefault();
         setError("");
         if (!draft.bio.trim()) {
@@ -969,9 +964,22 @@ function ProfileSection({ profile, setProfile, coachName, lang }) {
             setError(t(lang, "Availability end time must be later than the start time.", "يجب أن يكون وقت نهاية التفرغ بعد وقت بدايته."));
             return;
         }
-        setProfile((prev) => ({ ...prev, bio: draft.bio.trim(), availability: { days: WEEKDAYS.filter((day) => draft.days.includes(day)), startTime: draft.startTime, endTime: draft.endTime } }));
-        setSaved(true);
-        setTimeout(() => setSaved(false), 3500);
+
+        try {
+            const updated = await updateCoachProfile({
+                bio: draft.bio.trim(),
+                days: WEEKDAYS.filter((day) => draft.days.includes(day)),
+                startTime: draft.startTime,
+                endTime: draft.endTime,
+            });
+            if (updated) {
+                setProfile(updated);
+            }
+            setSaved(true);
+            setTimeout(() => setSaved(false), 3500);
+        } catch (err) {
+            setError(err.message || "Failed to save profile.");
+        }
     };
 
     return <div className="ch-section">
@@ -980,25 +988,38 @@ function ProfileSection({ profile, setProfile, coachName, lang }) {
             <p className="ch-page-sub">{t(lang, "Keep your introduction and weekly availability up to date.", "حدّث نبذتك ومواعيد تفرغك الأسبوعية.")}</p>
         </div></div>
         <form className="ch-profile-form" onSubmit={handleSave}>
-            <div className="ch-profile-identity"><div className="ch-coach-avatar">{coachName.split(" ").map((word) => word[0]).slice(0, 2).join("").toUpperCase()}</div><div><strong>{coachName}</strong><p>{lang === "ar" ? `${SPORT_LABELS_AR[profile.sport] || profile.sport} · مدرب` : `${profile.sport} Coach`}</p></div></div>
+            <div className="ch-profile-identity"><div className="ch-coach-avatar">{(coachName || "C").split(" ").map((word) => word[0]).slice(0, 2).join("").toUpperCase()}</div><div><strong>{coachName}</strong><p>{lang === "ar" ? `${SPORT_LABELS_AR[profile.sport] || profile.sport || "التنس"} · مدرب` : `${profile.sport || "Tennis"} Coach`}</p></div></div>
             <div className="ch-form-group"><label htmlFor="coach-bio">{t(lang, "About me", "نبذة عني")}</label><textarea id="coach-bio" className="ch-input ch-textarea" rows="4" maxLength="500" value={draft.bio} onChange={(event) => setDraft((prev) => ({ ...prev, bio: event.target.value }))} placeholder={t(lang, "Describe your coaching experience and approach.", "اكتب عن خبرتك وأسلوبك في التدريب.")} required /><span className="ch-field-hint">{draft.bio.length}/500</span></div>
             <fieldset className="ch-availability-fieldset"><legend>{t(lang, "Weekly availability", "التفرغ الأسبوعي")}</legend>
                 <div className="ch-weekday-grid">{WEEKDAYS.map((day, index) => <label className="ch-weekday-option" key={day}><input type="checkbox" checked={draft.days.includes(day)} onChange={() => toggleDay(day)} /><span>{lang === "ar" ? WEEKDAYS_AR[index] : day}</span></label>)}</div>
                 <div className="ch-form-row ch-availability-times"><div className="ch-form-group"><label htmlFor="availability-start">{t(lang, "Available from", "متاح من")}</label><input id="availability-start" className="ch-input" type="time" value={draft.startTime} onChange={(event) => setDraft((prev) => ({ ...prev, startTime: event.target.value }))} required /></div><div className="ch-form-group"><label htmlFor="availability-end">{t(lang, "Available until", "متاح حتى")}</label><input id="availability-end" className="ch-input" type="time" value={draft.endTime} onChange={(event) => setDraft((prev) => ({ ...prev, endTime: event.target.value }))} required /></div></div>
             </fieldset>
             {error && <div className="ch-alert ch-alert--error" role="alert">{error}</div>}
-            {saved && <div className="ch-alert ch-alert--success" role="status">{t(lang, "Profile updated in this demo.", "تم تحديث الملف الشخصي في النسخة التجريبية.")}</div>}
+            {saved && <div className="ch-alert ch-alert--success" role="status">{t(lang, "Profile updated successfully.", "تم تحديث الملف الشخصي بنجاح.")}</div>}
             <div className="ch-profile-actions"><button className="ch-btn ch-btn--primary" type="submit">{t(lang, "Save Profile", "حفظ الملف الشخصي")}</button></div>
-            <p className="ch-form-note">{t(lang, "Demo only: profile changes are held in this screen and are not saved to a server.", "نسخة تجريبية: تُحفظ التغييرات على هذه الشاشة فقط ولا تُرسل إلى الخادم.")}</p>
         </form>
     </div>;
 }
 
 /* ─── Section: Notifications ──────────────────────────────────── */
 function NotificationsSection({ notifications, setNotifications, memberNotifications, lang }) {
-    const markAll = () => setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-    const markOne = (id) => setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, read: true } : n));
-    const unread  = notifications.filter((n) => !n.read).length;
+    const markAll = async () => {
+        try {
+            await markAllCoachNotificationsRead();
+            setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+        } catch (err) {
+            console.error(err);
+        }
+    };
+    const markOne = async (id) => {
+        try {
+            await markCoachNotificationRead(id);
+            setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, read: true } : n));
+        } catch (err) {
+            console.error(err);
+        }
+    };
+    const unread = (notifications || []).filter((n) => !n.read).length;
 
     const TYPE_COLOR = {
         enrollment: "#15803d", session: "#2563eb",
@@ -1018,7 +1039,7 @@ function NotificationsSection({ notifications, setNotifications, memberNotificat
             </div>
 
             <div className="ch-notif-list">
-                {notifications.map((n) => (
+                {(notifications || []).map((n) => (
                     <div key={n.id}
                         className={`ch-notif-item ${!n.read ? "ch-notif-item--unread" : ""}`}
                         onClick={() => markOne(n.id)}>
@@ -1031,45 +1052,96 @@ function NotificationsSection({ notifications, setNotifications, memberNotificat
                     </div>
                 ))}
             </div>
-            <div className="ch-member-alerts">
-                <div className="ch-member-alerts-header">
-                    <div>
-                        <h3 className="ch-card-title">{t(lang, "Mock member alerts", "إشعارات المتدربين التجريبية")}</h3>
-                        <p className="ch-page-sub">{t(lang, "These in-app records simulate alerts for enrolled members; no real messages are sent.", "تحاكي هذه السجلات إشعارات داخل التطبيق للمتدربين المسجلين، ولا تُرسل رسائل فعلية.")}</p>
-                    </div>
-                    <span className="ch-badge badge--blue">{memberNotifications.length}</span>
-                </div>
-                {memberNotifications.length === 0
-                    ? <p className="ch-empty">{t(lang, "Session changes will appear here for each enrolled member.", "ستظهر تغييرات الجلسات هنا لكل متدرب مسجل.")}</p>
-                    : <div className="ch-member-alert-list">{memberNotifications.slice(0, 20).map((alert) => <div className="ch-member-alert-row" key={alert.id}>
-                        <div><strong>{alert.memberName}</strong><p>{lang === "ar" ? alert.messageAr || alert.message : alert.message}</p></div>
-                        <span className="ch-td-muted">{alert.program}</span>
-                    </div>)}</div>}
-            </div>
         </div>
     );
 }
 
 /* ═══ MAIN COACH DASHBOARD ══════════════════════════════════════ */
 export default function CoachDashboard({ user, onLogout, lang, onToggleLang, darkMode, onToggleDark }) {
-    const [activeSection, setActiveSection]   = useState("dashboard");
-    const [programs, setPrograms]             = useState(mockPrograms);
-    const [notifications, setNotifications]   = useState(mockNotifications);
+    const [activeSection, setActiveSection] = useState("dashboard");
+    const [isLoading, setIsLoading] = useState(true);
+    const [profile, setProfile] = useState(() => ({
+        firstName: user?.firstName || "Ahmed",
+        lastName: user?.lastName || "Khaled",
+        username: user?.username || "coach",
+        email: user?.email || "coach@clubhub.com",
+        bio: "Certified professional tennis coach at ClubHub.",
+        sport: user?.sport || "Tennis",
+        availability: {
+            days: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"],
+            startTime: "09:00",
+            endTime: "17:00",
+        },
+        walletBalance: 0,
+        totalEarnings: 0,
+        totalTrainees: 0,
+        averageRating: 5.0,
+        ratingCount: 0,
+    }));
+    const [programs, setPrograms] = useState([]);
+    const [trainees, setTrainees] = useState([]);
+    const [ratings, setRatings] = useState([]);
+    const [walletBalance, setWalletBalance] = useState(0);
+    const [walletActivity, setWalletActivity] = useState([]);
+    const [notifications, setNotifications] = useState([]);
     const [memberNotifications, setMemberNotifications] = useState([]);
     const [attendance, setAttendance] = useState({});
-    const [walletBalance, setWalletBalance] = useState(mockCoach.walletBalance);
-    const [walletActivity, setWalletActivity] = useState(() => [
-        ...mockEarnings,
-        ...mockWithdrawals.map((item) => ({ ...item, type: "withdrawal", description: "Withdrawal", descriptionAr: "سحب" })),
-    ]);
-    const [profile, setProfile] = useState(() => ({ ...mockCoach, sport: user?.sport || mockCoach.sport, availability: { ...mockCoach.availability, days: [...mockCoach.availability.days] } }));
-    const totalEarnings = walletActivity.filter((item) => item.type === "earning").reduce((sum, item) => sum + item.amount, 0);
-    const [sidebarOpen, setSidebarOpen]       = useState(false);
+    const [sidebarOpen, setSidebarOpen] = useState(false);
     const mainRef = useRef(null);
 
-    const unreadCount = notifications.filter((n) => !n.read).length;
+    // Load Live Database Data on Mount
+    useEffect(() => {
+        let mounted = true;
+        async function loadDashboardData() {
+            setIsLoading(true);
+            try {
+                const [prof, progs, traineelist, revs, wal, notifs] = await Promise.allSettled([
+                    fetchCoachProfile(),
+                    fetchCoachPrograms(),
+                    fetchCoachTrainees(),
+                    fetchCoachRatings(),
+                    fetchCoachWallet(),
+                    fetchCoachNotifications(),
+                ]);
+
+                if (!mounted) return;
+
+                if (prof.status === "fulfilled" && prof.value) {
+                    setProfile(prof.value);
+                    if (typeof prof.value.walletBalance === "number") {
+                        setWalletBalance(prof.value.walletBalance);
+                    }
+                }
+                if (progs.status === "fulfilled" && Array.isArray(progs.value)) {
+                    setPrograms(progs.value);
+                }
+                if (traineelist.status === "fulfilled" && Array.isArray(traineelist.value)) {
+                    setTrainees(traineelist.value);
+                }
+                if (revs.status === "fulfilled" && Array.isArray(revs.value)) {
+                    setRatings(revs.value);
+                }
+                if (wal.status === "fulfilled" && wal.value) {
+                    if (typeof wal.value.balance === "number") setWalletBalance(wal.value.balance);
+                    if (Array.isArray(wal.value.activity)) setWalletActivity(wal.value.activity);
+                }
+                if (notifs.status === "fulfilled" && Array.isArray(notifs.value)) {
+                    setNotifications(notifs.value);
+                }
+            } catch (err) {
+                console.error("Error loading coach dashboard:", err);
+            } finally {
+                if (mounted) setIsLoading(false);
+            }
+        }
+        loadDashboardData();
+        return () => { mounted = false; };
+    }, []);
+
+    const totalEarnings = (walletActivity || []).filter((item) => item.type === "earning" && item.status === "completed").reduce((sum, item) => sum + item.amount, 0);
+    const unreadCount = (notifications || []).filter((n) => !n.read).length;
     const isRtl = lang === "ar";
-    const coachSport = user?.sport || profile.sport || mockCoach.sport;
+    const coachSport = profile.sport || user?.sport || "Tennis";
 
     useEffect(() => {
         mainRef.current?.scrollTo({ top: 0, behavior: "smooth" });
@@ -1085,15 +1157,17 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
         { id: "notifications", icon: Icons.bell,      label: lang === "ar" ? "الإشعارات"   : "Notifications", badge: unreadCount },
     ];
 
-    const displayName = user?.name || `${mockCoach.firstName} ${mockCoach.lastName}`;
-    const initials    = displayName.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+    const displayName = profile.firstName && profile.lastName
+        ? `${profile.firstName} ${profile.lastName}`
+        : user?.name || "Ahmed Khaled";
+    const initials = displayName.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
     const renderSection = () => {
         switch (activeSection) {
-            case "dashboard":     return <DashboardSection coach={{ ...mockCoach, walletBalance }} programs={programs} lang={lang} totalEarnings={totalEarnings} />;
-            case "programs":      return <ProgramsSection programs={programs} setPrograms={setPrograms} setNotifications={setNotifications} setMemberNotifications={setMemberNotifications} attendance={attendance} setAttendance={setAttendance} coachSport={coachSport} lang={lang} />;
-            case "trainees":      return <TraineesSection trainees={mockTrainees} lang={lang} />;
-            case "ratings":       return <RatingsSection ratings={mockRatings} lang={lang} />;
+            case "dashboard":     return <DashboardSection coach={{ ...profile, walletBalance }} programs={programs} lang={lang} totalEarnings={totalEarnings} />;
+            case "programs":      return <ProgramsSection programs={programs} setPrograms={setPrograms} setNotifications={setNotifications} setMemberNotifications={setMemberNotifications} attendance={attendance} setAttendance={setAttendance} coachSport={coachSport} lang={lang} trainees={trainees} />;
+            case "trainees":      return <TraineesSection trainees={trainees} lang={lang} />;
+            case "ratings":       return <RatingsSection ratings={ratings} lang={lang} />;
             case "profile":       return <ProfileSection profile={profile} setProfile={setProfile} coachName={displayName} lang={lang} />;
             case "wallet":        return <WalletSection balance={walletBalance} setBalance={setWalletBalance} activity={walletActivity} setActivity={setWalletActivity} lang={lang} />;
             case "notifications": return <NotificationsSection notifications={notifications} setNotifications={setNotifications} memberNotifications={memberNotifications} lang={lang} />;
@@ -1180,6 +1254,11 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
 
             {/* ── Main content ── */}
             <main className="ch-main" ref={mainRef}>
+                {isLoading && (
+                    <div className="ch-loading-bar" style={{ padding: "10px", textAlign: "center", color: "#64748b", fontSize: "14px" }}>
+                        {t(lang, "Loading live data from ClubHub database…", "جاري تحميل البيانات الحية من قاعدة البيانات…")}
+                    </div>
+                )}
                 {renderSection()}
             </main>
         </div>

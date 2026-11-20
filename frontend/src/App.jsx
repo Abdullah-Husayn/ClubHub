@@ -31,6 +31,8 @@ export default function App() {
     };
 
     const handleLogout = () => {
+        localStorage.removeItem("clubhub_token");
+        localStorage.removeItem("clubhub_user");
         setLoggedUser(null);
         setPage("login");
     };

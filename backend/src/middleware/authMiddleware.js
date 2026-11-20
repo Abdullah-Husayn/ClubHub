@@ -23,6 +23,9 @@ export function authenticateToken(req, res, next) {
     try {
         const decoded = jwt.verify(token, JWT_SECRET);
         req.user = decoded; // { userId, username, role }
+        if (req.user && req.user.userId && !req.user.user_id) {
+            req.user.user_id = req.user.userId;
+        }
         next();
     } catch (err) {
         return res.status(403).json({

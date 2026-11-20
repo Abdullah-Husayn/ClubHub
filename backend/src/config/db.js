@@ -35,6 +35,8 @@ const dbConfig = {
     server: process.env.DB_HOST || 'localhost',
     port: parseInt(process.env.DB_PORT || '1433', 10),
     database: process.env.DB_NAME || 'clubhub',
+    connectionTimeout: 30000,
+    requestTimeout: 30000,
     options: {
         encrypt: isRemote,            // Enable SSL encryption for remote cloud hosts
         trustServerCertificate: true,
@@ -48,25 +50,23 @@ const dbConfig = {
 };
 
 let pool = null;
-let isConnected = false;
 
 /**
  * Connect to SQL Server
  */
 export async function getDbPool() {
-    if (pool && isConnected) {
+    if (pool && pool.connected) {
         return pool;
     }
 
     try {
         pool = await sql.connect(dbConfig);
-        isConnected = true;
         console.log(`✅ Connected to SQL Server [${dbConfig.server}] -> Database: [${dbConfig.database}]`);
         return pool;
     } catch (error) {
-        isConnected = false;
         console.warn('⚠️ SQL Server connection failed:', error.message);
         console.warn('👉 Note for developers: Make sure database host/credentials in .env are correct.');
+        pool = null;
         return null;
     }
 }
@@ -75,7 +75,7 @@ export async function getDbPool() {
  * Helper to check if database is live
  */
 export function isDbConnected() {
-    return isConnected;
+    return Boolean(pool && pool.connected);
 }
 
 export { sql };

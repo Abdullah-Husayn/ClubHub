@@ -126,9 +126,13 @@ export default function LoginPage({ onNavigateSignUp, onLoginSuccess, lang, onTo
         setIsLoading(true);
         try {
             const result = await loginUser({ identifier, password });
+            if (result.token) {
+                localStorage.setItem("clubhub_token", result.token);
+                localStorage.setItem("clubhub_user", JSON.stringify(result.user));
+            }
             setAuthenticatedUser(result.user);
             // Route to the correct dashboard via App
-            if (onLoginSuccess) onLoginSuccess(result.user);
+            if (onLoginSuccess) onLoginSuccess({ ...result.user, token: result.token });
         } catch (err) {
             setAuthError(
                 err.code === "SERVER_ERROR"
