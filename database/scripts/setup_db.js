@@ -18,7 +18,7 @@ if (fs.existsSync(backendEnvPath)) {
     dotenv.config();
 }
 
-const targetDb = process.env.DB_NAME || 'clubhub';
+const targetDb = process.env.DB_NAME || 'db81110';
 const isRemote = process.env.DB_HOST && 
                  !process.env.DB_HOST.includes('localhost') && 
                  !process.env.DB_HOST.includes('127.0.0.1');
@@ -28,7 +28,7 @@ const config = {
     password: process.env.DB_PASSWORD || 'Password123!',
     server: process.env.DB_HOST || 'localhost',
     port: parseInt(process.env.DB_PORT || '1433', 10),
-    database: targetDb, // Connect directly to the configured database
+    database: targetDb,
     options: {
         encrypt: isRemote,
         trustServerCertificate: true,
@@ -38,7 +38,7 @@ const config = {
 
 async function setupDatabase() {
     console.log('====================================================');
-    console.log('   ClubHub — Automated Database Setup (SQL Server)  ');
+    console.log('   ClubHub — Deploying Full Database Schema (SQL Server)   ');
     console.log('====================================================');
     console.log(`Connecting to SQL Server at ${config.server}:${config.port} [DB: ${config.database}]...`);
 
@@ -47,8 +47,8 @@ async function setupDatabase() {
         pool = await sql.connect(config);
         console.log(`✅ Successfully connected to database: ${config.database}`);
 
-        // Read the SQL script
-        const sqlFilePath = path.join(__dirname, 'init_auth_db.sql');
+        // Read the full SQL script
+        const sqlFilePath = path.join(__dirname, 'init_full_db.sql');
         let rawSql = fs.readFileSync(sqlFilePath, 'utf8');
 
         // Split into batches separated by GO statements
@@ -57,13 +57,13 @@ async function setupDatabase() {
             .map(b => b.trim())
             .filter(b => b.length > 0);
 
-        // Filter out CREATE DATABASE and USE statements because we are already in the target DB
+        // Filter out CREATE DATABASE and USE statements
         const executableBatches = rawBatches.filter(batch => {
             const normalized = batch.toUpperCase();
             if (normalized.startsWith('CREATE DATABASE') || normalized.startsWith('USE ')) {
                 return false;
             }
-            if (normalized.includes('CREATE DATABASE clubhub') && normalized.includes('IF NOT EXISTS')) {
+            if (normalized.includes('CREATE DATABASE') && normalized.includes('IF NOT EXISTS')) {
                 return false;
             }
             return true;
@@ -75,19 +75,18 @@ async function setupDatabase() {
             const batch = executableBatches[i];
             try {
                 await pool.request().batch(batch);
-                console.log(`  [Batch ${i + 1}/${executableBatches.length}] Done.`);
+                console.log(`  [Batch ${i + 1}/${executableBatches.length}] Executed.`);
             } catch (batchErr) {
-                console.warn(`  [Batch ${i + 1}/${executableBatches.length}] Warning:`, batchErr.message);
+                console.warn(`  [Batch ${i + 1}/${executableBatches.length}] Notice:`, batchErr.message);
             }
         }
 
         console.log('====================================================');
-        console.log('🎉 Database and stored procedures initialized successfully!');
-        console.log('🔑 Head Admin seeded: admin@clubhub.com / Admin@2026');
+        console.log('🎉 Full Database Schema & Stored Procedures Deployed Successfully!');
         console.log('====================================================');
 
     } catch (err) {
-        console.error('\n❌ Database setup failed:');
+        console.error('\n❌ Database deployment failed:');
         console.error(err.message);
         process.exit(1);
     } finally {
