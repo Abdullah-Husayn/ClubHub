@@ -15,6 +15,9 @@ const labels = {
         courtSearch: "Find a court",
         ratings: "Coach ratings",
         bookings: "My bookings",
+        upcomingBookings: "Upcoming bookings",
+        cancelledBookings: "Cancelled bookings",
+        noCancelledBookings: "No cancelled bookings.",
         wallet: "Wallet",
         membership: "Membership",
         training: "Training",
@@ -58,6 +61,8 @@ const labels = {
         topUpAction: "Add to wallet",
         topUpHint: "Enter an amount between EGP 50.00 and EGP 10,000.00.",
         activity: "Recent wallet activity",
+        showMore: "Show more",
+        showLess: "Show less",
         membershipPlans: "Choose your membership",
         buyPlan: "Buy membership",
         activeBadge: "Active",
@@ -126,6 +131,8 @@ const labels = {
         topUpAction: "إضافة إلى المحفظة",
         topUpHint: "أدخل مبلغاً من 50 إلى 10,000 جنيه.",
         activity: "أحدث حركات المحفظة",
+        showMore: "عرض المزيد",
+        showLess: "عرض أقل",
         membershipPlans: "اختر عضويتك",
         buyPlan: "شراء العضوية",
         activeBadge: "نشطة",
@@ -168,6 +175,9 @@ const labels = {
         dashboard: "لوحة التحكم",
         overview: "نظرة عامة",
         bookings: "حجوزاتي",
+        upcomingBookings: "الحجوزات القادمة",
+        cancelledBookings: "الحجوزات الملغاة",
+        noCancelledBookings: "لا توجد حجوزات ملغاة.",
         wallet: "المحفظة",
         membership: "العضوية",
         training: "التدريب",
@@ -443,6 +453,9 @@ export default function MemberDashboard({
     const [section, setSection] = useState("overview");
     const [menuOpen, setMenuOpen] = useState(false);
     const [memberData, setMemberData] = useState(() => readMemberState(user));
+    const [showAllTransactions, setShowAllTransactions] = useState(false);
+    const [showUpcomingBookings, setShowUpcomingBookings] = useState(true);
+    const [showCancelledBookings, setShowCancelledBookings] = useState(true);
     const [sportFilter, setSportFilter] = useState("All sports");
     const [selectedCourtId, setSelectedCourtId] = useState("");
     const [selectedTime, setSelectedTime] = useState("");
@@ -456,6 +469,15 @@ export default function MemberDashboard({
     const [feedback, setFeedback] = useState(null);
     const [bookingToCancel, setBookingToCancel] = useState(null);
     const data = memberData;
+    const upcomingBookings = data.upcomingBookings.filter(
+        (booking) => booking.status !== "cancelled",
+    );
+    const cancelledBookings = data.upcomingBookings.filter(
+        (booking) => booking.status === "cancelled",
+    );
+    const visibleTransactions = showAllTransactions
+        ? data.transactions
+        : data.transactions.slice(0, 5);
     const t = labels[lang] || labels.en;
     const isRtl = lang === "ar";
     const displayName = user?.name || "ClubHub Member";
@@ -1062,23 +1084,90 @@ export default function MemberDashboard({
                             {t.book}
                         </button>
                     </div>
-                    <div className="member-list">
-                        {data.upcomingBookings.length ? (
-                            data.upcomingBookings.map((booking) => (
-                                <BookingRow
-                                    key={booking.id}
-                                    booking={booking}
-                                    lang={lang}
-                                    onCancel={() => setBookingToCancel(booking)}
-                                    cancelLabel={t.cancelBooking}
-                                    cancelledLabel={t.cancelledStatus}
-                                    refundLabel={t.refundReceived}
-                                />
-                            ))
-                        ) : (
-                            <p className="member-empty">{t.noBookings}</p>
+                    <section className="member-booking-group">
+                        <button
+                            type="button"
+                            className="member-booking-group-toggle"
+                            aria-expanded={showUpcomingBookings}
+                            aria-controls="member-upcoming-bookings"
+                            onClick={() =>
+                                setShowUpcomingBookings((showing) => !showing)
+                            }
+                        >
+                            <h3>{t.upcomingBookings}</h3>
+                            <span
+                                className={`member-booking-group-arrow ${showUpcomingBookings ? "is-open" : ""}`}
+                                aria-hidden="true"
+                            >
+                                ⌄
+                            </span>
+                        </button>
+                        {showUpcomingBookings && (
+                            <div
+                                className="member-booking-group-content"
+                                id="member-upcoming-bookings"
+                            >
+                                <div className="member-list">
+                                    {upcomingBookings.length ? (
+                                        upcomingBookings.map((booking) => (
+                                            <BookingRow
+                                                key={booking.id}
+                                                booking={booking}
+                                                lang={lang}
+                                                onCancel={() => setBookingToCancel(booking)}
+                                                cancelLabel={t.cancelBooking}
+                                                cancelledLabel={t.cancelledStatus}
+                                                refundLabel={t.refundReceived}
+                                            />
+                                        ))
+                                    ) : (
+                                        <p className="member-empty">{t.noBookings}</p>
+                                    )}
+                                </div>
+                            </div>
                         )}
-                    </div>
+                    </section>
+                    <section className="member-booking-group">
+                        <button
+                            type="button"
+                            className="member-booking-group-toggle"
+                            aria-expanded={showCancelledBookings}
+                            aria-controls="member-cancelled-bookings"
+                            onClick={() =>
+                                setShowCancelledBookings((showing) => !showing)
+                            }
+                        >
+                            <h3>{t.cancelledBookings}</h3>
+                            <span
+                                className={`member-booking-group-arrow ${showCancelledBookings ? "is-open" : ""}`}
+                                aria-hidden="true"
+                            >
+                                ⌄
+                            </span>
+                        </button>
+                        {showCancelledBookings && (
+                            <div
+                                className="member-booking-group-content"
+                                id="member-cancelled-bookings"
+                            >
+                                <div className="member-list">
+                                    {cancelledBookings.length ? (
+                                        cancelledBookings.map((booking) => (
+                                            <BookingRow
+                                                key={booking.id}
+                                                booking={booking}
+                                                lang={lang}
+                                                cancelledLabel={t.cancelledStatus}
+                                                refundLabel={t.refundReceived}
+                                            />
+                                        ))
+                                    ) : (
+                                        <p className="member-empty">{t.noCancelledBookings}</p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </section>
                     <FeedbackMessage
                         feedback={feedback}
                         onClose={() => setFeedback(null)}
@@ -1140,7 +1229,7 @@ export default function MemberDashboard({
                             </div>
                         </div>
                         <div className="member-transaction-list">
-                            {data.transactions.map((transaction) => (
+                            {visibleTransactions.map((transaction) => (
                                 <div
                                     className="member-transaction-row"
                                     key={transaction.id}
@@ -1170,6 +1259,17 @@ export default function MemberDashboard({
                                 </div>
                             ))}
                         </div>
+                        {data.transactions.length > 5 && (
+                            <button
+                                className="member-text-button"
+                                type="button"
+                                onClick={() =>
+                                    setShowAllTransactions((showing) => !showing)
+                                }
+                            >
+                                {showAllTransactions ? t.showLess : t.showMore}
+                            </button>
+                        )}
                     </section>
                 </div>
             );
