@@ -33,7 +33,6 @@ const labels = {
         notificationsSub: "Booking, membership, and training updates.",
         markAllRead: "Mark all as read",
         markRead: "Mark as read",
-        markUnread: "Mark as unread",
         unread: "New",
         noNotifications: "You’re all caught up.",
         book: "Find a court",
@@ -198,7 +197,6 @@ const labels = {
         notificationsSub: "تحديثات حجوزاتك وعضويتك وبرامجك التدريبية.",
         markAllRead: "تحديد الكل كمقروء",
         markRead: "تحديد كمقروء",
-        markUnread: "تحديد كغير مقروء",
         unread: "جديد",
         noNotifications: "لا توجد إشعارات جديدة.",
         book: "ابحث عن ملعب",
@@ -276,6 +274,15 @@ const timeForMinutes = (minutes) =>
 const allDaySlots = Array.from({ length: 24 }, (_, hour) =>
     `${String(hour).padStart(2, "0")}:00`,
 );
+
+const prependMemberNotification = (current, notification) => [
+    {
+        id: `notice-${Date.now()}-${current.notifications?.length || 0}`,
+        ...notification,
+        unread: true,
+    },
+    ...(current.notifications || []),
+];
 
 const canBookDuration = (court, date, startTime, durationHours, bookings) => {
     const startDateTime = new Date(`${date}T${startTime}:00`);
@@ -563,6 +570,12 @@ export default function MemberDashboard({
                 },
                 ...current.transactions,
             ],
+            notifications: prependMemberNotification(current, {
+                title: "Booking cancelled",
+                titleAr: "تم إلغاء الحجز",
+                detail: `${booking.courtName} · EGP ${refundAmount.toFixed(2)} refund added to your wallet.`,
+                detailAr: `تم إلغاء حجز ${booking.courtName} وإضافة استرداد بقيمة ${money(refundAmount)} إلى محفظتك.`,
+            }),
         }));
         setBookingToCancel(null);
         showFeedback("success", t.cancellationSuccess);
@@ -657,6 +670,12 @@ export default function MemberDashboard({
                 },
                 ...current.transactions,
             ],
+            notifications: prependMemberNotification(current, {
+                title: "Court booking confirmed",
+                titleAr: "تم تأكيد حجز الملعب",
+                detail: `${selectedCourt.name} · ${dateLabel(bookingDate, "en")} at ${formatTime(selectedTime)}.`,
+                detailAr: `تم تأكيد حجز ${selectedCourt.name} يوم ${dateLabel(bookingDate, "ar")} الساعة ${formatTime(selectedTime)}.`,
+            }),
         }));
         setSelectedTime("");
         showFeedback("success", t.bookingSuccess);
@@ -680,6 +699,12 @@ export default function MemberDashboard({
                 },
                 ...current.transactions,
             ],
+            notifications: prependMemberNotification(current, {
+                title: "Wallet topped up",
+                titleAr: "تم شحن المحفظة",
+                detail: `${money(amount)} was added to your wallet.`,
+                detailAr: `تمت إضافة ${money(amount)} إلى محفظتك.`,
+            }),
         }));
         setTopUpAmount("");
         showFeedback("success", t.topUpSuccess);
@@ -712,6 +737,12 @@ export default function MemberDashboard({
                 },
                 ...current.transactions,
             ],
+            notifications: prependMemberNotification(current, {
+                title: "Membership activated",
+                titleAr: "تم تفعيل العضوية",
+                detail: `${plan.name} is active until ${dateLabel(expiresOn, "en")}.`,
+                detailAr: `تم تفعيل ${plan.name} حتى ${dateLabel(expiresOn, "ar")}.`,
+            }),
         }));
         showFeedback("success", t.membershipSuccess);
     };
@@ -740,6 +771,12 @@ export default function MemberDashboard({
                 },
                 ...current.transactions,
             ],
+            notifications: prependMemberNotification(current, {
+                title: "Training enrollment confirmed",
+                titleAr: "تم تأكيد التسجيل في البرنامج التدريبي",
+                detail: `You are enrolled in ${program.name}.`,
+                detailAr: `تم تسجيلك في برنامج ${program.name}.`,
+            }),
         }));
         showFeedback("success", t.enrollmentSuccess);
     };
@@ -844,25 +881,24 @@ export default function MemberDashboard({
                             <h2>{t.notifications}</h2>
                             <p>{t.notificationsSub}</p>
                         </div>
-                        {unreadNotificationCount > 0 && (
-                            <button
-                                type="button"
-                                className="member-text-button"
-                                onClick={() =>
-                                    saveMemberData((current) => ({
-                                        ...current,
-                                        notifications: (current.notifications || []).map(
-                                            (notification) => ({
-                                                ...notification,
-                                                unread: false,
-                                            }),
-                                        ),
-                                    }))
-                                }
-                            >
-                                {t.markAllRead}
-                            </button>
-                        )}
+                        <button
+                            type="button"
+                            className="member-text-button member-mark-all-read"
+                            disabled={unreadNotificationCount === 0}
+                            onClick={() =>
+                                saveMemberData((current) => ({
+                                    ...current,
+                                    notifications: (current.notifications || []).map(
+                                        (notification) => ({
+                                            ...notification,
+                                            unread: false,
+                                        }),
+                                    ),
+                                }))
+                            }
+                        >
+                            {t.markAllRead}
+                        </button>
                     </div>
                     <div className="member-notification-list">
                         {(data.notifications || []).length ? (
@@ -893,25 +929,25 @@ export default function MemberDashboard({
                                                 : notification.detail}
                                         </p>
                                     </div>
-                                    <button
-                                        type="button"
-                                        className="member-text-button member-notification-read-action"
-                                        onClick={() =>
-                                            saveMemberData((current) => ({
-                                                ...current,
-                                                notifications: (current.notifications || []).map(
-                                                    (item) =>
-                                                        item.id === notification.id
-                                                            ? { ...item, unread: !item.unread }
-                                                            : item,
-                                                ),
-                                            }))
-                                        }
-                                    >
-                                        {notification.unread
-                                            ? t.markRead
-                                            : t.markUnread}
-                                    </button>
+                                    {notification.unread && (
+                                        <button
+                                            type="button"
+                                            className="member-text-button member-notification-read-action"
+                                            onClick={() =>
+                                                saveMemberData((current) => ({
+                                                    ...current,
+                                                    notifications: (current.notifications || []).map(
+                                                        (item) =>
+                                                            item.id === notification.id
+                                                                ? { ...item, unread: false }
+                                                                : item,
+                                                    ),
+                                                }))
+                                            }
+                                        >
+                                            {t.markRead}
+                                        </button>
+                                    )}
                                 </article>
                             ))
                         ) : (
@@ -1927,7 +1963,6 @@ export default function MemberDashboard({
                         >
                             <Icon name={item} />
                             <span>{t[item]}</span>
-                            {item === "overview" && <i />}
                             {item === "notifications" &&
                                 unreadNotificationCount > 0 && (
                                     <span className="member-nav-badge">
@@ -1975,10 +2010,6 @@ export default function MemberDashboard({
                         <strong>{t[section]}</strong>
                     </div>
                     <div className="member-topbar-actions">
-                        <span className="member-preview-tag">
-                            <i />
-                            {t.mock}
-                        </span>
                         <button
                             className="member-notification-button"
                             aria-label={t.notifications}
