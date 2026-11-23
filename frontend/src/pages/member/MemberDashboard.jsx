@@ -29,7 +29,13 @@ const labels = {
         noActivePlan: "No active plan",
         discount: "court booking discount",
         trainingTitle: "Training for you",
-        notifications: "Updates",
+        notifications: "Notifications",
+        notificationsSub: "Booking, membership, and training updates.",
+        markAllRead: "Mark all as read",
+        markRead: "Mark as read",
+        markUnread: "Mark as unread",
+        unread: "New",
+        noNotifications: "You’re all caught up.",
         book: "Find a court",
         browse: "Browse programs",
         noBookings: "No upcoming bookings yet.",
@@ -188,7 +194,13 @@ const labels = {
         activePlan: "العضوية النشطة",
         discount: "خصم على حجز الملاعب",
         trainingTitle: "برامج تدريبية لك",
-        notifications: "التحديثات",
+        notifications: "الإشعارات",
+        notificationsSub: "تحديثات حجوزاتك وعضويتك وبرامجك التدريبية.",
+        markAllRead: "تحديد الكل كمقروء",
+        markRead: "تحديد كمقروء",
+        markUnread: "تحديد كغير مقروء",
+        unread: "جديد",
+        noNotifications: "لا توجد إشعارات جديدة.",
         book: "ابحث عن ملعب",
         browse: "تصفح البرامج",
         noBookings: "لا توجد حجوزات قادمة.",
@@ -331,6 +343,12 @@ function Icon({ name }) {
         ratings: (
             <>
                 <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
+            </>
+        ),
+        notifications: (
+            <>
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                <path d="M10 21h4" />
             </>
         ),
     };
@@ -490,6 +508,7 @@ export default function MemberDashboard({
         "membership",
         "training",
         "ratings",
+        "notifications",
     ];
     const say = (en, ar) => (lang === "ar" ? ar : en);
     const sectionSubtitle = {
@@ -503,7 +522,12 @@ export default function MemberDashboard({
             "Rate the coaches who helped you improve.",
             "قيّم المدربين الذين ساعدوك على التطور.",
         ),
+        notifications: t.notificationsSub,
     }[section];
+
+    const unreadNotificationCount = (data.notifications || []).filter(
+        (notification) => notification.unread,
+    ).length;
 
     const saveMemberData = (updater) => {
         const next = updater(memberData);
@@ -812,6 +836,90 @@ export default function MemberDashboard({
     };
 
     const renderContent = () => {
+        if (section === "notifications")
+            return (
+                <section className="member-panel member-feature-panel">
+                    <div className="member-panel-heading">
+                        <div>
+                            <h2>{t.notifications}</h2>
+                            <p>{t.notificationsSub}</p>
+                        </div>
+                        {unreadNotificationCount > 0 && (
+                            <button
+                                type="button"
+                                className="member-text-button"
+                                onClick={() =>
+                                    saveMemberData((current) => ({
+                                        ...current,
+                                        notifications: (current.notifications || []).map(
+                                            (notification) => ({
+                                                ...notification,
+                                                unread: false,
+                                            }),
+                                        ),
+                                    }))
+                                }
+                            >
+                                {t.markAllRead}
+                            </button>
+                        )}
+                    </div>
+                    <div className="member-notification-list">
+                        {(data.notifications || []).length ? (
+                            data.notifications.map((notification) => (
+                                <article
+                                    className={`member-notification-card ${notification.unread ? "member-notification-card--unread" : ""}`}
+                                    key={notification.id}
+                                >
+                                    <span className="member-notification-symbol">
+                                        <Icon name="notifications" />
+                                    </span>
+                                    <div className="member-notification-copy">
+                                        <div>
+                                            <h3>
+                                                {lang === "ar"
+                                                    ? notification.titleAr || notification.title
+                                                    : notification.title}
+                                            </h3>
+                                            {notification.unread && (
+                                                <span className="member-notification-new">
+                                                    {t.unread}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p>
+                                            {lang === "ar"
+                                                ? notification.detailAr || notification.detail
+                                                : notification.detail}
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="member-text-button member-notification-read-action"
+                                        onClick={() =>
+                                            saveMemberData((current) => ({
+                                                ...current,
+                                                notifications: (current.notifications || []).map(
+                                                    (item) =>
+                                                        item.id === notification.id
+                                                            ? { ...item, unread: !item.unread }
+                                                            : item,
+                                                ),
+                                            }))
+                                        }
+                                    >
+                                        {notification.unread
+                                            ? t.markRead
+                                            : t.markUnread}
+                                    </button>
+                                </article>
+                            ))
+                        ) : (
+                            <p className="member-empty">{t.noNotifications}</p>
+                        )}
+                    </div>
+                </section>
+            );
         if (section === "courtSearch")
             return (
                 <section className="member-panel member-feature-panel">
@@ -1820,6 +1928,12 @@ export default function MemberDashboard({
                             <Icon name={item} />
                             <span>{t[item]}</span>
                             {item === "overview" && <i />}
+                            {item === "notifications" &&
+                                unreadNotificationCount > 0 && (
+                                    <span className="member-nav-badge">
+                                        {unreadNotificationCount}
+                                    </span>
+                                )}
                         </button>
                     ))}
                 </nav>
@@ -1868,8 +1982,15 @@ export default function MemberDashboard({
                         <button
                             className="member-notification-button"
                             aria-label={t.notifications}
+                            onClick={() => {
+                                setSection("notifications");
+                                setMenuOpen(false);
+                            }}
                         >
-                            ♧<i />
+                            <Icon name="notifications" />
+                            {unreadNotificationCount > 0 && (
+                                <i aria-label={`${unreadNotificationCount} ${t.unread}`} />
+                            )}
                         </button>
                     </div>
                 </header>

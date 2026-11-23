@@ -40,8 +40,8 @@ export const mockMemberDashboard = {
         { id: "tx-004", type: "top-up", amount: 500, date: "2026-11-17", description: "Wallet top-up" },
     ],
     notifications: [
-        { id: "notice-1", title: "Booking confirmed", detail: "Riverside Tennis Court · Nov 22 at 5:00 PM", unread: true },
-        { id: "notice-2", title: "Membership discount applied", detail: "You saved 15% on your last court booking.", unread: true },
+        { id: "notice-1", title: "Booking confirmed", titleAr: "تم تأكيد الحجز", detail: "Riverside Tennis Court · Nov 22 at 5:00 PM", detailAr: "تم تأكيد حجز Riverside Tennis Court يوم 22 نوفمبر الساعة 5:00 مساءً.", unread: true },
+        { id: "notice-2", title: "Membership discount applied", titleAr: "تم تطبيق خصم العضوية", detail: "You saved 15% on your last court booking.", detailAr: "وفرت 15٪ على آخر حجز ملعب.", unread: true },
     ],
 };
 
