@@ -2,10 +2,11 @@ import { useState, useEffect } from "react";
 import LoginPage from "./pages/LoginPage";
 import SignUpPage from "./pages/SignUpPage";
 import CoachDashboard from "./pages/coach/CoachDashboard";
+import MemberDashboard from "./pages/member/MemberDashboard";
 import "./App.css";
 
 export default function App() {
-    const [page, setPage]         = useState("login"); // "login" | "signup" | "coach"
+    const [page, setPage]         = useState("login"); // "login" | "signup" | "coach" | "member"
     const [loggedUser, setLoggedUser] = useState(null);
     const [lang, setLang]         = useState("en");
     const [darkMode, setDarkMode] = useState(
@@ -24,9 +25,10 @@ export default function App() {
         setLoggedUser(user);
         if (user.role === "coach") {
             setPage("coach");
+        } else if (user.role === "member") {
+            setPage("member");
         } else {
-            // member / admin → will route to their own dashboards later
-            setPage("login"); // placeholder
+            setPage("login");
         }
     };
 
@@ -47,6 +49,9 @@ export default function App() {
                 {...sharedProps}
             />
         );
+    }
+    if (page === "member") {
+        return <MemberDashboard user={loggedUser} onLogout={handleLogout} {...sharedProps} />;
     }
     if (page === "signup") {
         return <SignUpPage onNavigateLogin={() => setPage("login")} {...sharedProps} />;
