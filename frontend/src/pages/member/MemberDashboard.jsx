@@ -15,9 +15,6 @@ const labels = {
         courtSearch: "Find a court",
         ratings: "Coach ratings",
         bookings: "My bookings",
-        activeBookings: "Current bookings",
-        cancelledBookings: "Cancelled bookings",
-        noCancelledBookings: "No cancelled bookings.",
         wallet: "Wallet",
         membership: "Membership",
         training: "Training",
@@ -171,9 +168,6 @@ const labels = {
         dashboard: "لوحة التحكم",
         overview: "نظرة عامة",
         bookings: "حجوزاتي",
-        activeBookings: "الحجوزات الحالية",
-        cancelledBookings: "الحجوزات الملغاة",
-        noCancelledBookings: "لا توجد حجوزات ملغاة.",
         wallet: "المحفظة",
         membership: "العضوية",
         training: "التدريب",
@@ -233,12 +227,25 @@ const minutesForTime = (time) => {
 
 const formatTime = (time) => {
     const [hours, minutes] = time.split(":").map(Number);
-    const date = new Date(2000, 0, 1, hours, minutes);
-    return date.toLocaleTimeString("en-US", {
+    return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString("en-US", {
         hour: "numeric",
         minute: "2-digit",
         hour12: true,
     });
+};
+
+const timePickerParts = (time) => {
+    const hour24 = Number(time.split(":")[0]);
+    return {
+        hour: String(hour24 % 12 || 12).padStart(2, "0"),
+        period: hour24 < 12 ? "AM" : "PM",
+    };
+};
+
+const timeFromPickerParts = (hour, period) => {
+    const hour12 = Number(hour) % 12;
+    const hour24 = hour12 + (period === "PM" ? 12 : 0);
+    return `${String(hour24).padStart(2, "0")}:00`;
 };
 
 const timeForMinutes = (minutes) =>
@@ -440,6 +447,8 @@ export default function MemberDashboard({
     const [selectedCourtId, setSelectedCourtId] = useState("");
     const [selectedTime, setSelectedTime] = useState("");
     const [timeMenuOpen, setTimeMenuOpen] = useState(false);
+    const [pickerHour, setPickerHour] = useState("12");
+    const [pickerPeriod, setPickerPeriod] = useState("AM");
     const [durationHours, setDurationHours] = useState("1");
     const [bookingDate, setBookingDate] = useState(localDateValue);
     const [topUpAmount, setTopUpAmount] = useState("");
@@ -514,8 +523,6 @@ export default function MemberDashboard({
     };
     const showFeedback = (type, text) => setFeedback({ type, text });
     const activeMembership = data.activeMembership;
-    const activeBookings = data.upcomingBookings.filter((booking) => booking.status !== "cancelled");
-    const cancelledBookings = data.upcomingBookings.filter((booking) => booking.status === "cancelled");
     const enrolledPrograms = data.trainingPrograms.filter((program) =>
         data.enrolledPrograms.includes(program.id),
     );
@@ -540,6 +547,12 @@ export default function MemberDashboard({
             ),
         )
         : [];
+    const availablePickerHours = [
+        ...new Set(durationSlots.map((slot) => timePickerParts(slot).hour)),
+    ].sort((first, second) => Number(first) - Number(second));
+    const displayedSelectedTime = durationSlots.includes(selectedTime)
+        ? selectedTime
+        : "";
     const discountPercent =
         activeMembership && activeMembership.expiresOn >= localDateValue()
             ? activeMembership.discountPercent
@@ -882,17 +895,33 @@ export default function MemberDashboard({
                                     aria-expanded={timeMenuOpen}
                                     aria-label={t.time}
                                     disabled={!selectedCourt}
-                                    onClick={() =>
-                                        setTimeMenuOpen((open) => !open)
-                                    }
+                                    onClick={() => {
+                                        if (!timeMenuOpen) {
+                                            const initialTime = durationSlots.includes(
+                                                selectedTime,
+                                            )
+                                                ? selectedTime
+                                                : durationSlots[0] || "";
+                                            setSelectedTime(initialTime);
+                                            if (initialTime) {
+                                                const parts = timePickerParts(initialTime);
+                                                setPickerHour(parts.hour);
+                                                setPickerPeriod(parts.period);
+                                            } else {
+                                                setPickerHour("");
+                                                setPickerPeriod("");
+                                            }
+                                        }
+                                        setTimeMenuOpen((open) => !open);
+                                    }}
                                     onKeyDown={(event) => {
                                         if (event.key === "Escape")
                                             setTimeMenuOpen(false);
                                     }}
                                 >
                                     <span>
-                                        {selectedTime
-                                            ? formatTime(selectedTime)
+                                        {displayedSelectedTime
+                                            ? formatTime(displayedSelectedTime)
                                             : t.chooseTime}
                                     </span>
                                     <span aria-hidden="true">⌄</span>
@@ -900,25 +929,60 @@ export default function MemberDashboard({
                                 {timeMenuOpen && selectedCourt && (
                                     <div
                                         className="member-time-picker-options"
-                                        role="listbox"
+                                        role="group"
+                                        aria-label={t.time}
                                     >
-                                        {durationSlots.map((slot) => (
-                                            <button
-                                                type="button"
-                                                role="option"
-                                                aria-selected={
-                                                    selectedTime === slot
-                                                }
-                                                className="member-time-picker-option"
-                                                key={slot}
-                                                onClick={() => {
-                                                    setSelectedTime(slot);
-                                                    setTimeMenuOpen(false);
-                                                }}
-                                            >
-                                                {formatTime(slot)}
-                                            </button>
-                                        ))}
+                                        <div className="member-time-picker-column member-time-picker-column--hours" role="listbox" aria-label={t.time}>
+                                            {availablePickerHours.map((hour) => (
+                                                    <button
+                                                        type="button"
+                                                        role="option"
+                                                        aria-selected={pickerHour === hour}
+                                                        className="member-time-picker-option"
+                                                        key={hour}
+                                                        onClick={() => {
+                                                            setPickerHour(hour);
+                                                            const candidate = timeFromPickerParts(hour, pickerPeriod);
+                                                            if (durationSlots.includes(candidate)) setSelectedTime(candidate);
+                                                            else {
+                                                                const otherPeriod = pickerPeriod === "AM" ? "PM" : "AM";
+                                                                const otherCandidate = timeFromPickerParts(hour, otherPeriod);
+                                                                setPickerPeriod(otherPeriod);
+                                                                setSelectedTime(otherCandidate);
+                                                            }
+                                                        }}
+                                                    >
+                                                        {hour}
+                                                    </button>
+                                                ))}
+                                        </div>
+                                        <div className="member-time-picker-column member-time-picker-column--period" role="listbox" aria-label="AM or PM">
+                                            {["AM", "PM"]
+                                                .filter((period) =>
+                                                    durationSlots.includes(
+                                                        timeFromPickerParts(pickerHour, period),
+                                                    ),
+                                                )
+                                                .map((period) => {
+                                                    const candidate = timeFromPickerParts(pickerHour, period);
+                                                    return (
+                                                    <button
+                                                        type="button"
+                                                        role="option"
+                                                        aria-selected={pickerPeriod === period}
+                                                        className="member-time-picker-option"
+                                                        key={period}
+                                                        disabled={!durationSlots.includes(candidate)}
+                                                        onClick={() => {
+                                                            setPickerPeriod(period);
+                                                            setSelectedTime(candidate);
+                                                        }}
+                                                    >
+                                                        {period}
+                                                    </button>
+                                                    );
+                                                })}
+                                        </div>
                                         {durationSlots.length === 0 && (
                                             <p className="member-empty">
                                                 {t.bookingConflict}
@@ -998,44 +1062,23 @@ export default function MemberDashboard({
                             {t.book}
                         </button>
                     </div>
-                    <section className="member-booking-group">
-                        <h3>{t.activeBookings}</h3>
-                        <div className="member-list">
-                            {activeBookings.length ? (
-                                activeBookings.map((booking) => (
-                                    <BookingRow
-                                        key={booking.id}
-                                        booking={booking}
-                                        lang={lang}
-                                        onCancel={() => setBookingToCancel(booking)}
-                                        cancelLabel={t.cancelBooking}
-                                        cancelledLabel={t.cancelledStatus}
-                                        refundLabel={t.refundReceived}
-                                    />
-                                ))
-                            ) : (
-                                <p className="member-empty">{t.noBookings}</p>
-                            )}
-                        </div>
-                    </section>
-                    <section className="member-booking-group">
-                        <h3>{t.cancelledBookings}</h3>
-                        <div className="member-list">
-                            {cancelledBookings.length ? (
-                                cancelledBookings.map((booking) => (
-                                    <BookingRow
-                                        key={booking.id}
-                                        booking={booking}
-                                        lang={lang}
-                                        cancelledLabel={t.cancelledStatus}
-                                        refundLabel={t.refundReceived}
-                                    />
-                                ))
-                            ) : (
-                                <p className="member-empty">{t.noCancelledBookings}</p>
-                            )}
-                        </div>
-                    </section>
+                    <div className="member-list">
+                        {data.upcomingBookings.length ? (
+                            data.upcomingBookings.map((booking) => (
+                                <BookingRow
+                                    key={booking.id}
+                                    booking={booking}
+                                    lang={lang}
+                                    onCancel={() => setBookingToCancel(booking)}
+                                    cancelLabel={t.cancelBooking}
+                                    cancelledLabel={t.cancelledStatus}
+                                    refundLabel={t.refundReceived}
+                                />
+                            ))
+                        ) : (
+                            <p className="member-empty">{t.noBookings}</p>
+                        )}
+                    </div>
                     <FeedbackMessage
                         feedback={feedback}
                         onClose={() => setFeedback(null)}
