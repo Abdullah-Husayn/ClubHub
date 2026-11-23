@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node tests/test_auth_flow.js",
+    "test": "node tests/test_book_court_feature.js",
+    "test:auth": "node tests/test_auth_flow.js",
     "setup-db": "node ../database/scripts/setup_db.js"
   },
   "dependencies": {

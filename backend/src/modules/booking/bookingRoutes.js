@@ -23,5 +23,6 @@ router.get('/search', searchCourts);
 router.post('/book', authenticateToken, requireMember, book);
 router.post('/cancel', authenticateToken, cancel); // Owner or admin can cancel
 router.get('/my-bookings', authenticateToken, requireMember, getMyBookings);
+router.get('/mine', authenticateToken, getMyBookings); // Any authenticated user (Member, Coach, Admin)
 
 export default router;

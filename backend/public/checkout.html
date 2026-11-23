@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClubHub - Checkout</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background: #f8fafc; color: #1e293b; min-height: 100vh; }
+        header { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; }
+        .logo-area { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; color: #0f172a; }
+        .wallet-pill { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 6px 12px; border-radius: 9999px; font-weight: 600; font-size: 14px; }
+        
+        .container { max-width: 600px; margin: 40px auto; padding: 0 20px; }
+        .card { background: #ffffff; border-radius: 14px; border: 1px solid #e2e8f0; box-shadow: 0 4px 20px rgba(0,0,0,0.06); padding: 32px; }
+        
+        .timer-banner { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 16px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; }
+        .timer-label { font-size: 14px; color: #1e40af; font-weight: 500; }
+        .timer-clock { font-size: 28px; font-weight: 800; color: #1d4ed8; font-variant-numeric: tabular-nums; }
+        .timer-urgent { background: #fef2f2 !important; border-color: #fecaca !important; }
+        .timer-urgent .timer-clock { color: #dc2626 !important; }
+
+        .details-section { margin-bottom: 24px; border-bottom: 1px solid #f1f5f9; padding-bottom: 20px; }
+        .details-title { font-size: 20px; font-weight: 700; color: #0f172a; margin-bottom: 4px; }
+        .details-sub { font-size: 14px; color: #64748b; }
+        
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; font-size: 14px; }
+        .info-label { color: #64748b; font-size: 12px; text-transform: uppercase; font-weight: 600; margin-bottom: 2px; }
+        .info-value { font-weight: 600; color: #1e293b; }
+
+        .price-breakdown { background: #f8fafc; border-radius: 10px; padding: 18px; margin-bottom: 24px; font-size: 14px; }
+        .price-row { display: flex; justify-content: space-between; padding: 6px 0; color: #475569; }
+        .price-row.total { border-top: 1px solid #e2e8f0; margin-top: 8px; padding-top: 10px; font-size: 17px; font-weight: 700; color: #0f172a; }
+        .discount-row { color: #16a34a; font-weight: 600; }
+
+        .wallet-check { display: flex; justify-content: space-between; align-items: center; background: #fafaf9; border-radius: 8px; padding: 12px 16px; margin-bottom: 24px; font-size: 13px; border: 1px solid #e7e5e4; }
+        .wallet-remains { font-weight: 600; color: #0f172a; }
+
+        .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .btn { padding: 12px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; border: none; text-align: center; transition: all 0.15s; }
+        .btn-confirm { background: #16a34a; color: #ffffff; }
+        .btn-confirm:hover { background: #15803d; }
+        .btn-confirm:disabled { background: #cbd5e1; cursor: not-allowed; }
+        .btn-cancel { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+        .btn-cancel:hover { background: #e2e8f0; color: #0f172a; }
+
+        .alert { padding: 14px; border-radius: 8px; font-size: 14px; margin-bottom: 20px; display: none; }
+        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .alert-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        
+        .expired-box { display: none; background: #fff1f2; border: 1px solid #fecdd3; border-radius: 10px; padding: 20px; text-align: center; margin-bottom: 24px; }
+        .expired-box h3 { color: #be123c; margin-bottom: 6px; }
+        .expired-box a { color: #2563eb; font-weight: 600; text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo-area">🏟️ ClubHub Checkout</div>
+        <div id="walletPill" class="wallet-pill">💰 0.00 EGP</div>
+    </header>
+
+    <div class="container">
+        <div id="pageAlert" class="alert"></div>
+
+        <div id="expiredBox" class="expired-box">
+            <h3>⏰ Hold Expired</h3>
+            <p style="color: #475569; font-size: 14px; margin-bottom: 12px;">This 60-second hold has timed out and the slot is released.</p>
+            <a href="/courts.html">← Return to Courts & Choose Another Slot</a>
+        </div>
+
+        <div class="card" id="checkoutCard">
+            <div class="timer-banner" id="timerBanner">
+                <div>
+                    <div class="timer-label">Slot Reserved For</div>
+                    <div style="font-size: 12px; color: #64748b;">Complete payment before timeout</div>
+                </div>
+                <div class="timer-clock" id="timerDisplay">01:00</div>
+            </div>
+
+            <div class="details-section">
+                <div class="details-title" id="courtName">Loading Court...</div>
+                <div class="details-sub" id="sportName">Sport: ...</div>
+                
+                <div class="info-grid">
+                    <div>
+                        <div class="info-label">Date</div>
+                        <div class="info-value" id="playDate">...</div>
+                    </div>
+                    <div>
+                        <div class="info-label">Time Slot</div>
+                        <div class="info-value" id="timeSlot">...</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="price-breakdown">
+                <div class="price-row">
+                    <span>Base Hourly Rate</span>
+                    <span id="basePrice">0.00 EGP</span>
+                </div>
+                <div class="price-row discount-row" id="discountRow">
+                    <span>Membership Discount</span>
+                    <span id="discountPrice">-0.00 EGP</span>
+                </div>
+                <div class="price-row total">
+                    <span>Final Amount Due</span>
+                    <span id="finalPrice">0.00 EGP</span>
+                </div>
+            </div>
+
+            <div class="wallet-check">
+                <div>
+                    <div style="color: #64748b; font-size: 12px;">Your Wallet Balance</div>
+                    <div class="wallet-remains" id="walletBalance">0.00 EGP</div>
+                </div>
+                <div style="text-align: right;">
+                    <div style="color: #64748b; font-size: 12px;">After Deduction</div>
+                    <div class="wallet-remains" id="remainingBalance">0.00 EGP</div>
+                </div>
+            </div>
+
+            <div class="actions">
+                <button type="button" class="btn btn-cancel" id="btnCancel" onclick="cancelHold()">Cancel Hold</button>
+                <button type="button" class="btn btn-confirm" id="btnConfirm" onclick="confirmHold()">Confirm & Pay</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('clubhub_token');
+        if (!token) {
+            window.location.href = '/login.html';
+        }
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const holdId = urlParams.get('hold');
+
+        if (!holdId) {
+            alert('No hold ID specified.');
+            window.location.href = '/courts.html';
+        }
+
+        let remainingSeconds = 60;
+        let countdownTimer = null;
+        let holdData = null;
+
+        function showAlert(msg, isError = true) {
+            const el = document.getElementById('pageAlert');
+            el.style.display = 'block';
+            el.className = 'alert ' + (isError ? 'alert-error' : 'alert-success');
+            el.textContent = msg;
+        }
+
+        function formatTimer(sec) {
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function handleExpired() {
+            clearInterval(countdownTimer);
+            document.getElementById('timerDisplay').textContent = '00:00';
+            document.getElementById('btnConfirm').disabled = true;
+            document.getElementById('btnCancel').disabled = true;
+            document.getElementById('expiredBox').style.display = 'block';
+            document.getElementById('timerBanner').classList.add('timer-urgent');
+        }
+
+        function startCountdown(initialSeconds) {
+            remainingSeconds = initialSeconds;
+            if (remainingSeconds <= 0) {
+                handleExpired();
+                return;
+            }
+
+            document.getElementById('timerDisplay').textContent = formatTimer(remainingSeconds);
+
+            countdownTimer = setInterval(() => {
+                remainingSeconds -= 1;
+                if (remainingSeconds <= 15) {
+                    document.getElementById('timerBanner').classList.add('timer-urgent');
+                }
+                if (remainingSeconds <= 0) {
+                    handleExpired();
+                } else {
+                    document.getElementById('timerDisplay').textContent = formatTimer(remainingSeconds);
+                }
+            }, 1000);
+        }
+
+        async function fetchHold() {
+            try {
+                const res = await fetch(`/api/holds/${holdId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.message || 'Hold not found.');
+                }
+
+                holdData = data.hold;
+
+                // Populate elements
+                document.getElementById('courtName').textContent = holdData.court_name;
+                document.getElementById('sportName').textContent = `Sport: ${holdData.sport_name}`;
+                document.getElementById('playDate').textContent = holdData.play_date.substring(0, 10);
+                document.getElementById('timeSlot').textContent = `${holdData.start_time} - ${holdData.end_time}`;
+                
+                document.getElementById('basePrice').textContent = `${Number(holdData.base_price).toFixed(2)} EGP`;
+                document.getElementById('discountPrice').textContent = `-${Number(holdData.discount_applied).toFixed(2)} EGP`;
+                document.getElementById('finalPrice').textContent = `${Number(holdData.final_price).toFixed(2)} EGP`;
+                
+                const balance = Number(holdData.wallet_balance);
+                const finalP = Number(holdData.final_price);
+                const afterP = balance - finalP;
+
+                document.getElementById('walletPill').textContent = `💰 ${balance.toFixed(2)} EGP`;
+                document.getElementById('walletBalance').textContent = `${balance.toFixed(2)} EGP`;
+                document.getElementById('remainingBalance').textContent = `${afterP >= 0 ? afterP.toFixed(2) : 'Insufficient!'} EGP`;
+
+                if (balance < finalP) {
+                    showAlert('Warning: Insufficient wallet balance to pay for this booking. Confirm will fail.', true);
+                    document.getElementById('btnConfirm').disabled = true;
+                }
+
+                // Check status
+                if (holdData.status !== 'Active' || holdData.seconds_remaining <= 0) {
+                    handleExpired();
+                } else {
+                    // Start server-synced countdown
+                    startCountdown(holdData.seconds_remaining);
+                }
+
+            } catch (err) {
+                showAlert(err.message, true);
+                document.getElementById('btnConfirm').disabled = true;
+            }
+        }
+
+        async function confirmHold() {
+            const btn = document.getElementById('btnConfirm');
+            btn.disabled = true;
+            btn.textContent = 'Processing Payment...';
+
+            try {
+                const res = await fetch(`/api/holds/${holdId}/confirm`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.message || 'Payment failed.');
+                }
+
+                clearInterval(countdownTimer);
+                showAlert('🎉 Booking confirmed successfully! Redirecting to your bookings...', false);
+                setTimeout(() => {
+                    window.location.href = '/bookings.html';
+                }, 1000);
+            } catch (err) {
+                showAlert(err.message, true);
+                btn.disabled = false;
+                btn.textContent = 'Confirm & Pay';
+                if (err.message.includes('expired')) {
+                    handleExpired();
+                }
+            }
+        }
+
+        async function cancelHold() {
+            if (!confirm('Are you sure you want to release this slot?')) return;
+
+            const btn = document.getElementById('btnCancel');
+            btn.disabled = true;
+
+            try {
+                await fetch(`/api/holds/${holdId}/cancel`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                clearInterval(countdownTimer);
+                window.location.href = '/courts.html';
+            } catch (err) {
+                window.location.href = '/courts.html';
+            }
+        }
+
+        fetchHold();
+    </script>
+</body>
+</html>

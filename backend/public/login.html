@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClubHub - Login</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background: #f1f5f9; color: #1e293b; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .card { background: #ffffff; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); width: 100%; max-width: 440px; padding: 32px; }
+        h1 { font-size: 24px; font-weight: 700; color: #0f172a; margin-bottom: 8px; text-align: center; }
+        p.subtitle { color: #64748b; font-size: 14px; text-align: center; margin-bottom: 24px; }
+        .form-group { margin-bottom: 18px; }
+        label { display: block; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 6px; }
+        input { width: 100%; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; outline: none; transition: border-color 0.2s; }
+        input:focus { border-color: #2563eb; ring: 2px solid #93c5fd; }
+        button.btn-primary { width: 100%; padding: 12px; background: #2563eb; color: #ffffff; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+        button.btn-primary:hover { background: #1d4ed8; }
+        .alert { padding: 12px; border-radius: 8px; font-size: 13px; margin-bottom: 16px; display: none; }
+        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .alert-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .quick-accounts { margin-top: 24px; padding-top: 20px; border-top: 1px solid #e2e8f0; }
+        .quick-title { font-size: 12px; font-weight: 700; text-transform: uppercase; color: #64748b; margin-bottom: 10px; letter-spacing: 0.5px; }
+        .badge-btn { display: block; width: 100%; text-align: left; padding: 8px 12px; margin-bottom: 6px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; cursor: pointer; font-size: 13px; transition: background 0.15s; }
+        .badge-btn:hover { background: #e2e8f0; }
+        .role-tag { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-right: 6px; }
+        .role-admin { background: #fee2e2; color: #991b1b; }
+        .role-coach { background: #fef3c7; color: #92400e; }
+        .role-member { background: #dbeafe; color: #1e40af; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>🏟️ ClubHub</h1>
+        <p class="subtitle">Log in to hold & book court slots</p>
+
+        <div id="alertBox" class="alert"></div>
+
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="identifier">Email or Username</label>
+                <input type="text" id="identifier" required placeholder="alex@clubhub.com">
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" required placeholder="••••••••">
+            </div>
+            <button type="submit" class="btn-primary" id="loginBtn">Sign In</button>
+        </form>
+
+        <div class="quick-accounts">
+            <div class="quick-title">Quick Test Accounts</div>
+            <button type="button" class="badge-btn" onclick="fillAccount('alex@clubhub.com', 'ClubHub2026')">
+                <span class="role-tag role-member">Member</span> <strong>alex@clubhub.com</strong> (ClubHub2026)
+            </button>
+            <button type="button" class="badge-btn" onclick="fillAccount('coach@clubhub.com', 'Coach2026')">
+                <span class="role-tag role-coach">Coach</span> <strong>coach@clubhub.com</strong> (Coach2026)
+            </button>
+            <button type="button" class="badge-btn" onclick="fillAccount('admin@clubhub.com', 'Admin@2026')">
+                <span class="role-tag role-admin">Admin</span> <strong>admin@clubhub.com</strong> (Admin@2026)
+            </button>
+        </div>
+    </div>
+
+    <script>
+        function fillAccount(email, pass) {
+            document.getElementById('identifier').value = email;
+            document.getElementById('password').value = pass;
+        }
+
+        const alertBox = document.getElementById('alertBox');
+        function showAlert(msg, isError = true) {
+            alertBox.style.display = 'block';
+            alertBox.className = 'alert ' + (isError ? 'alert-error' : 'alert-success');
+            alertBox.textContent = msg;
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const identifier = document.getElementById('identifier').value.trim();
+            const password = document.getElementById('password').value;
+            const btn = document.getElementById('loginBtn');
+
+            btn.disabled = true;
+            btn.textContent = 'Signing in...';
+
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ identifier, password })
+                });
+
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.message || 'Login failed.');
+                }
+
+                localStorage.setItem('clubhub_token', data.token);
+                showAlert('Login successful! Redirecting...', false);
+                setTimeout(() => {
+                    window.location.href = '/courts.html';
+                }, 400);
+            } catch (err) {
+                showAlert(err.message, true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Sign In';
+            }
+        });
+    </script>
+</body>
+</html>

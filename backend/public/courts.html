@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClubHub - Courts & Slots</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background: #f8fafc; color: #1e293b; min-height: 100vh; }
+        header { background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+        .logo-area { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; color: #0f172a; }
+        .user-nav { display: flex; align-items: center; gap: 16px; font-size: 14px; }
+        .wallet-pill { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 6px 12px; border-radius: 9999px; font-weight: 600; }
+        .role-badge { padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; }
+        .role-admin { background: #fee2e2; color: #991b1b; }
+        .role-coach { background: #fef3c7; color: #92400e; }
+        .role-member { background: #dbeafe; color: #1e40af; }
+        .nav-link { color: #475569; text-decoration: none; font-weight: 500; transition: color 0.15s; }
+        .nav-link:hover, .nav-link.active { color: #2563eb; font-weight: 600; }
+        .btn-logout { background: none; border: 1px solid #cbd5e1; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; color: #64748b; }
+        .btn-logout:hover { background: #f1f5f9; color: #0f172a; }
+
+        .container { max-width: 1100px; margin: 28px auto; padding: 0 20px; }
+        .filter-panel { background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; padding: 20px; margin-bottom: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) auto; gap: 16px; align-items: flex-end; }
+        .form-group label { display: block; font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 6px; }
+        select, input[type="date"] { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; outline: none; background: #fff; }
+        select:focus, input[type="date"]:focus { border-color: #2563eb; }
+        .btn-refresh { padding: 10px 18px; background: #2563eb; color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; height: 42px; }
+        .btn-refresh:hover { background: #1d4ed8; }
+
+        .alert { padding: 14px; border-radius: 8px; font-size: 14px; margin-bottom: 20px; display: none; }
+        .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .alert-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+
+        .court-banner { background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; padding: 20px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+        .court-title { font-size: 20px; font-weight: 700; color: #0f172a; }
+        .court-subtitle { color: #64748b; font-size: 14px; margin-top: 4px; }
+        .court-price-tag { font-size: 18px; font-weight: 700; color: #2563eb; }
+
+        .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; font-size: 12px; color: #475569; }
+        .legend-item { display: flex; align-items: center; gap: 6px; }
+        .legend-color { width: 14px; height: 14px; border-radius: 4px; }
+
+        .slots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+        .slot-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; transition: transform 0.15s, box-shadow 0.15s; }
+        .slot-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .slot-time { font-size: 16px; font-weight: 700; color: #0f172a; margin-bottom: 4px; }
+        .slot-pricing { font-size: 13px; color: #64748b; margin-bottom: 12px; }
+        .slot-final-price { font-weight: 700; color: #0f172a; }
+        .discount-note { color: #16a34a; font-weight: 600; font-size: 12px; }
+
+        .status-badge { display: inline-block; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; margin-bottom: 12px; width: fit-content; }
+        .badge-available { background: #dcfce7; color: #15803d; }
+        .badge-booked { background: #fee2e2; color: #b91c1c; }
+        .badge-held { background: #fef3c7; color: #b45309; }
+        .badge-my-hold { background: #e0e7ff; color: #4338ca; }
+        .badge-maintenance { background: #f1f5f9; color: #64748b; border: 1px dashed #94a3b8; }
+        .badge-training { background: #fae8ff; color: #86198f; }
+        .badge-match { background: #ede9fe; color: #6d28d9; }
+        .badge-past { background: #e2e8f0; color: #94a3b8; }
+
+        .btn-slot { width: 100%; padding: 10px; border-radius: 6px; font-size: 13px; font-weight: 600; border: none; cursor: pointer; transition: all 0.15s; }
+        .btn-slot-available { background: #16a34a; color: #ffffff; }
+        .btn-slot-available:hover { background: #15803d; }
+        .btn-slot-my-hold { background: #4f46e5; color: #ffffff; }
+        .btn-slot-my-hold:hover { background: #4338ca; }
+        .btn-slot-disabled { background: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo-area">
+            <span>🏟️</span>
+            <span>ClubHub Booking</span>
+        </div>
+        <div class="user-nav">
+            <span id="userName">Loading...</span>
+            <span id="userRoleBadge" class="role-badge">...</span>
+            <span id="walletPill" class="wallet-pill">💰 0.00 EGP</span>
+            <a href="/courts.html" class="nav-link active">Courts</a>
+            <a href="/bookings.html" class="nav-link">My Bookings</a>
+            <button class="btn-logout" onclick="logout()">Log Out</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <div id="pageAlert" class="alert"></div>
+
+        <div class="filter-panel">
+            <div class="form-group">
+                <label for="sportSelect">Filter by Sport</label>
+                <select id="sportSelect">
+                    <option value="">All Sports</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="courtSelect">Select Court</label>
+                <select id="courtSelect"></select>
+            </div>
+            <div class="form-group">
+                <label for="datePicker">Play Date</label>
+                <input type="date" id="datePicker">
+            </div>
+            <button class="btn-refresh" onclick="loadSlots()">View Slots</button>
+        </div>
+
+        <div id="courtBanner" class="court-banner" style="display: none;">
+            <div>
+                <div id="bannerCourtName" class="court-title">Main Stadium Pitch</div>
+                <div id="bannerSportName" class="court-subtitle">Sport: Football</div>
+            </div>
+            <div class="court-price-tag" id="bannerPriceTag">350.00 EGP / hr</div>
+        </div>
+
+        <div class="legend">
+            <div class="legend-item"><div class="legend-color" style="background: #dcfce7; border: 1px solid #86efac;"></div> Available</div>
+            <div class="legend-item"><div class="legend-color" style="background: #e0e7ff; border: 1px solid #a5b4fc;"></div> Your Hold</div>
+            <div class="legend-item"><div class="legend-color" style="background: #fef3c7; border: 1px solid #fde68a;"></div> Held (Others)</div>
+            <div class="legend-item"><div class="legend-color" style="background: #fee2e2; border: 1px solid #fca5a5;"></div> Booked</div>
+            <div class="legend-item"><div class="legend-color" style="background: #f1f5f9; border: 1px dashed #94a3b8;"></div> Maintenance</div>
+            <div class="legend-item"><div class="legend-color" style="background: #fae8ff; border: 1px solid #f0abfc;"></div> Training / Match</div>
+            <div class="legend-item"><div class="legend-color" style="background: #e2e8f0;"></div> Past</div>
+        </div>
+
+        <div id="slotsGrid" class="slots-grid">
+            <div style="color: #64748b; font-size: 14px;">Select a court and date to load slots.</div>
+        </div>
+    </div>
+
+    <script>
+        const token = localStorage.getItem('clubhub_token');
+        if (!token) {
+            window.location.href = '/login.html';
+        }
+
+        let currentUser = null;
+        let allCourts = [];
+
+        function showAlert(msg, isError = true) {
+            const el = document.getElementById('pageAlert');
+            el.style.display = 'block';
+            el.className = 'alert ' + (isError ? 'alert-error' : 'alert-success');
+            el.textContent = msg;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function clearAlert() {
+            document.getElementById('pageAlert').style.display = 'none';
+        }
+
+        function logout() {
+            localStorage.removeItem('clubhub_token');
+            window.location.href = '/login.html';
+        }
+
+        // Initialize today & tomorrow
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const yyyy = tomorrow.getFullYear();
+        const mm = String(tomorrow.getMonth() + 1).padStart(2, '0');
+        const dd = String(tomorrow.getDate()).padStart(2, '0');
+        document.getElementById('datePicker').value = `${yyyy}-${mm}-${dd}`;
+        document.getElementById('datePicker').min = new Date().toISOString().split('T')[0];
+
+        async function init() {
+            try {
+                // 1. Fetch current user
+                const meRes = await fetch('/api/me', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!meRes.ok) throw new Error('Failed to load profile.');
+                currentUser = await meRes.json();
+
+                document.getElementById('userName').textContent = currentUser.name || currentUser.email;
+                const roleEl = document.getElementById('userRoleBadge');
+                roleEl.textContent = currentUser.role;
+                roleEl.className = `role-badge role-${currentUser.role}`;
+                document.getElementById('walletPill').textContent = `💰 ${Number(currentUser.wallet_balance).toFixed(2)} EGP`;
+
+                // 2. Fetch Sports
+                const sportsRes = await fetch('/api/courts/sports');
+                const sportsData = await sportsRes.json();
+                const sportSelect = document.getElementById('sportSelect');
+                (sportsData.sports || []).forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s.sport_id;
+                    opt.textContent = s.name;
+                    sportSelect.appendChild(opt);
+                });
+
+                // 3. Fetch Courts
+                const courtsRes = await fetch('/api/courts');
+                const courtsData = await courtsRes.json();
+                allCourts = courtsData.courts || [];
+                renderCourtDropdown();
+
+                // Load initial slots
+                if (allCourts.length > 0) {
+                    loadSlots();
+                }
+            } catch (err) {
+                console.error(err);
+                showAlert(err.message);
+                if (err.message.includes('profile') || err.message.includes('token')) {
+                    logout();
+                }
+            }
+        }
+
+        function renderCourtDropdown() {
+            const sportId = document.getElementById('sportSelect').value;
+            const courtSelect = document.getElementById('courtSelect');
+            courtSelect.innerHTML = '';
+
+            const filtered = sportId ? allCourts.filter(c => c.sport_id === parseInt(sportId, 10)) : allCourts;
+            filtered.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.court_id;
+                opt.textContent = `${c.name} (${c.sport_name}) - ${Number(c.price_per_hour).toFixed(2)} EGP/hr`;
+                courtSelect.appendChild(opt);
+            });
+        }
+
+        document.getElementById('sportSelect').addEventListener('change', () => {
+            renderCourtDropdown();
+            loadSlots();
+        });
+
+        document.getElementById('courtSelect').addEventListener('change', loadSlots);
+        document.getElementById('datePicker').addEventListener('change', loadSlots);
+
+        async function loadSlots() {
+            clearAlert();
+            const courtId = document.getElementById('courtSelect').value;
+            const playDate = document.getElementById('datePicker').value;
+
+            if (!courtId || !playDate) return;
+
+            const court = allCourts.find(c => c.court_id === parseInt(courtId, 10));
+            if (court) {
+                document.getElementById('courtBanner').style.display = 'flex';
+                document.getElementById('bannerCourtName').textContent = court.name;
+                document.getElementById('bannerSportName').textContent = `Sport: ${court.sport_name}`;
+                document.getElementById('bannerPriceTag').textContent = `${Number(court.price_per_hour).toFixed(2)} EGP / hr`;
+            }
+
+            const grid = document.getElementById('slotsGrid');
+            grid.innerHTML = '<div style="color: #64748b;">Loading available slots...</div>';
+
+            try {
+                const res = await fetch(`/api/courts/${courtId}/slots?date=${playDate}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'Failed to fetch slots.');
+
+                grid.innerHTML = '';
+                if (!data.slots || data.slots.length === 0) {
+                    grid.innerHTML = '<div style="color: #64748b;">No slots found for this date.</div>';
+                    return;
+                }
+
+                data.slots.forEach(slot => {
+                    const card = document.createElement('div');
+                    card.className = 'slot-card';
+
+                    let badgeClass = 'badge-available';
+                    let badgeLabel = 'Available';
+                    let btnHtml = '';
+
+                    if (slot.status === 'available') {
+                        badgeClass = 'badge-available';
+                        badgeLabel = 'Free Slot';
+                        btnHtml = `<button class="btn-slot btn-slot-available" onclick="placeHold(${slot.court_id}, '${playDate}', '${slot.start_time}', '${slot.end_time}')">Hold & Book</button>`;
+                    } else if (slot.status === 'held') {
+                        if (slot.is_my_hold) {
+                            badgeClass = 'badge-my-hold';
+                            badgeLabel = `Your Hold (${slot.seconds_remaining}s left)`;
+                            btnHtml = `<button class="btn-slot btn-slot-my-hold" onclick="goToCheckout(${slot.my_hold_id})">Resume Checkout (${slot.seconds_remaining}s)</button>`;
+                        } else {
+                            badgeClass = 'badge-held';
+                            badgeLabel = 'Held by other';
+                            btnHtml = `<button class="btn-slot btn-slot-disabled" disabled>Held</button>`;
+                        }
+                    } else if (slot.status === 'booked') {
+                        badgeClass = 'badge-booked';
+                        badgeLabel = 'Booked';
+                        btnHtml = `<button class="btn-slot btn-slot-disabled" disabled>Booked</button>`;
+                    } else if (slot.status === 'maintenance') {
+                        badgeClass = 'badge-maintenance';
+                        badgeLabel = 'Maintenance';
+                        btnHtml = `<button class="btn-slot btn-slot-disabled" disabled>Under Maintenance</button>`;
+                    } else if (slot.status === 'training') {
+                        badgeClass = 'badge-training';
+                        badgeLabel = 'Training Session';
+                        btnHtml = `<button class="btn-slot btn-slot-disabled" disabled>Training Session</button>`;
+                    } else if (slot.status === 'match') {
+                        badgeClass = 'badge-match';
+                        badgeLabel = 'Tournament Match';
+                        btnHtml = `<button class="btn-slot btn-slot-disabled" disabled>Match Blocked</button>`;
+                    } else {
+                        badgeClass = 'badge-past';
+                        badgeLabel = 'Past Slot';
+                        btnHtml = `<button class="btn-slot btn-slot-disabled" disabled>Expired</button>`;
+                    }
+
+                    const discountText = slot.discount_applied > 0 
+                        ? `<span class="discount-note">(-${Number(slot.discount_applied).toFixed(2)} EGP membership discount)</span>` 
+                        : '';
+
+                    card.innerHTML = `
+                        <div>
+                            <div class="slot-time">${slot.label}</div>
+                            <div class="status-badge ${badgeClass}">${badgeLabel}</div>
+                            <div class="slot-pricing">
+                                Price: <span class="slot-final-price">${Number(slot.final_price).toFixed(2)} EGP</span>
+                                ${discountText}
+                            </div>
+                        </div>
+                        <div>
+                            ${btnHtml}
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+            } catch (err) {
+                showAlert(err.message, true);
+                grid.innerHTML = `<div style="color: #ef4444;">Error loading slots: ${err.message}</div>`;
+            }
+        }
+
+        async function placeHold(courtId, playDate, startTime, endTime) {
+            clearAlert();
+            try {
+                const res = await fetch('/api/holds', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        court_id: courtId,
+                        play_date: playDate,
+                        start_time: startTime,
+                        end_time: endTime
+                    })
+                });
+
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.message || 'Failed to place hold.');
+                }
+
+                // Redirect to checkout with hold ID
+                window.location.href = `/checkout.html?hold=${data.hold.hold_id}`;
+            } catch (err) {
+                showAlert(err.message, true);
+                // Refresh slots in case status changed
+                loadSlots();
+            }
+        }
+
+        function goToCheckout(holdId) {
+            window.location.href = `/checkout.html?hold=${holdId}`;
+        }
+
+        init();
+    </script>
+</body>
+</html>

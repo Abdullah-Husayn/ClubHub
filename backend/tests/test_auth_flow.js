@@ -6,6 +6,7 @@
 
 import app from '../app.js';
 import http from 'http';
+import { getDbPool } from '../src/config/db.js';
 
 const TEST_PORT = 4999;
 let server;
@@ -47,6 +48,7 @@ function request(path, options = {}) {
 
 async function runTests() {
     console.log('--- STARTING AUTH FLOW TESTS ---');
+    await getDbPool();
     server = app.listen(TEST_PORT);
 
     let passed = 0;

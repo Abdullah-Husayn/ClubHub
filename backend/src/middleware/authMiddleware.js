@@ -35,6 +35,24 @@ export function authenticateToken(req, res, next) {
     }
 }
 
+export function optionalAuthenticateToken(req, res, next) {
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1];
+
+    if (token) {
+        try {
+            const decoded = jwt.verify(token, JWT_SECRET);
+            req.user = decoded;
+            if (req.user && req.user.userId && !req.user.user_id) {
+                req.user.user_id = req.user.userId;
+            }
+        } catch (err) {
+            // Token invalid or expired, continue as unauthenticated guest
+        }
+    }
+    next();
+}
+
 /**
  * ============================================================================
  * ROLE-BASED ACCESS CONTROL (RBAC) MIDDLEWARES

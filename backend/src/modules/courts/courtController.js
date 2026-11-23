@@ -6,6 +6,7 @@ import {
     updateCourtInDb,
     setCourtStatusInDb,
 } from '../../data/courtDao.js';
+import { getCourtSlotsFromDb } from '../../data/holdDao.js';
 
 /**
  * ============================================================================
@@ -137,5 +138,41 @@ export async function setCourtStatus(req, res) {
     } catch (err) {
         console.error('Error setting court status:', err.message);
         return res.status(500).json({ code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// GET /api/courts/:courtId/slots?date=YYYY-MM-DD
+export async function getCourtSlots(req, res) {
+    try {
+        const { courtId } = req.params;
+        const playDate = req.query.date || req.query.playDate;
+
+        if (!playDate) {
+            return res.status(400).json({
+                code: 'VALIDATION_ERROR',
+                message: 'Query parameter date (YYYY-MM-DD) is required.',
+            });
+        }
+
+        const currentUserId = req.user?.userId || null;
+        const slots = await getCourtSlotsFromDb({
+            courtId: parseInt(courtId, 10),
+            playDate,
+            currentUserId,
+        });
+
+        return res.status(200).json({
+            courtId: parseInt(courtId, 10),
+            date: playDate,
+            count: slots.length,
+            slots,
+        });
+    } catch (err) {
+        console.error('Error fetching court slots:', err.message);
+        const status = err.status || 500;
+        return res.status(status).json({
+            code: err.code || 'SERVER_ERROR',
+            message: err.message,
+        });
     }
 }

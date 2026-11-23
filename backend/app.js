@@ -1,5 +1,7 @@
 import express from 'express';
 import cors from 'cors';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import authRoutes from './src/modules/auth/authRoutes.js';
 import adminRoutes from './src/modules/admin/adminRoutes.js';
 import courtRoutes from './src/modules/courts/courtRoutes.js';
@@ -8,13 +10,19 @@ import walletRoutes from './src/modules/wallet/walletRoutes.js';
 import bookingRoutes from './src/modules/booking/bookingRoutes.js';
 import maintenanceRoutes from './src/modules/maintenance/maintenanceRoutes.js';
 import coachRoutes from './src/modules/coach/coachRoutes.js';
+import holdRoutes from './src/modules/holds/holdRoutes.js';
 import { isDbConnected } from './src/config/db.js';
+import { authenticateToken } from './src/middleware/authMiddleware.js';
+import { getUserProfileFromDb } from './src/data/userDao.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 
 /**
  * ============================================================================
- * GLOBAL MIDDLEWARES
+ * GLOBAL MIDDLEWARES & STATIC FILES
  * ============================================================================
  */
 app.use(cors({
@@ -24,6 +32,9 @@ app.use(cors({
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Serve frontend testing UI from /public
+app.use(express.static(path.join(__dirname, 'public')));
 
 /**
  * ============================================================================
@@ -61,6 +72,33 @@ app.use('/api/maintenance', maintenanceRoutes);
 
 // Coach Dashboard APIs
 app.use('/api/coach', coachRoutes);
+
+// Slot Holds (Book a Court feature)
+app.use('/api/holds', holdRoutes);
+
+// Current Authenticated User (GET /api/me)
+app.get('/api/me', authenticateToken, async (req, res) => {
+    try {
+        const userId = req.user.userId;
+        const profile = await getUserProfileFromDb(userId);
+        if (!profile) {
+            return res.status(404).json({ code: 'NOT_FOUND', message: 'User profile not found.' });
+        }
+        return res.status(200).json({
+            user_id: profile.user_id,
+            name: `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || profile.user_name,
+            first_name: profile.first_name,
+            last_name: profile.last_name,
+            email: profile.email,
+            phone: profile.phone,
+            role: profile.role,
+            wallet_balance: profile.wallet_balance,
+        });
+    } catch (err) {
+        console.error('Error in /api/me:', err.message);
+        return res.status(500).json({ code: 'SERVER_ERROR', message: 'Failed to fetch user profile.' });
+    }
+});
 
 // 404 handler for unknown routes
 app.use((req, res) => {
