@@ -50,28 +50,28 @@
 /* ── Dark mode ──────────────────────────────────────────────────── */
 html.dark {
   /* Page & Card Surfaces */
-  --bg-page: #0f172a;
-  --bg-card: #1e293b;
-  --bg-input: #0f172a;
-  --bg-input-disabled: #1e293b;
+  --bg-page: #080908;
+  --bg-card: #111210;
+  --bg-input: #080908;
+  --bg-input-disabled: #1b1c1a;
 
   /* Brand colors stay green but lighter */
-  --color-primary: #4ade80;
-  --color-primary-hover: #22c55e;
-  --color-primary-disabled: #166534;
-  --color-primary-text: #0f172a;
+  --color-primary: #43b77b;
+  --color-primary-hover: #23633e;
+  --color-primary-disabled: #23633e;
+  --color-primary-text: #080908;
 
   /* Text */
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-placeholder: #475569;
-  --text-link: #4ade80;
+  --text-primary: #f1f2f0;
+  --text-secondary: #a0a39f;
+  --text-placeholder: #737671;
+  --text-link: #43b77b;
 
   /* Borders & Focus */
-  --border-default: #334155;
-  --border-card: #1e293b;
-  --border-focus: #4ade80;
-  --ring-focus: rgba(74, 222, 128, 0.18);
+  --border-default: #30312f;
+  --border-card: #30312f;
+  --border-focus: #43b77b;
+  --ring-focus: rgba(67, 183, 123, 0.18);
 
   /* Error */
   --color-error: #f87171;

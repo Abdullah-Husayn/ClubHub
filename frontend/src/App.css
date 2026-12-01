@@ -880,38 +880,38 @@
 
 html.dark .lang-toggle-btn:hover,
 html.dark .dark-toggle-btn:hover {
-  background-color: #334155;
+  background-color: #242522;
 }
 
 html.dark .phone-country-btn {
-  background-color: #1e293b;
+  background-color: #111210;
 }
 html.dark .phone-country-btn:hover:not(:disabled) {
-  background-color: #334155;
-  border-color: #475569;
+  background-color: #242522;
+  border-color: #454642;
 }
 
 html.dark .phone-dropdown {
-  background: #1e293b;
-  border-color: #334155;
+  background: #111210;
+  border-color: #30312f;
   box-shadow: 0 8px 24px rgba(0,0,0,0.5);
 }
 html.dark .phone-country-item:hover {
-  background-color: #0f172a;
+  background-color: #080908;
 }
 html.dark .phone-country-item--active {
-  background-color: #052e16;
+  background-color: #1d3024;
 }
 
 html.dark .role-option {
   background-color: var(--bg-input);
 }
 html.dark .role-option--active {
-  background-color: #052e16;
+  background-color: #1d3024;
 }
 
 html.dark .password-toggle-btn:hover:not(:disabled) {
-  background-color: #334155;
+  background-color: #242522;
 }
 
 html.dark .form-select {
@@ -920,7 +920,7 @@ html.dark .form-select {
 }
 
 html.dark .success-badge {
-  background-color: #052e16;
+  background-color: #1d3024;
   color: var(--color-primary);
 }
 
@@ -930,7 +930,7 @@ html.dark .pending-badge {
 }
 
 html.dark .bg-anim {
-  background: linear-gradient(135deg, #0a1628 0%, #0f172a 50%, #071a10 100%);
+  background: linear-gradient(135deg, #080908 0%, #101310 50%, #080d0a 100%);
 }
 
 html.dark .blob-1 {

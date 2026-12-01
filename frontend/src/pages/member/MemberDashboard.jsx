@@ -1,5 +1,6 @@
 ﻿import { useState } from "react";
 import logo from "../../assets/logo.svg";
+import AnimatedBackground from "../../components/AnimatedBackground";
 import {
     mockCourts,
     mockMembershipPlans,
@@ -95,6 +96,9 @@ const labels = {
         comment: "Your feedback",
         commentHint: "Share a few details about your experience.",
         submitRating: "Submit rating",
+        editRating: "Edit rating",
+        saveRating: "Save changes",
+        cancelEdit: "Cancel",
         alreadyRated: "You have rated this coach.",
         oneActivePlan: "You can only have one active membership at a time.",
         insufficientFunds:
@@ -111,6 +115,7 @@ const labels = {
             "Your membership is active. Its discount will apply to future bookings.",
         enrollmentSuccess: "You are enrolled in the training program.",
         ratingSuccess: "Thanks for sharing your coach feedback.",
+        ratingUpdated: "Your coach rating has been updated.",
     },
     ar: {
         noActivePlan: "لا توجد عضوية نشطة",
@@ -165,6 +170,9 @@ const labels = {
         comment: "تعليقك",
         commentHint: "شاركنا بعض التفاصيل عن تجربتك.",
         submitRating: "إرسال التقييم",
+        editRating: "تعديل التقييم",
+        saveRating: "حفظ التغييرات",
+        cancelEdit: "إلغاء",
         alreadyRated: "لقد قيّمت هذا المدرب.",
         oneActivePlan: "يمكنك امتلاك عضوية نشطة واحدة فقط.",
         insufficientFunds: "رصيد محفظتك غير كافٍ. أضف رصيداً للمتابعة.",
@@ -177,6 +185,7 @@ const labels = {
         membershipSuccess: "تم تفعيل عضويتك وسيطبق خصمها على حجوزاتك.",
         enrollmentSuccess: "تم تسجيلك في البرنامج التدريبي.",
         ratingSuccess: "شكراً لمشاركة رأيك عن المدرب.",
+        ratingUpdated: "تم تحديث تقييمك للمدرب.",
         dashboard: "لوحة التحكم",
         overview: "نظرة عامة",
         bookings: "حجوزاتي",
@@ -491,6 +500,7 @@ export default function MemberDashboard({
     const [bookingDate, setBookingDate] = useState(localDateValue);
     const [topUpAmount, setTopUpAmount] = useState("");
     const [ratingValues, setRatingValues] = useState({});
+    const [editingRatingCoachId, setEditingRatingCoachId] = useState(null);
     const [feedback, setFeedback] = useState(null);
     const [bookingToCancel, setBookingToCancel] = useState(null);
     const data = memberData;
@@ -786,25 +796,36 @@ export default function MemberDashboard({
         const value = ratingValues[coach.id] || { score: "5", comment: "" };
         if (String(value.comment).trim().length < 5)
             return showFeedback("error", t.commentRequired);
+        const existing = data.ratings.find(
+            (rating) => rating.coachId === coach.id,
+        );
         saveMemberData((current) => ({
             ...current,
-            ratings: [
-                ...current.ratings,
-                {
-                    id: `rating-${data.ratings.length + 1}`,
-                    coachId: coach.id,
-                    coachName: coach.name,
-                    score: Number(value.score),
-                    comment: value.comment.trim(),
-                    date: localDateValue(),
-                },
-            ],
+            ratings: existing
+                ? current.ratings.map((rating) =>
+                    rating.id === existing.id
+                        ? {
+                            ...rating,
+                            score: Number(value.score),
+                            comment: value.comment.trim(),
+                            date: localDateValue(),
+                        }
+                        : rating,
+                )
+                : [
+                    ...current.ratings,
+                    {
+                        id: `rating-${data.ratings.length + 1}`,
+                        coachId: coach.id,
+                        coachName: coach.name,
+                        score: Number(value.score),
+                        comment: value.comment.trim(),
+                        date: localDateValue(),
+                    },
+                ],
         }));
-        setRatingValues((current) => ({
-            ...current,
-            [coach.id]: { score: "5", comment: "" },
-        }));
-        showFeedback("success", t.ratingSuccess);
+        setEditingRatingCoachId(null);
+        showFeedback("success", existing ? t.ratingUpdated : t.ratingSuccess);
     };
 
     const renderProgramCard = (program, isEnrolled = false) => {
@@ -1616,8 +1637,14 @@ export default function MemberDashboard({
                                     (rating) => rating.coachId === coach.id,
                                 );
                                 const value = ratingValues[coach.id] || {
-                                    score: "5",
-                                    comment: "",
+                                    score:
+                                        editingRatingCoachId === coach.id && existing
+                                            ? String(existing.score)
+                                            : "5",
+                                    comment:
+                                        editingRatingCoachId === coach.id && existing
+                                            ? existing.comment
+                                            : "",
                                 };
                                 return (
                                     <article
@@ -1631,7 +1658,7 @@ export default function MemberDashboard({
                                             <h3>{coach.name}</h3>
                                             <p>{coach.programName}</p>
                                         </div>
-                                        {existing ? (
+                                        {existing && editingRatingCoachId !== coach.id ? (
                                             <div className="member-rating-submitted">
                                                 <strong>
                                                     {"★".repeat(existing.score)}
@@ -1641,6 +1668,22 @@ export default function MemberDashboard({
                                                 </strong>
                                                 <p>“{existing.comment}”</p>
                                                 <small>{t.alreadyRated}</small>
+                                                <button
+                                                    className="member-text-button"
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setRatingValues((current) => ({
+                                                            ...current,
+                                                            [coach.id]: {
+                                                                score: String(existing.score),
+                                                                comment: existing.comment,
+                                                            },
+                                                        }));
+                                                        setEditingRatingCoachId(coach.id);
+                                                    }}
+                                                >
+                                                    {t.editRating}
+                                                </button>
                                             </div>
                                         ) : (
                                             <form
@@ -1717,8 +1760,19 @@ export default function MemberDashboard({
                                                     className="member-button member-button--primary"
                                                     type="submit"
                                                 >
-                                                    {t.submitRating}
+                                                    {existing
+                                                        ? t.saveRating
+                                                        : t.submitRating}
                                                 </button>
+                                                {existing && (
+                                                    <button
+                                                        className="member-text-button"
+                                                        type="button"
+                                                        onClick={() => setEditingRatingCoachId(null)}
+                                                    >
+                                                        {t.cancelEdit}
+                                                    </button>
+                                                )}
                                             </form>
                                         )}
                                     </article>
@@ -1915,6 +1969,7 @@ export default function MemberDashboard({
 
     return (
         <div className="member-app" dir={isRtl ? "rtl" : "ltr"}>
+            <AnimatedBackground />
             {menuOpen && (
                 <button
                     className="member-sidebar-scrim"
