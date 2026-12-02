@@ -494,9 +494,11 @@ export default function MemberDashboard({
     const [section, setSection] = useState("overview");
     const [menuOpen, setMenuOpen] = useState(false);
     const [memberData, setMemberData] = useState(emptyMemberState);
+    const [initialLoading, setInitialLoading] = useState(true);
     const [availableSlots, setAvailableSlots] = useState([]);
     const [loadingSlots, setLoadingSlots] = useState(false);
     const [busyAction, setBusyAction] = useState(false);
+    const [pendingConfirm, setPendingConfirm] = useState(null);
     const [showAllTransactions, setShowAllTransactions] = useState(false);
     const [showUpcomingBookings, setShowUpcomingBookings] = useState(true);
     const [showCancelledBookings, setShowCancelledBookings] = useState(true);
@@ -571,8 +573,22 @@ export default function MemberDashboard({
     }, []);
 
     useEffect(() => {
-        refreshDashboard();
+        let active = true;
+        refreshDashboard().finally(() => {
+            if (active) setInitialLoading(false);
+        });
+        return () => {
+            active = false;
+        };
     }, [refreshDashboard]);
+
+    useEffect(() => {
+        if (!feedback) return;
+        const timer = setTimeout(() => {
+            setFeedback(null);
+        }, 10000);
+        return () => clearTimeout(timer);
+    }, [feedback]);
 
     useEffect(() => {
         if (!selectedCourtId || !bookingDate) {
@@ -644,7 +660,7 @@ export default function MemberDashboard({
         (selectedCourt?.pricePerHour || 0) * Number(durationHours);
     const bookingFinalPrice = bookingBasePrice * (1 - discountPercent / 100);
 
-    const handleBooking = async (event) => {
+    const handleBooking = (event) => {
         event.preventDefault();
         if (!selectedCourt || !selectedTime)
             return showFeedback("error", t.selectRequired);
@@ -654,28 +670,45 @@ export default function MemberDashboard({
             return showFeedback("error", t.insufficientFunds);
         if (busyAction) return;
 
-        setBusyAction(true);
-        try {
-            await createMemberBooking({
-                courtId: selectedCourt.id,
-                playDate: bookingDate,
-                startTime: selectedTime,
-                duration: Number(durationHours) * 60,
-            });
-            setSelectedTime("");
-            await refreshDashboard();
-            showFeedback("success", t.bookingSuccess);
-        } catch (err) {
-            if (err.code === "SLOT_ALREADY_BOOKED" || err.code === "COURT_UNDER_MAINTENANCE") {
-                showFeedback("error", t.bookingConflict);
-            } else if (err.code === "INSUFFICIENT_WALLET_BALANCE") {
-                showFeedback("error", t.insufficientFunds);
-            } else {
-                showFeedback("error", err.message || "Booking failed.");
-            }
-        } finally {
-            setBusyAction(false);
-        }
+        const targetCourt = selectedCourt;
+        const targetDate = bookingDate;
+        const targetTime = selectedTime;
+        const targetDuration = Number(durationHours);
+        const targetPrice = bookingFinalPrice;
+
+        setPendingConfirm({
+            title: say("Confirm court booking?", "تأكيد حجز الملعب؟"),
+            subtitle: `${targetCourt.name} · ${dateLabel(targetDate, lang)} · ${formatTime(targetTime)} (${targetDuration}h)`,
+            amountLabel: say("Amount to pay from wallet", "المبلغ المطلوب دفعه من المحفظة"),
+            amount: targetPrice,
+            confirmLabel: say("Confirm & Pay", "تأكيد والدفع"),
+            onConfirm: async () => {
+                setBusyAction(true);
+                try {
+                    await createMemberBooking({
+                        courtId: targetCourt.id,
+                        playDate: targetDate,
+                        startTime: targetTime,
+                        duration: targetDuration * 60,
+                    });
+                    setSelectedTime("");
+                    await refreshDashboard();
+                    setPendingConfirm(null);
+                    showFeedback("success", t.bookingSuccess);
+                } catch (err) {
+                    setPendingConfirm(null);
+                    if (err.code === "SLOT_ALREADY_BOOKED" || err.code === "SLOT_ALREADY_HELD" || err.code === "COURT_UNDER_MAINTENANCE") {
+                        showFeedback("error", t.bookingConflict);
+                    } else if (err.code === "INSUFFICIENT_WALLET_BALANCE") {
+                        showFeedback("error", t.insufficientFunds);
+                    } else {
+                        showFeedback("error", err.message || "Booking failed.");
+                    }
+                } finally {
+                    setBusyAction(false);
+                }
+            },
+        });
     };
 
     const handleTopUp = async (event) => {
@@ -698,48 +731,70 @@ export default function MemberDashboard({
         }
     };
 
-    const buyMembership = async (plan) => {
+    const buyMembership = (plan) => {
         if (activeMembership && activeMembership.expiresOn >= localDateValue())
             return showFeedback("error", t.oneActivePlan);
         if (data.walletBalance < plan.price)
             return showFeedback("error", t.insufficientFunds);
         if (busyAction) return;
 
-        setBusyAction(true);
-        try {
-            await subscribeMemberPlan(plan.id);
-            await refreshDashboard();
-            showFeedback("success", t.membershipSuccess);
-        } catch (err) {
-            if (err.code === "ACTIVE_MEMBERSHIP_ALREADY_EXISTS") {
-                showFeedback("error", t.oneActivePlan);
-            } else if (err.code === "INSUFFICIENT_WALLET_BALANCE") {
-                showFeedback("error", t.insufficientFunds);
-            } else {
-                showFeedback("error", err.message || "Subscription failed.");
-            }
-        } finally {
-            setBusyAction(false);
-        }
+        setPendingConfirm({
+            title: say("Confirm membership purchase?", "تأكيد شراء العضوية؟"),
+            subtitle: `${plan.name} · ${plan.durationMonths} ${t.planDuration} (${plan.discountPercent}% ${t.discount})`,
+            amountLabel: say("Amount to pay from wallet", "المبلغ المطلوب دفعه من المحفظة"),
+            amount: plan.price,
+            confirmLabel: say("Confirm & Pay", "تأكيد والدفع"),
+            onConfirm: async () => {
+                setBusyAction(true);
+                try {
+                    await subscribeMemberPlan(plan.id);
+                    await refreshDashboard();
+                    setPendingConfirm(null);
+                    showFeedback("success", t.membershipSuccess);
+                } catch (err) {
+                    setPendingConfirm(null);
+                    if (err.code === "ACTIVE_MEMBERSHIP_ALREADY_EXISTS") {
+                        showFeedback("error", t.oneActivePlan);
+                    } else if (err.code === "INSUFFICIENT_WALLET_BALANCE") {
+                        showFeedback("error", t.insufficientFunds);
+                    } else {
+                        showFeedback("error", err.message || "Subscription failed.");
+                    }
+                } finally {
+                    setBusyAction(false);
+                }
+            },
+        });
     };
 
-    const enrollProgram = async (program) => {
+    const enrollProgram = (program) => {
         if (data.enrolledPrograms.includes(program.id)) return;
         if (program.enrolled >= program.capacity) return;
         if (data.walletBalance < program.price)
             return showFeedback("error", t.insufficientFunds);
         if (busyAction) return;
 
-        setBusyAction(true);
-        try {
-            await enrollMemberProgram(program.id);
-            await refreshDashboard();
-            showFeedback("success", t.enrollmentSuccess);
-        } catch (err) {
-            showFeedback("error", err.message || "Enrollment failed.");
-        } finally {
-            setBusyAction(false);
-        }
+        setPendingConfirm({
+            title: say("Confirm program enrollment?", "تأكيد التسجيل في البرنامج؟"),
+            subtitle: `${program.name} · ${say("Coach", "المدرب")} ${program.coachName}`,
+            amountLabel: say("Amount to pay from wallet", "المبلغ المطلوب دفعه من المحفظة"),
+            amount: program.price,
+            confirmLabel: say("Confirm & Pay", "تأكيد والدفع"),
+            onConfirm: async () => {
+                setBusyAction(true);
+                try {
+                    await enrollMemberProgram(program.id);
+                    await refreshDashboard();
+                    setPendingConfirm(null);
+                    showFeedback("success", t.enrollmentSuccess);
+                } catch (err) {
+                    setPendingConfirm(null);
+                    showFeedback("error", err.message || "Enrollment failed.");
+                } finally {
+                    setBusyAction(false);
+                }
+            },
+        });
     };
 
     const submitRating = async (event, coach) => {
@@ -1328,8 +1383,10 @@ export default function MemberDashboard({
                             <button
                                 className="member-button member-button--primary"
                                 type="submit"
+                                disabled={busyAction}
                             >
-                                {t.topUpAction}
+                                {busyAction && <span className="member-btn-spinner" aria-hidden="true" />}
+                                {busyAction ? say("Processing...", "جاري التنفيذ...") : t.topUpAction}
                             </button>
                         </form>
                         <FeedbackMessage
@@ -2087,6 +2144,7 @@ export default function MemberDashboard({
                                     <button
                                         type="button"
                                         className="member-button member-button--secondary"
+                                        disabled={busyAction}
                                         onClick={() => setBookingToCancel(null)}
                                     >
                                         {t.keepBooking}
@@ -2094,17 +2152,77 @@ export default function MemberDashboard({
                                     <button
                                         type="button"
                                         className="member-button member-button--danger"
+                                        disabled={busyAction}
                                         onClick={() =>
                                             cancelBooking(bookingToCancel)
                                         }
                                     >
-                                        {t.confirmCancellation}
+                                        {busyAction && <span className="member-btn-spinner" aria-hidden="true" />}
+                                        {busyAction ? say("Cancelling...", "جاري الإلغاء...") : t.confirmCancellation}
                                     </button>
                                 </div>
                             </section>
                         </div>
                     )}
-                    {renderContent()}
+                    {pendingConfirm && (
+                        <div
+                            className="member-modal-backdrop"
+                            onClick={() => { if (!busyAction) setPendingConfirm(null); }}
+                        >
+                            <section
+                                className="member-cancel-dialog"
+                                role="dialog"
+                                aria-modal="true"
+                                aria-labelledby="member-confirm-title"
+                                onClick={(event) => event.stopPropagation()}
+                            >
+                                <span
+                                    className="member-cancel-icon"
+                                    aria-hidden="true"
+                                >
+                                    ✓
+                                </span>
+                                <h2 id="member-confirm-title">
+                                    {pendingConfirm.title}
+                                </h2>
+                                <p>{pendingConfirm.subtitle}</p>
+                                <div className="member-refund-summary">
+                                    <span>{pendingConfirm.amountLabel}</span>
+                                    <strong>{money(pendingConfirm.amount)}</strong>
+                                </div>
+                                <div className="member-cancel-actions">
+                                    <button
+                                        type="button"
+                                        className="member-button member-button--secondary"
+                                        disabled={busyAction}
+                                        onClick={() => setPendingConfirm(null)}
+                                    >
+                                        {say("Cancel", "إلغاء")}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="member-button member-button--primary"
+                                        disabled={busyAction}
+                                        onClick={() => pendingConfirm.onConfirm()}
+                                    >
+                                        {busyAction && <span className="member-btn-spinner" aria-hidden="true" />}
+                                        {busyAction ? say("Processing...", "جاري الدفع...") : pendingConfirm.confirmLabel}
+                                    </button>
+                                </div>
+                            </section>
+                        </div>
+                    )}
+                    {initialLoading ? (
+                        <div className="member-loading-screen" role="status" aria-live="polite">
+                            <div className="member-loading-card">
+                                <span className="member-spinner" aria-hidden="true" />
+                                <h3>{say("Loading your club dashboard...", "جاري تحميل لوحة التحكم...")}</h3>
+                                <p>{say("Fetching live wallet, bookings, and programs from the database.", "جاري جلب الرصيد والحجوزات والبرامج من قاعدة البيانات.")}</p>
+                            </div>
+                        </div>
+                    ) : (
+                        renderContent()
+                    )}
                     <footer className="member-footer">
                         ClubHub <span>·</span>{" "}
                         {lang === "ar"
