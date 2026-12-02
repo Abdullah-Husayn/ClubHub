@@ -63,13 +63,19 @@ export async function createMemberBooking(req, res) {
         return res.status(201).json({ message: 'Court booked successfully.', booking });
     } catch (err) {
         console.error('Member booking error:', err.message);
-        if (err.code === 'SLOT_ALREADY_BOOKED' || err.code === 'COURT_UNDER_MAINTENANCE') {
+        if (
+            err.code === 'SLOT_ALREADY_BOOKED' ||
+            err.code === 'SLOT_ALREADY_HELD' ||
+            err.code === 'COURT_UNDER_MAINTENANCE' ||
+            err.code === 'SLOT_BLOCKED_TRAINING' ||
+            err.code === 'SLOT_BLOCKED_MATCH'
+        ) {
             return res.status(409).json({ code: err.code, message: err.message });
         }
         if (err.code === 'INSUFFICIENT_WALLET_BALANCE') {
             return res.status(402).json({ code: err.code, message: 'Insufficient wallet balance.' });
         }
-        return res.status(500).json({ code: 'SERVER_ERROR', message: err.message });
+        return res.status(err.status || 500).json({ code: err.code || 'SERVER_ERROR', message: err.message });
     }
 }
 

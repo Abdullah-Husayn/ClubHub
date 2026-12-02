@@ -1,5 +1,6 @@
 import { getDbPool, sql } from '../config/db.js';
-import { bookCourtInDb, cancelBookingInDb } from './bookingDao.js';
+import { cancelBookingInDb } from './bookingDao.js';
+import { holdSlotInDb, confirmHoldInDb, releaseHoldInDb } from './holdDao.js';
 import { subscribeMembershipInDb } from './membershipDao.js';
 
 /**
@@ -208,7 +209,7 @@ export async function getMemberDashboardFromDb(memberId) {
         FROM dbo.[training_program] tp
         JOIN dbo.[user] u ON tp.coach_id = u.user_id
         JOIN dbo.sport s ON tp.sport_id = s.sport_id
-        WHERE tp.status = 'active'
+        WHERE tp.status IN ('active', 'upcoming')
         ORDER BY tp.program_id DESC
     `);
     const trainingPrograms = programsRes.recordset.map((p) => ({
@@ -433,17 +434,35 @@ export async function getMemberAvailableSlotsFromDb({ courtId, playDate, duratio
 }
 
 /**
- * 3. Book a court for member & log transaction + notification
+ * 3. Book a court for member (race-condition-safe via sp_hold_slot + sp_confirm_hold)
+ *    & log transaction + notification
  */
 export async function bookMemberCourtInDb({ memberId, courtId, playDate, startTime, duration = 60 }) {
-    const booking = await bookCourtInDb({
-        memberId,
+    const [sh, sm] = String(startTime).split(':').map(Number);
+    const totalEndMins = sh * 60 + (sm || 0) + duration;
+    const endHour = Math.floor(totalEndMins / 60);
+    const endMin = totalEndMins % 60;
+    const endTime = totalEndMins >= 1440 ? '23:59:59' : `${String(endHour).padStart(2, '0')}:${String(endMin).padStart(2, '0')}`;
+
+    const hold = await holdSlotInDb({
+        userId: memberId,
         courtId,
         playDate,
         startTime,
-        duration,
-        requestReferee: false,
+        endTime,
+        holdSeconds: 60,
     });
+
+    let booking;
+    try {
+        booking = await confirmHoldInDb({
+            holdId: hold.hold_id,
+            userId: memberId,
+        });
+    } catch (err) {
+        await releaseHoldInDb({ holdId: hold.hold_id, userId: memberId }).catch(() => {});
+        throw err;
+    }
 
     const pool = await getDbPool();
     if (pool && booking) {
