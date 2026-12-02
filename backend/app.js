@@ -10,6 +10,7 @@ import walletRoutes from './src/modules/wallet/walletRoutes.js';
 import bookingRoutes from './src/modules/booking/bookingRoutes.js';
 import maintenanceRoutes from './src/modules/maintenance/maintenanceRoutes.js';
 import coachRoutes from './src/modules/coach/coachRoutes.js';
+import memberRoutes from './src/modules/member/memberRoutes.js';
 import holdRoutes from './src/modules/holds/holdRoutes.js';
 import { isDbConnected } from './src/config/db.js';
 import { authenticateToken } from './src/middleware/authMiddleware.js';
@@ -72,6 +73,9 @@ app.use('/api/maintenance', maintenanceRoutes);
 
 // Coach Dashboard APIs
 app.use('/api/coach', coachRoutes);
+
+// Member Dashboard APIs
+app.use('/api/member', memberRoutes);
 
 // Slot Holds (Book a Court feature)
 app.use('/api/holds', holdRoutes);
