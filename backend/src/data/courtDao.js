@@ -35,23 +35,10 @@ export async function getAllSportsFromDb() {
 export async function getAllCourtsFromDb({ sportId, status } = {}) {
     const pool = await getDbPool();
     if (pool) {
-        let query = `
-            SELECT c.court_id, c.name, c.sport_id, s.name AS sport_name, c.price_per_hour, c.status
-            FROM dbo.[court] c
-            JOIN dbo.sport s ON c.sport_id = s.sport_id
-            WHERE 1=1
-        `;
-        const req = pool.request();
-        if (sportId) {
-            query += ` AND c.sport_id = @sport_id`;
-            req.input('sport_id', sql.Int, sportId);
-        }
-        if (status) {
-            query += ` AND c.status = @status`;
-            req.input('status', sql.VarChar(20), status);
-        }
-        query += ` ORDER BY s.name ASC, c.name ASC`;
-        const result = await req.query(query);
+        const result = await pool.request()
+            .input('sport_id', sql.Int, sportId || null)
+            .input('status', sql.VarChar(20), status || null)
+            .execute('dbo.sp_get_courts');
         return result.recordset;
     }
     return devCourts.filter(c => (!sportId || c.sport_id === parseInt(sportId, 10)) && (!status || c.status === status));
@@ -130,6 +117,12 @@ export async function setCourtStatusInDb(courtId, status) {
             .input('court_id', sql.Int, courtId)
             .input('status', sql.VarChar(20), status)
             .query(`
+                UPDATE dbo.[court_maintenance]
+                SET status = 'cancelled'
+                WHERE court_id = @court_id
+                  AND status = 'scheduled'
+                  AND start_date > SYSUTCDATETIME();
+
                 UPDATE dbo.[court]
                 SET status = @status
                 WHERE court_id = @court_id;

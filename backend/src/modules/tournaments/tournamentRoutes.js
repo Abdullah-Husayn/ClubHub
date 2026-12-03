@@ -1,0 +1,22 @@
+import express from 'express';
+import {
+    getWorkspace, saveTournament,
+    addMatch, saveMatchResult, addReferee, changeRefereeAvailability,
+} from './tournamentController.js';
+import { authenticateToken, requireAdmin } from '../../middleware/authMiddleware.js';
+import { adminTeamRoutes } from '../teams/teamRoutes.js';
+
+const router = express.Router();
+router.use(authenticateToken, requireAdmin);
+router.get('/tournaments', getWorkspace);
+router.get('/teams', getWorkspace);
+router.get('/tournaments/matches', getWorkspace);
+router.get('/referees', getWorkspace);
+router.post('/tournaments', saveTournament);
+router.put('/tournaments/:tournamentId', saveTournament);
+router.post('/tournaments/:tournamentId/matches', addMatch);
+router.patch('/tournaments/matches/:matchId/result', saveMatchResult);
+router.post('/referees', addReferee);
+router.patch('/referees/:refereeId/availability', changeRefereeAvailability);
+router.use('/teams', adminTeamRoutes);
+export default router;

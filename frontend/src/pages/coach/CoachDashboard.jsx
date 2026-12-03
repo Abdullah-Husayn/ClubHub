@@ -21,6 +21,11 @@ import {
     saveSessionAttendance,
 } from "../../services/coachApi";
 import "../../styles/coach.css";
+import "../../styles/dashboard-shell.css";
+import DashboardIcon from "../../components/DashboardIcon";
+import DashboardMetric from "../../components/DashboardMetric";
+import DashboardWelcome from "../../components/DashboardWelcome";
+import RatingStars from "../../components/RatingStars";
 
 /* ─── Available sports & courts ───────────────────────────────── */
 const COURTS_BY_SPORT = {
@@ -47,7 +52,6 @@ const parseLocalDate = (d) => {
 };
 const fmtDate  = (d, lang = "en") => parseLocalDate(d).toLocaleDateString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { day: "2-digit", month: "short", year: "numeric" });
 const fmtMoney = (n) => `EGP ${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const starStr  = (n) => "★".repeat(Math.round(n || 0)) + "☆".repeat(5 - Math.round(n || 0));
 const localDateInput = (date = new Date()) => {
     const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
     return local.toISOString().slice(0, 10);
@@ -84,108 +88,6 @@ const statusText = (status, lang) => lang !== "ar" ? STATUS_LABEL[status] || sta
 }[status] || status);
 
 /* ─── SVG Icons ───────────────────────────────────────────────── */
-const Icons = {
-    dashboard: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
-            <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
-        </svg>
-    ),
-    programs: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
-            <rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>
-        </svg>
-    ),
-    trainees: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-            <circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
-        </svg>
-    ),
-    ratings: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-        </svg>
-    ),
-    wallet: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M20 12V8H6a2 2 0 0 1-2-2c0-1.1.9-2 2-2h12v4"/>
-            <path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><circle cx="17" cy="12" r="1"/>
-        </svg>
-    ),
-    bell: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-        </svg>
-    ),
-    profile: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>
-        </svg>
-    ),
-    logout: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
-        </svg>
-    ),
-    plus: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-        </svg>
-    ),
-    search: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-        </svg>
-    ),
-    chevronDown: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="6 9 12 15 18 9"/>
-        </svg>
-    ),
-    chevronUp: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="18 15 12 9 6 15"/>
-        </svg>
-    ),
-    menu: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>
-        </svg>
-    ),
-    moon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-        </svg>
-    ),
-    sun: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="5"/>
-            <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
-            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-            <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
-            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-        </svg>
-    ),
-    globe: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="2" y1="12" x2="22" y2="12"/>
-            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
-        </svg>
-    ),
-    check: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="20 6 9 17 4 12"/>
-        </svg>
-    ),
-    x: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-        </svg>
-    ),
-};
 
 /* ─── Sidebar nav item ────────────────────────────────────────── */
 function NavItem({ icon, label, active, badge, onClick }) {
@@ -200,22 +102,11 @@ function NavItem({ icon, label, active, badge, onClick }) {
 
 /* ─── Stat card ───────────────────────────────────────────────── */
 function StatCard({ label, value, sub, icon, accent }) {
-    return (
-        <div className="ch-stat-card" style={{ "--accent": accent }}>
-            <div className="ch-stat-icon-wrap" style={{ background: `${accent}18` }}>
-                <span style={{ color: accent }}>{icon}</span>
-            </div>
-            <div className="ch-stat-body">
-                <p className="ch-stat-label">{label}</p>
-                <p className="ch-stat-value">{value}</p>
-                {sub && <p className="ch-stat-sub">{sub}</p>}
-            </div>
-        </div>
-    );
+    return <DashboardMetric label={label} value={value} sub={sub} icon={icon} accent={accent} />;
 }
 
 /* ─── Section: Dashboard ──────────────────────────────────────── */
-function DashboardSection({ coach, programs, lang, totalEarnings }) {
+function DashboardSection({ coach, programs, lang, totalEarnings, onNavigate }) {
     const upcoming = (programs || [])
         .filter((p) => p.status === "active" || p.status === "upcoming")
         .flatMap((p) => (p.sessions || []).filter((s) => s.status === "scheduled").map((s) => ({ ...s, program: p.title })))
@@ -224,19 +115,19 @@ function DashboardSection({ coach, programs, lang, totalEarnings }) {
 
     return (
         <div className="ch-section">
-            <div className="ch-page-header">
-                <div>
-                    <h2 className="ch-page-title">{t(lang, "Overview", "نظرة عامة")}</h2>
-                    <p className="ch-page-sub">{t(lang, `Welcome back, ${coach.firstName}. Here's what's happening today.`, `مرحباً بعودتك يا ${coach.firstName}. إليك ملخص اليوم.`)}</p>
-                </div>
-            </div>
+            <DashboardWelcome
+                eyebrow={t(lang, "Coach workspace", "\u0645\u0633\u0627\u062d\u0629 \u0627\u0644\u0645\u062f\u0631\u0628")}
+                title={t(lang, `Welcome back, ${coach.firstName}`, `\u0645\u0631\u062d\u0628\u0627\u064b \u0628\u0639\u0648\u062f\u062a\u0643 \u064a\u0627 ${coach.firstName}`)}
+                description={t(lang, "Your programs, trainees, and upcoming sessions in one place.", "\u0628\u0631\u0627\u0645\u062c\u0643 \u0648\u0645\u062a\u062f\u0631\u0628\u0648\u0643 \u0648\u062c\u0644\u0633\u0627\u062a\u0643 \u0627\u0644\u0642\u0627\u062f\u0645\u0629 \u0641\u064a \u0645\u0643\u0627\u0646 \u0648\u0627\u062d\u062f.")}
+                actions={[{ label: t(lang, "Manage Programs", "\u0625\u062f\u0627\u0631\u0629 \u0627\u0644\u0628\u0631\u0627\u0645\u062c"), onClick: () => onNavigate("programs") }]}
+            />
 
             <div className="ch-stats-grid">
-                <StatCard label={t(lang, "Wallet Balance", "رصيد المحفظة")} value={fmtMoney(coach.walletBalance)} icon="EGP" accent="#15803d" />
-                <StatCard label={t(lang, "Total Earnings", "إجمالي الأرباح")} value={fmtMoney(totalEarnings || coach.totalEarnings)} icon="↑" accent="#2563eb" />
-                <StatCard label={t(lang, "Total Trainees", "إجمالي المتدربين")} value={coach.totalTrainees || 0} icon="👤" accent="#7c3aed" />
+                <StatCard label={t(lang, "Wallet Balance", "رصيد المحفظة")} value={fmtMoney(coach.walletBalance)} icon="wallet" accent="#365cf5" />
+                <StatCard label={t(lang, "Total Earnings", "إجمالي الأرباح")} value={fmtMoney(totalEarnings || coach.totalEarnings)} icon="reports" accent="#2563eb" />
+                <StatCard label={t(lang, "Total Trainees", "إجمالي المتدربين")} value={coach.totalTrainees || 0} icon="trainees" accent="#7c3aed" />
                 <StatCard label={t(lang, "Average Rating", "متوسط التقييم")} value={`${coach.averageRating || 5} / 5`}
-                    sub={t(lang, `${coach.ratingCount || 0} reviews`, `${coach.ratingCount || 0} تقييماً`)} icon="★" accent="#d97706" />
+                    sub={t(lang, `${coach.ratingCount || 0} reviews`, `${coach.ratingCount || 0} تقييماً`)} icon="ratings" accent="#d97706" />
             </div>
 
             <div className="ch-dash-row">
@@ -283,7 +174,7 @@ function DashboardSection({ coach, programs, lang, totalEarnings }) {
 }
 
 /* ─── Section: Programs ───────────────────────────────────────── */
-function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNotifications, attendance, setAttendance, coachSport, lang, trainees }) {
+function ProgramsSection({ programs, setPrograms, setNotifications, attendance, setAttendance, coachSport, lang, trainees }) {
     const [selected, setSelected]   = useState(null);
     const [showForm, setShowForm]   = useState(false);
     const [submitted, setSubmitted] = useState(false);
@@ -546,13 +437,13 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
                     <p className="ch-page-sub">{t(lang, "Create and manage your coaching programs.", "أنشئ برامجك التدريبية وأدرها.")}</p>
                 </div>
                 <button className="ch-btn ch-btn--primary" onClick={() => setShowForm(true)}>
-                    <span className="ch-btn-icon">{Icons.plus}</span> {t(lang, "New Program", "برنامج جديد")}
+                    <span className="ch-btn-icon"><DashboardIcon name="plus" /></span> {t(lang, "New Program", "برنامج جديد")}
                 </button>
             </div>
 
             {submitted && (
                 <div className="ch-alert ch-alert--info">
-                    <span className="ch-alert-icon">{Icons.check}</span>
+                    <span className="ch-alert-icon"><DashboardIcon name="check" /></span>
                     {t(lang, "Program submitted! Waiting for admin approval. You'll be notified when it's approved.", "تم إرسال البرنامج للمراجعة. سيصلك إشعار عند اعتماده.")}
                 </div>
             )}
@@ -563,7 +454,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
                     <div className="ch-modal" onClick={(e) => e.stopPropagation()}>
                         <div className="ch-modal-header">
                             <h3 className="ch-modal-title">{t(lang, "New Training Program", "برنامج تدريبي جديد")}</h3>
-                            <button className="ch-modal-close" onClick={() => setShowForm(false)}>{Icons.x}</button>
+                            <button className="ch-modal-close" onClick={() => setShowForm(false)}><DashboardIcon name="close" /></button>
                         </div>
                         <form className="ch-form" onSubmit={handleCreate}>
                             <div className="ch-form-group">
@@ -637,7 +528,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
                             </div>
                             <div className="ch-prog-right">
                                 <span className={`ch-badge ${STATUS_CSS[p.status] || ""}`}>{statusText(p.status, lang)}</span>
-                                <span className="ch-chevron">{selected === p.id ? Icons.chevronUp : Icons.chevronDown}</span>
+                                <span className="ch-chevron">{selected === p.id ? <DashboardIcon name="chevronUp" /> : <DashboardIcon name="chevronDown" />}</span>
                             </div>
                         </div>
 
@@ -678,7 +569,6 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
                                         const markedCount = roster.filter((member) => typeof sessionAttendance[member.id]?.present === "boolean").length;
                                         const canMarkAttendance = s.status !== "cancelled";
                                         const sessionStarted = dateAtTime(s.date, s.startTime) <= now;
-                                        const absentCount = roster.filter((member) => sessionAttendance[member.id]?.present === false).length;
                                         return <div className="ch-session-block" key={s.sessionNumber}>
                                             <div className="ch-session-item">
                                                 <span className="ch-sess-num">#{s.sessionNumber}</span>
@@ -709,7 +599,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
                                                             <button type="button" disabled={sessionAttendance._confirmed} className={`ch-btn ch-btn--xs ${value?.present === true ? "ch-btn--primary" : "ch-btn--ghost"}`} aria-pressed={value?.present === true} onClick={() => handleMarkAttendance(p, s, member.id, true)}>{t(lang, "Present", "حاضر")}</button>
                                                             <button type="button" disabled={sessionAttendance._confirmed} className={`ch-btn ch-btn--xs ${value?.present === false ? "ch-btn--danger" : "ch-btn--ghost"}`} aria-pressed={value?.present === false} onClick={() => handleMarkAttendance(p, s, member.id, false)}>{t(lang, "Absent", "غائب")}</button>
                                                         </div>
-                                                        {value?.present === true && <div className="ch-student-rating"><span>{t(lang, "Rate this member", "تقييم المتدرب")}</span><div className="ch-rating-input" role="group" aria-label={t(lang, `Rating for ${member.name}`, `تقييم ${member.name}`)}>{[1, 2, 3, 4, 5].map((rating) => <button key={rating} type="button" disabled={sessionAttendance._confirmed} className={rating <= (value.rating || 0) ? "ch-rating-star ch-rating-star--selected" : "ch-rating-star"} aria-label={t(lang, `${rating} out of 5`, `${rating} من ٥`)} aria-pressed={value.rating === rating} onClick={() => handleSetAttendanceRating(p, s, member.id, rating)}>★</button>)}</div></div>}
+                                                        {value?.present === true && <div className="ch-student-rating"><span>{t(lang, "Rate this member", "تقييم المتدرب")}</span><RatingStars interactive disabled={sessionAttendance._confirmed} value={value.rating || 0} label={t(lang, `Rating for ${member.name}`, `\u062a\u0642\u064a\u064a\u0645 ${member.name}`)} getStarLabel={(star) => t(lang, `${star} out of 5`, `${star} \u0645\u0646 \u0665`)} onChange={(rating) => handleSetAttendanceRating(p, s, member.id, rating)} /></div>}
                                                     </div>;
                                                 })}
                                                 {attendanceError && attendanceSessionNumber === attendanceKey && <div className="ch-alert ch-alert--error" role="alert">{attendanceError}</div>}
@@ -723,7 +613,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, setMemberNot
                                 {p.status !== "cancelled" && p.status !== "completed" && (
                                     <div className="ch-sessions-actions">
                                         {p.status !== "pending" && <button className="ch-btn ch-btn--primary ch-btn--sm" onClick={() => { setSessionProgramId(p.id); setEditingSessionNumber(null); setSessionDraft({ date: "", startTime: "", endTime: "", court: p.court || availableCourts[0] }); setSessionError(""); }}>
-                                            <span className="ch-btn-icon">{Icons.plus}</span> {t(lang, "Add Session", "إضافة جلسة")}
+                                            <span className="ch-btn-icon"><DashboardIcon name="plus" /></span> {t(lang, "Add Session", "إضافة جلسة")}
                                         </button>}
                                         <button className="ch-btn ch-btn--danger ch-btn--sm" onClick={() => handleCancel(p.id)}>
                                             {t(lang, "Cancel Program", "إلغاء البرنامج")}
@@ -775,7 +665,7 @@ function TraineesSection({ trainees, lang }) {
             </div>
 
             <div className="ch-search-wrap">
-                <span className="ch-search-ico">{Icons.search}</span>
+                <span className="ch-search-ico"><DashboardIcon name="search" /></span>
                 <input className="ch-search-input" placeholder={t(lang, "Search by name or program…", "ابحث بالاسم أو البرنامج…")}
                     value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
@@ -816,7 +706,9 @@ function TraineesSection({ trainees, lang }) {
 /* ─── Section: Ratings ────────────────────────────────────────── */
 function RatingsSection({ ratings, lang }) {
     const list = ratings || [];
-    const avg = list.reduce((s, r) => s + (r.score || 0), 0) / (list.length || 1);
+    const avg = list.length
+        ? list.reduce((sum, rating) => sum + (Number(rating.score) || 0), 0) / list.length
+        : 0;
     return (
         <div className="ch-section">
             <div className="ch-page-header">
@@ -827,9 +719,9 @@ function RatingsSection({ ratings, lang }) {
             </div>
 
             <div className="ch-rating-hero">
-                <div className="ch-rating-score">{avg.toFixed(1)}</div>
+                <div className="ch-rating-score">{list.length ? avg.toFixed(1) : "—"}</div>
                 <div className="ch-rating-detail">
-                    <div className="ch-rating-stars">{starStr(avg)}</div>
+                    <RatingStars value={avg} className="ch-rating-stars" />
                     <p className="ch-rating-count">{t(lang, `${list.length} reviews total`, `إجمالي التقييمات: ${list.length}`)}</p>
                 </div>
             </div>
@@ -844,7 +736,7 @@ function RatingsSection({ ratings, lang }) {
                                 <p className="ch-review-prog">{r.program}</p>
                             </div>
                             <div className="ch-review-meta">
-                                <span className="ch-review-stars">{starStr(r.score)}</span>
+                                <RatingStars value={r.score} className="ch-review-stars" />
                                 <span className="ch-review-date">{fmtDate(r.date, lang)}</span>
                             </div>
                         </div>
@@ -908,8 +800,8 @@ function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
                     <p className="ch-wallet-amount" dir="ltr">{fmtMoney(balance)}</p>
                 </div>
                 <form className="ch-wallet-withdraw" onSubmit={handleWithdraw}>
-                    {success && <div className="ch-alert ch-alert--success"><span>{Icons.check}</span> {success}</div>}
-                    {error   && <div className="ch-alert ch-alert--error"><span>{Icons.x}</span> {error}</div>}
+                    {success && <div className="ch-alert ch-alert--success"><span><DashboardIcon name="check" /></span> {success}</div>}
+                    {error   && <div className="ch-alert ch-alert--error"><span><DashboardIcon name="close" /></span> {error}</div>}
                     <div className="ch-withdraw-row">
                         <label className="ch-wallet-input-wrap"><span>{t(lang, "Withdrawal amount (EGP)", "مبلغ السحب (ج.م)")}</span><input className="ch-input" type="number" min="0.01" max={balance} step="0.01" required
                             placeholder="0.00" dir="ltr"
@@ -958,15 +850,6 @@ function ProfileSection({ profile, setProfile, coachName, lang }) {
     }));
     const [error, setError] = useState("");
     const [saved, setSaved] = useState(false);
-
-    useEffect(() => {
-        setDraft({
-            bio: profile.bio || "",
-            days: [...(profile.availability?.days || WEEKDAYS.slice(0, 5))],
-            startTime: profile.availability?.startTime || "09:00",
-            endTime: profile.availability?.endTime || "17:00",
-        });
-    }, [profile]);
 
     const toggleDay = (day) => setDraft((prev) => ({
         ...prev,
@@ -1026,7 +909,7 @@ function ProfileSection({ profile, setProfile, coachName, lang }) {
 }
 
 /* ─── Section: Notifications ──────────────────────────────────── */
-function NotificationsSection({ notifications, setNotifications, memberNotifications, lang }) {
+function NotificationsSection({ notifications, setNotifications, lang }) {
     const markAll = async () => {
         try {
             await markAllCoachNotificationsRead();
@@ -1062,18 +945,26 @@ function NotificationsSection({ notifications, setNotifications, memberNotificat
                 )}
             </div>
 
-            <div className="ch-notif-list">
-                {(notifications || []).map((n) => (
-                    <div key={n.id}
+            <div className="ch-notif-list" aria-live="polite">
+                {(notifications || []).length === 0 ? (
+                    <div className="ch-notif-empty" role="status">
+                        <span className="ch-notif-empty-icon" aria-hidden="true"><DashboardIcon name="notifications" /></span>
+                        <strong>{t(lang, "You’re all caught up", "\u0644\u0627 \u062a\u0648\u062c\u062f \u0625\u0634\u0639\u0627\u0631\u0627\u062a \u062d\u0627\u0644\u064a\u0627\u064b")}</strong>
+                        <p>{t(lang, "New updates will appear here.", "\u0633\u062a\u0638\u0647\u0631 \u0627\u0644\u062a\u062d\u062f\u064a\u062b\u0627\u062a \u0627\u0644\u062c\u062f\u064a\u062f\u0629 \u0647\u0646\u0627.")}</p>
+                    </div>
+                ) : (notifications || []).map((n) => (
+                    <button key={n.id}
+                        type="button"
                         className={`ch-notif-item ${!n.read ? "ch-notif-item--unread" : ""}`}
-                        onClick={() => markOne(n.id)}>
+                        aria-pressed={Boolean(n.read)}
+                        onClick={() => !n.read && markOne(n.id)}>
                         <div className="ch-notif-stripe" style={{ background: TYPE_COLOR[n.type] || "#64748b" }} />
                         <div className="ch-notif-body">
                             <p className="ch-notif-msg">{lang === "ar" ? n.messageAr || n.message : n.message}</p>
                             <p className="ch-notif-time">{new Date(n.sentAt).toLocaleString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
                         </div>
                         {!n.read && <span className="ch-notif-dot" />}
-                    </div>
+                    </button>
                 ))}
             </div>
         </div>
@@ -1108,7 +999,6 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
     const [walletBalance, setWalletBalance] = useState(0);
     const [walletActivity, setWalletActivity] = useState([]);
     const [notifications, setNotifications] = useState([]);
-    const [memberNotifications, setMemberNotifications] = useState([]);
     const [attendance, setAttendance] = useState({});
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const mainRef = useRef(null);
@@ -1179,13 +1069,13 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
     }, [activeSection]);
 
     const nav = [
-        { id: "dashboard",     icon: Icons.dashboard, label: lang === "ar" ? "نظرة عامة"   : "Overview"       },
-        { id: "programs",      icon: Icons.programs,  label: lang === "ar" ? "البرامج"       : "Programs"       },
-        { id: "trainees",      icon: Icons.trainees,  label: lang === "ar" ? "المتدربون"    : "Trainees"       },
-        { id: "ratings",       icon: Icons.ratings,   label: lang === "ar" ? "التقييمات"    : "Ratings"        },
-        { id: "profile",       icon: Icons.profile,   label: lang === "ar" ? "الملف الشخصي" : "Profile"        },
-        { id: "wallet",        icon: Icons.wallet,    label: lang === "ar" ? "المحفظة"      : "Wallet"         },
-        { id: "notifications", icon: Icons.bell,      label: lang === "ar" ? "الإشعارات"   : "Notifications", badge: unreadCount },
+        { id: "dashboard",     icon: <DashboardIcon name="overview" />, label: lang === "ar" ? "نظرة عامة"   : "Overview"       },
+        { id: "programs",      icon: <DashboardIcon name="programs" />,  label: lang === "ar" ? "البرامج"       : "Programs"       },
+        { id: "trainees",      icon: <DashboardIcon name="trainees" />,  label: lang === "ar" ? "المتدربون"    : "Trainees"       },
+        { id: "ratings",       icon: <DashboardIcon name="ratings" />,   label: lang === "ar" ? "التقييمات"    : "Ratings"        },
+        { id: "profile",       icon: <DashboardIcon name="profile" />,   label: lang === "ar" ? "الملف الشخصي" : "Profile"        },
+        { id: "wallet",        icon: <DashboardIcon name="wallet" />,    label: lang === "ar" ? "المحفظة"      : "Wallet"         },
+        { id: "notifications", icon: <DashboardIcon name="notifications" />,      label: lang === "ar" ? "الإشعارات"   : "Notifications", badge: unreadCount },
     ];
 
     const displayName = profile.firstName && profile.lastName
@@ -1195,19 +1085,19 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
 
     const renderSection = () => {
         switch (activeSection) {
-            case "dashboard":     return <DashboardSection coach={{ ...profile, walletBalance }} programs={programs} lang={lang} totalEarnings={totalEarnings} />;
-            case "programs":      return <ProgramsSection programs={programs} setPrograms={setPrograms} setNotifications={setNotifications} setMemberNotifications={setMemberNotifications} attendance={attendance} setAttendance={setAttendance} coachSport={coachSport} lang={lang} trainees={trainees} />;
+            case "dashboard":     return <DashboardSection coach={{ ...profile, walletBalance }} programs={programs} lang={lang} totalEarnings={totalEarnings} onNavigate={setActiveSection} />;
+            case "programs":      return <ProgramsSection programs={programs} setPrograms={setPrograms} setNotifications={setNotifications} attendance={attendance} setAttendance={setAttendance} coachSport={coachSport} lang={lang} trainees={trainees} />;
             case "trainees":      return <TraineesSection trainees={trainees} lang={lang} />;
             case "ratings":       return <RatingsSection ratings={ratings} lang={lang} />;
             case "profile":       return <ProfileSection profile={profile} setProfile={setProfile} coachName={displayName} lang={lang} />;
             case "wallet":        return <WalletSection balance={walletBalance} setBalance={setWalletBalance} activity={walletActivity} setActivity={setWalletActivity} lang={lang} />;
-            case "notifications": return <NotificationsSection notifications={notifications} setNotifications={setNotifications} memberNotifications={memberNotifications} lang={lang} />;
+            case "notifications": return <NotificationsSection notifications={notifications} setNotifications={setNotifications} lang={lang} />;
             default: return null;
         }
     };
 
     return (
-        <div className="ch-layout" dir={isRtl ? "rtl" : "ltr"}>
+        <div className="ch-layout dashboard-shell" dir={isRtl ? "rtl" : "ltr"}>
             <AnimatedBackground />
 
             {/* ── Sidebar ── */}
@@ -1216,6 +1106,7 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
                 <div className="ch-sidebar-brand">
                     <img src={logo} alt="ClubHub" className="ch-brand-logo" />
                     <span className="ch-brand-name">ClubHub</span>
+                    <span className="dashboard-role-pill">{t(lang, "Coach", "\u0645\u062f\u0631\u0628")}</span>
                 </div>
 
                 {/* Coach profile */}
@@ -1240,16 +1131,16 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
                 <div className="ch-sidebar-footer">
                     <div className="ch-sidebar-controls">
                         <button className="ch-ctrl-btn" onClick={onToggleLang} title="Toggle language">
-                            <span className="ch-ctrl-ico">{Icons.globe}</span>
+                            <span className="ch-ctrl-ico"><DashboardIcon name="globe" /></span>
                             <span>{lang === "en" ? "العربية" : "English"}</span>
                         </button>
                         <button className="ch-ctrl-btn" onClick={onToggleDark} title="Toggle theme">
-                            <span className="ch-ctrl-ico">{darkMode ? Icons.sun : Icons.moon}</span>
+                            <span className="ch-ctrl-ico">{darkMode ? <DashboardIcon name="sun" /> : <DashboardIcon name="moon" />}</span>
                             <span>{t(lang, darkMode ? "Light" : "Dark", darkMode ? "الوضع الفاتح" : "الوضع الداكن")}</span>
                         </button>
                     </div>
                     <button className="ch-logout-btn" onClick={onLogout}>
-                        <span className="ch-ctrl-ico">{Icons.logout}</span>
+                        <span className="ch-ctrl-ico"><DashboardIcon name="logout" /></span>
                         <span>{t(lang, "Log out", "تسجيل الخروج")}</span>
                     </button>
                 </div>
@@ -1261,7 +1152,7 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
             {/* ── Mobile top bar ── */}
             <header className="ch-topbar">
                 <button className="ch-topbar-btn" aria-label="Open menu" onClick={() => setSidebarOpen((p) => !p)}>
-                    {Icons.menu}
+                    <DashboardIcon name="menu" />
                 </button>
                 <div className="ch-topbar-brand">
                     <img src={logo} alt="ClubHub" className="ch-brand-logo" />
@@ -1269,14 +1160,14 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
                 </div>
                 <div className="ch-topbar-actions">
                     <button className="ch-topbar-btn" onClick={onToggleLang} title="Toggle language">
-                        {Icons.globe}
+                        <DashboardIcon name="globe" />
                     </button>
                     <button className="ch-topbar-btn" onClick={onToggleDark} title="Toggle theme">
-                        {darkMode ? Icons.sun : Icons.moon}
+                        {darkMode ? <DashboardIcon name="sun" /> : <DashboardIcon name="moon" />}
                     </button>
                     {unreadCount > 0 && (
                         <button className="ch-topbar-btn ch-topbar-notif" onClick={() => setActiveSection("notifications")}>
-                            {Icons.bell}
+                            <DashboardIcon name="notifications" />
                             <span className="ch-topbar-badge">{unreadCount}</span>
                         </button>
                     )}

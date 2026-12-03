@@ -8,6 +8,12 @@ import {
     mockRateableCoaches,
 } from "../../services/memberMockData";
 import "../../styles/member.css";
+import "../../styles/dashboard-shell.css";
+import DashboardIcon from "../../components/DashboardIcon";
+import DashboardMetric from "../../components/DashboardMetric";
+import DashboardWelcome from "../../components/DashboardWelcome";
+import MemberTeamsSection from "./MemberTeamsSection";
+import RatingStars from "../../components/RatingStars";
 
 const labels = {
     en: {
@@ -22,6 +28,7 @@ const labels = {
         wallet: "Wallet",
         membership: "Membership",
         training: "Training",
+        teams: "Teams & tournaments",
         welcome: "Your club at a glance",
         upcoming: "Your next games",
         viewBookings: "View all bookings",
@@ -47,6 +54,7 @@ const labels = {
         walletSub: "Your ClubHub wallet activity.",
         membershipSub: "Your current membership benefits.",
         trainingSub: "Programs picked for your interests.",
+        teamsSub: "Build a squad and compete together.",
         searchSub: "Choose a sport, date, court and available time.",
         allSports: "All sports",
         date: "Play date",
@@ -195,6 +203,7 @@ const labels = {
         wallet: "المحفظة",
         membership: "العضوية",
         training: "التدريب",
+        teams: "الفرق والبطولات",
         welcome: "جاهز لماتشك الجاي ",
         upcoming: "مبارياتك القادمة",
         viewBookings: "عرض الحجوزات",
@@ -219,6 +228,7 @@ const labels = {
         walletSub: "حركة محفظة ClubHub.",
         membershipSub: "مزايا عضويتك الحالية.",
         trainingSub: "برامج تناسب اهتماماتك.",
+        teamsSub: "كوّن فريقاً وشاركوا في البطولات معاً.",
     },
 };
 
@@ -287,6 +297,7 @@ const allDaySlots = Array.from({ length: 24 }, (_, hour) =>
 const prependMemberNotification = (current, notification) => [
     {
         id: `notice-${Date.now()}-${current.notifications?.length || 0}`,
+        createdAt: new Date().toISOString(),
         ...notification,
         unread: true,
     },
@@ -319,68 +330,7 @@ const canBookDuration = (court, date, startTime, durationHours, bookings) => {
 };
 
 function Icon({ name }) {
-    const paths = {
-        overview: (
-            <>
-                <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                <rect x="14" y="14" width="7" height="7" rx="1.5" />
-            </>
-        ),
-        bookings: (
-            <>
-                <rect x="3" y="5" width="18" height="16" rx="2" />
-                <path d="M16 3v4M8 3v4M3 11h18" />
-            </>
-        ),
-        wallet: (
-            <>
-                <path d="M20 8V5a2 2 0 0 0-2-2H6a3 3 0 0 0 0 6h14v12H6a3 3 0 0 1-3-3V6" />
-                <path d="M16 14h.01" />
-            </>
-        ),
-        membership: (
-            <>
-                <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
-            </>
-        ),
-        training: (
-            <>
-                <path d="M3 10v4M7 7v10M17 7v10M21 10v4M7 12h10" />
-            </>
-        ),
-        courtSearch: (
-            <>
-                <circle cx="10.8" cy="10.8" r="6.8" />
-                <path d="m16 16 5 5M8 8l5.5 5.5M13.5 8 8 13.5" />
-            </>
-        ),
-        ratings: (
-            <>
-                <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
-            </>
-        ),
-        notifications: (
-            <>
-                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-                <path d="M10 21h4" />
-            </>
-        ),
-    };
-    return (
-        <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-        >
-            {paths[name]}
-        </svg>
-    );
+    return <DashboardIcon name={name} />;
 }
 
 function BookingRow({
@@ -524,6 +474,7 @@ export default function MemberDashboard({
         "wallet",
         "membership",
         "training",
+        "teams",
         "ratings",
         "notifications",
     ];
@@ -535,6 +486,7 @@ export default function MemberDashboard({
         wallet: t.walletSub,
         membership: t.membershipSub,
         training: t.trainingSub,
+        teams: t.teamsSub,
         ratings: say(
             "Rate the coaches who helped you improve.",
             "قيّم المدربين الذين ساعدوك على التطور.",
@@ -894,86 +846,34 @@ export default function MemberDashboard({
     };
 
     const renderContent = () => {
+        if (section === "teams") return <MemberTeamsSection lang={lang} />;
         if (section === "notifications")
             return (
-                <section className="member-panel member-feature-panel">
-                    <div className="member-panel-heading">
+                <section className="member-notifications-page">
+                    <div className="member-notifications-heading">
                         <div>
                             <h2>{t.notifications}</h2>
-                            <p>{t.notificationsSub}</p>
+                            <p>{unreadNotificationCount > 0
+                                ? lang === "ar" ? `لديك ${unreadNotificationCount} إشعار غير مقروء` : `${unreadNotificationCount} unread notification${unreadNotificationCount === 1 ? "" : "s"}`
+                                : lang === "ar" ? "أنت مطّلع على كل جديد." : "You’re all caught up."}</p>
                         </div>
-                        <button
-                            type="button"
-                            className="member-text-button member-mark-all-read"
-                            disabled={unreadNotificationCount === 0}
-                            onClick={() =>
-                                saveMemberData((current) => ({
-                                    ...current,
-                                    notifications: (current.notifications || []).map(
-                                        (notification) => ({
-                                            ...notification,
-                                            unread: false,
-                                        }),
-                                    ),
-                                }))
-                            }
-                        >
-                            {t.markAllRead}
-                        </button>
+                        {unreadNotificationCount > 0 && <button type="button" className="member-notification-mark-all" onClick={() =>
+                            saveMemberData((current) => ({ ...current, notifications: (current.notifications || []).map((notification) => ({ ...notification, unread: false })) }))
+                        }>{t.markAllRead}</button>}
                     </div>
-                    <div className="member-notification-list">
-                        {(data.notifications || []).length ? (
-                            data.notifications.map((notification) => (
-                                <article
-                                    className={`member-notification-card ${notification.unread ? "member-notification-card--unread" : ""}`}
-                                    key={notification.id}
-                                >
-                                    <span className="member-notification-symbol">
-                                        <Icon name="notifications" />
-                                    </span>
-                                    <div className="member-notification-copy">
-                                        <div>
-                                            <h3>
-                                                {lang === "ar"
-                                                    ? notification.titleAr || notification.title
-                                                    : notification.title}
-                                            </h3>
-                                            {notification.unread && (
-                                                <span className="member-notification-new">
-                                                    {t.unread}
-                                                </span>
-                                            )}
-                                        </div>
-                                        <p>
-                                            {lang === "ar"
-                                                ? notification.detailAr || notification.detail
-                                                : notification.detail}
-                                        </p>
-                                    </div>
-                                    {notification.unread && (
-                                        <button
-                                            type="button"
-                                            className="member-text-button member-notification-read-action"
-                                            onClick={() =>
-                                                saveMemberData((current) => ({
-                                                    ...current,
-                                                    notifications: (current.notifications || []).map(
-                                                        (item) =>
-                                                            item.id === notification.id
-                                                                ? { ...item, unread: false }
-                                                                : item,
-                                                    ),
-                                                }))
-                                            }
-                                        >
-                                            {t.markRead}
-                                        </button>
-                                    )}
-                                </article>
-                            ))
-                        ) : (
-                            <p className="member-empty">{t.noNotifications}</p>
-                        )}
+                    <div className="member-notif-list">
+                        {(data.notifications || []).length ? data.notifications.map((notification) => {
+                            const title = lang === "ar" ? notification.titleAr || notification.title : notification.title;
+                            const detail = lang === "ar" ? notification.detailAr || notification.detail : notification.detail;
+                            const kind = /membership|عضوية|خصم/i.test(title) ? "membership" : /training|تدريب|برنامج/i.test(title) ? "training" : /rating|تقييم/i.test(title) ? "rating" : /wallet|محفظة|refund|استرداد/i.test(`${title} ${detail}`) ? "wallet" : "booking";
+                            const createdAt = notification.createdAt || notification.sentAt;
+                            const timestamp = createdAt ? new Date(createdAt).toLocaleString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : (lang === "ar" ? "إشعار سابق" : "ClubHub update");
+                            return <button key={notification.id} type="button" className={`member-notif-item ${notification.unread ? "member-notif-item--unread" : ""}`} onClick={() => notification.unread && saveMemberData((current) => ({ ...current, notifications: (current.notifications || []).map((item) => item.id === notification.id ? { ...item, unread: false } : item) }))}>
+                                <span className={`member-notif-stripe member-notif-stripe--${kind}`} />
+                                <span className="member-notif-body"><strong>{title}</strong><span>{detail}</span><small>{timestamp}</small></span>
+                                {notification.unread && <i className="member-notif-dot" aria-label={t.unread} />}
+                            </button>;
+                        }) : <div className="member-notif-empty"><span><Icon name="notifications" /></span><strong>{t.noNotifications}</strong><p>{lang === "ar" ? "ستظهر تحديثات الحجز والعضوية والتدريب هنا." : "Booking, membership, and training updates will show up here."}</p></div>}
                     </div>
                 </section>
             );
@@ -1660,12 +1560,10 @@ export default function MemberDashboard({
                                         </div>
                                         {existing && editingRatingCoachId !== coach.id ? (
                                             <div className="member-rating-submitted">
-                                                <strong>
-                                                    {"★".repeat(existing.score)}
-                                                    {"☆".repeat(
-                                                        5 - existing.score,
-                                                    )}
-                                                </strong>
+                                                <RatingStars
+                                                    value={existing.score}
+                                                    label={say(`${existing.score} out of 5`, `${existing.score} \u0645\u0646 \u0665`)}
+                                                />
                                                 <p>“{existing.comment}”</p>
                                                 <small>{t.alreadyRated}</small>
                                                 <button
@@ -1694,39 +1592,18 @@ export default function MemberDashboard({
                                             >
                                                 <label>
                                                     {t.rating}
-                                                    <select
-                                                        value={value.score}
-                                                        onChange={(event) =>
-                                                            setRatingValues(
-                                                                (current) => ({
-                                                                    ...current,
-                                                                    [coach.id]:
-                                                                        {
-                                                                            ...value,
-                                                                            score: event
-                                                                                .target
-                                                                                .value,
-                                                                        },
-                                                                }),
-                                                            )
+                                                    <RatingStars
+                                                        interactive
+                                                        value={Number(value.score)}
+                                                        label={t.rating}
+                                                        getStarLabel={(star) => say(`${star} out of 5`, `${star} \u0645\u0646 \u0665`)}
+                                                        onChange={(score) =>
+                                                            setRatingValues((current) => ({
+                                                                ...current,
+                                                                [coach.id]: { ...value, score: String(score) },
+                                                            }))
                                                         }
-                                                    >
-                                                        {[5, 4, 3, 2, 1].map(
-                                                            (score) => (
-                                                                <option
-                                                                    key={score}
-                                                                    value={
-                                                                        score
-                                                                    }
-                                                                >
-                                                                    {score}{" "}
-                                                                    {"★".repeat(
-                                                                        score,
-                                                                    )}
-                                                                </option>
-                                                            ),
-                                                        )}
-                                                    </select>
+                                                    />
                                                 </label>
                                                 <label>
                                                     {t.comment}
@@ -1789,80 +1666,40 @@ export default function MemberDashboard({
             );
         return (
             <>
-                <section className="member-welcome">
-                    <div>
-                        <span className="member-eyebrow">{t.overview}</span>
-                        <h1>
-                            {lang === "ar" ? (
-                                <>اهلا بيك يا {firstName}</>
-                            ) : (
-                                <>Welcome back, {firstName}</>
-                            )}
-                        </h1>
-                        <p>{t.overviewSub}</p>
-                        <button
-                            className="member-button member-button--light"
-                            onClick={() => setSection("bookings")}
-                        >
-                            {t.book}
-                            <span aria-hidden="true"> ↗</span>
-                        </button>
-                    </div>
-                    <div className="member-welcome-art" aria-hidden="true">
-                        <span>🏸</span>
-                        <i />
-                        <b />
-                    </div>
-                </section>
+                <DashboardWelcome
+                    eyebrow={t.overview}
+                    title={say(`Welcome back, ${firstName}`, `\u0645\u0631\u062d\u0628\u0627\u064b \u0628\u0639\u0648\u062f\u062a\u0643 \u064a\u0627 ${firstName}`)}
+                    description={t.overviewSub}
+                    actions={[{ label: t.book, onClick: () => setSection("bookings") }]}
+                />
                 <FeedbackMessage
                     feedback={feedback}
                     onClose={() => setFeedback(null)}
                     lang={lang}
                 />
                 <section className="member-stat-grid" aria-label={t.overview}>
-                    <article className="member-stat-card">
-                        <span className="member-stat-icon member-stat-icon--green">
-                            <Icon name="wallet" />
-                        </span>
-                        <span className="member-eyebrow">{t.balance}</span>
-                        <strong>{money(data.walletBalance)}</strong>
-                        <button onClick={() => setSection("wallet")}>
-                            {lang === "ar"
-                                ? "تفاصيل المحفظة"
-                                : "Wallet details"}{" "}
-                            →
-                        </button>
-                    </article>
-                    <article className="member-stat-card">
-                        <span className="member-stat-icon member-stat-icon--amber">
-                            <Icon name="membership" />
-                        </span>
-                        <span className="member-eyebrow">{t.activePlan}</span>
-                        <strong className="member-stat-plan">
-                            {activeMembership?.name || t.noActivePlan}
-                        </strong>
-                        <button onClick={() => setSection("membership")}>
-                            {activeMembership?.discountPercent || 0}%{" "}
-                            {t.discount} →
-                        </button>
-                    </article>
-                    <article className="member-stat-card">
-                        <span className="member-stat-icon member-stat-icon--blue">
-                            <Icon name="bookings" />
-                        </span>
-                        <span className="member-eyebrow">{t.upcoming}</span>
-                        <strong>
-                            {data.upcomingBookings
-                                .filter(
-                                    (booking) => booking.status === "confirmed",
-                                )
-                                .length.toString()
-                                .padStart(2, "0")}
-                        </strong>
-                        <button onClick={() => setSection("bookings")}>
-                            {t.viewBookings} →
-                        </button>
-                    </article>
+                    <DashboardMetric
+                        icon="wallet"
+                        label={t.balance}
+                        value={money(data.walletBalance)}
+                        actionLabel={say("Wallet details", "\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u0645\u062d\u0641\u0638\u0629")}
+                        onClick={() => setSection("wallet")}
+                    />
+                    <DashboardMetric
+                        icon="membership"
+                        label={t.activePlan}
+                        value={activeMembership?.name || t.noActivePlan}
+                        sub={`${activeMembership?.discountPercent || 0}% ${t.discount}`}
+                        actionLabel={say("View membership", "\u0639\u0631\u0636 \u0627\u0644\u0639\u0636\u0648\u064a\u0629")}
+                        onClick={() => setSection("membership")}
+                    />
+                    <DashboardMetric
+                        icon="bookings"
+                        label={t.upcoming}
+                        value={data.upcomingBookings.filter((booking) => booking.status === "confirmed").length.toString().padStart(2, "0")}
+                        actionLabel={t.viewBookings}
+                        onClick={() => setSection("bookings")}
+                    />
                 </section>
                 <div className="member-content-grid">
                     <section className="member-panel">
@@ -1968,7 +1805,7 @@ export default function MemberDashboard({
     };
 
     return (
-        <div className="member-app" dir={isRtl ? "rtl" : "ltr"}>
+        <div className="member-app dashboard-shell" dir={isRtl ? "rtl" : "ltr"}>
             <AnimatedBackground />
             {menuOpen && (
                 <button
@@ -1983,6 +1820,7 @@ export default function MemberDashboard({
                 <div className="member-brand">
                     <img src={logo} alt="" />
                     <strong>ClubHub</strong>
+                    <span className="dashboard-role-pill">{t.member}</span>
                 </div>
                 <div className="member-user">
                     <span className="member-avatar">
@@ -2052,31 +1890,17 @@ export default function MemberDashboard({
             </aside>
             <div className="member-main-wrap">
                 <header className="member-topbar">
-                    <button
-                        className="member-menu-toggle"
-                        onClick={() => setMenuOpen(true)}
-                        aria-label="Open navigation"
-                    >
-                        ☰
-                    </button>
-                    <div className="member-breadcrumb">
-                        <span>ClubHub</span>
-                        <b>/</b>
-                        <strong>{t[section]}</strong>
+                    <button className="member-menu-toggle" onClick={() => setMenuOpen(true)} aria-label={lang === "ar" ? "\u0641\u062a\u062d \u0627\u0644\u0642\u0627\u0626\u0645\u0629" : "Open navigation"}><DashboardIcon name="menu" /></button>
+                    <div className="member-brand member-topbar-brand">
+                        <img src={logo} alt="" />
+                        <strong>ClubHub</strong>
                     </div>
                     <div className="member-topbar-actions">
-                        <button
-                            className="member-notification-button"
-                            aria-label={t.notifications}
-                            onClick={() => {
-                                setSection("notifications");
-                                setMenuOpen(false);
-                            }}
-                        >
+                        <button className="member-header-control" onClick={onToggleLang} aria-label={lang === "en" ? "Change language to Arabic" : "Change language to English"}>{lang === "en" ? "AR" : "EN"}</button>
+                        <button className="member-header-control" onClick={onToggleDark} aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}>{darkMode ? "\u263C" : "\u263E"}</button>
+                        <button className="member-notification-button" aria-label={t.notifications} onClick={() => { setSection("notifications"); setMenuOpen(false); }}>
                             <Icon name="notifications" />
-                            {unreadNotificationCount > 0 && (
-                                <i aria-label={`${unreadNotificationCount} ${t.unread}`} />
-                            )}
+                            {unreadNotificationCount > 0 && <i aria-label={`${unreadNotificationCount} ${t.unread}`} />}
                         </button>
                     </div>
                 </header>

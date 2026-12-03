@@ -11,6 +11,8 @@ import bookingRoutes from './src/modules/booking/bookingRoutes.js';
 import maintenanceRoutes from './src/modules/maintenance/maintenanceRoutes.js';
 import coachRoutes from './src/modules/coach/coachRoutes.js';
 import holdRoutes from './src/modules/holds/holdRoutes.js';
+import tournamentRoutes from './src/modules/tournaments/tournamentRoutes.js';
+import { memberTeamRoutes, memberTournamentRoutes } from './src/modules/teams/teamRoutes.js';
 import { isDbConnected } from './src/config/db.js';
 import { authenticateToken } from './src/middleware/authMiddleware.js';
 import { getUserProfileFromDb } from './src/data/userDao.js';
@@ -75,6 +77,11 @@ app.use('/api/coach', coachRoutes);
 
 // Slot Holds (Book a Court feature)
 app.use('/api/holds', holdRoutes);
+
+// Tournament administration and team lifecycle APIs (role-protected)
+app.use('/api/admin', tournamentRoutes);
+app.use('/api/teams', memberTeamRoutes);
+app.use('/api/member/tournaments', memberTournamentRoutes);
 
 // Current Authenticated User (GET /api/me)
 app.get('/api/me', authenticateToken, async (req, res) => {

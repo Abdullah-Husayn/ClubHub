@@ -119,10 +119,10 @@ export async function setCourtStatus(req, res) {
         const { courtId } = req.params;
         const { status } = req.body; // 'available', 'closed', 'maintenance'
 
-        if (!['available', 'closed', 'maintenance'].includes(status)) {
+        if (!['available', 'closed'].includes(status)) {
             return res.status(400).json({
                 code: 'VALIDATION_ERROR',
-                message: "Status must be 'available', 'closed', or 'maintenance'.",
+                message: "Choose 'available' or 'closed'. Maintenance must be created with its details.",
             });
         }
 

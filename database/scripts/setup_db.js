@@ -81,6 +81,38 @@ async function setupDatabase() {
             }
         }
 
+        // Upgrade team lifecycle tables before deploying team/tournament procedures.
+        const teamMigration = fs.readFileSync(
+            path.join(__dirname, '..', 'schema', '008_team_lifecycle.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of teamMigration) await pool.request().batch(batch);
+
+        // Deploy tournament procedures after the base schema has created its tables.
+        const tournamentProcedures = fs.readFileSync(
+            path.join(__dirname, '..', 'procedures', 'sp_admin_tournament_management.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of tournamentProcedures) await pool.request().batch(batch);
+        const teamProcedures = fs.readFileSync(
+            path.join(__dirname, '..', 'procedures', 'sp_team_lifecycle.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of teamProcedures) await pool.request().batch(batch);
+
+        const maintenanceUpdate = fs.readFileSync(
+            path.join(__dirname, '..', 'procedures', 'sp_update_court_maintenance.sql'),
+            path.join(__dirname, '..', 'procedures', 'sp_manage_active_court_maintenance.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of maintenanceUpdate) await pool.request().batch(batch);
+
+        const courtAvailability = fs.readFileSync(
+            path.join(__dirname, '..', 'procedures', 'sp_get_courts.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of courtAvailability) await pool.request().batch(batch);
+
         console.log('====================================================');
         console.log('🎉 Full Database Schema & Stored Procedures Deployed Successfully!');
         console.log('====================================================');

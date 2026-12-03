@@ -1,0 +1,38 @@
+.club-rating-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: #d69c38;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.club-rating-star {
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #d8d6cf;
+    font: inherit;
+    line-height: 1;
+}
+
+.club-rating-star.is-selected { color: #d69c38; }
+.club-rating-stars--interactive .club-rating-star {
+    width: 30px;
+    height: 34px;
+    border-radius: 7px;
+    font-size: 25px;
+    cursor: pointer;
+    transition: color .16s ease, background-color .16s ease, transform .16s ease;
+}
+.club-rating-stars--interactive .club-rating-star:hover:not(:disabled) {
+    background: color-mix(in srgb, #d69c38 12%, transparent);
+    transform: translateY(-1px);
+}
+.club-rating-stars--interactive .club-rating-star:focus-visible {
+    outline: 2px solid var(--color-primary, #365cf5);
+    outline-offset: 1px;
+}
+.club-rating-stars--interactive .club-rating-star:disabled { cursor: default; }

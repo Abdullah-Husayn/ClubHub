@@ -44,7 +44,14 @@ async function run() {
         // 2. Run procedures sp_slot_holds
         await executeSqlFile(pool, 'procedures/sp_slot_holds.sql');
 
-        // 3. Run seed 004
+        // 3. Add team ownership, approvals, and member join-request procedures
+        await executeSqlFile(pool, 'schema/008_team_lifecycle.sql');
+        await executeSqlFile(pool, 'procedures/sp_team_lifecycle.sql');
+
+        // 4. Run admin tournament workspace procedures
+        await executeSqlFile(pool, 'procedures/sp_admin_tournament_management.sql');
+
+        // 5. Run seed 004
         await executeSqlFile(pool, 'seed/004_court_booking_seed.sql');
 
         console.log('\n🎉 All database schema updates, stored procedures, and seed data deployed successfully!');
