@@ -40,6 +40,8 @@
 .dashboard-sidebar-brand img { width: 28px; height: 28px; object-fit: contain; }
 .dashboard-sidebar-brand strong { color: var(--text-primary); font-size: 18px; font-weight: 750; letter-spacing: -.03em; }
 .dashboard-sidebar-role { margin-inline-start: auto; padding: 4px 9px; border: 1px solid color-mix(in srgb, var(--color-primary) 28%, transparent); border-radius: 999px; color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 8%, var(--bg-card)); font-size: 10px; font-weight: 700; }
+.dashboard-sidebar-close { display: none; align-items: center; justify-content: center; flex: 0 0 34px; width: 34px; height: 34px; margin-inline-start: auto; padding: 0; border: 1px solid var(--border-card); border-radius: 9px; color: var(--text-secondary); background: var(--bg-card); cursor: pointer; }
+.dashboard-sidebar-close svg { width: 18px; height: 18px; }
 .dashboard-sidebar-user { display: flex; align-items: center; gap: 12px; min-height: 78px; padding: 14px 18px; border-bottom: 1px solid var(--border-card); }
 .dashboard-sidebar-avatar { display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center; border-radius: 50%; color: var(--color-primary-text); background: var(--color-primary); font-size: 14px; font-weight: 700; }
 .dashboard-sidebar-user-copy { display: grid; gap: 3px; min-width: 0; }
@@ -81,6 +83,8 @@ html.dark .dashboard-sidebar-link.is-active { background: color-mix(in srgb, var
   .dashboard-sidebar { transform: translateX(-105%); }
   .dashboard-shell[dir="rtl"] .dashboard-sidebar { transform: translateX(105%); }
   .dashboard-sidebar.is-open,.dashboard-shell[dir="rtl"] .dashboard-sidebar.is-open { transform: translateX(0); }
+  .dashboard-sidebar-role { margin-inline-start: 0; }
+  .dashboard-sidebar.is-open .dashboard-sidebar-close { display: inline-flex; }
   .dashboard-sidebar-scrim { display: block; position: fixed; inset: 0; z-index: 59; border: 0; background: #0b102066; }
 }
 

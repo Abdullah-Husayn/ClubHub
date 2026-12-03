@@ -50,7 +50,7 @@ export default function DashboardSidebar({ role, displayName, roleLabel, items, 
     return <>
         {open && <button type="button" className="dashboard-sidebar-scrim" aria-label={t.close} onClick={onClose} />}
         <aside className={`dashboard-sidebar ${open ? "is-open" : ""}`} data-role={role}>
-            <div className="dashboard-sidebar-brand"><img src={logo} alt="" /><strong>ClubHub</strong><span className="dashboard-sidebar-role">{roleLabel}</span></div>
+            <div className="dashboard-sidebar-brand"><img src={logo} alt="" /><strong>ClubHub</strong><span className="dashboard-sidebar-role">{roleLabel}</span><button type="button" className="dashboard-sidebar-close" aria-label={lang === "ar" ? "إغلاق القائمة" : "Close navigation"} onClick={onClose}><DashboardIcon name="close" /></button></div>
             <div className="dashboard-sidebar-user"><span className="dashboard-sidebar-avatar">{initials || roleLabel?.slice(0, 1)}</span><span className="dashboard-sidebar-user-copy"><strong>{displayName}</strong><small>{roleLabel}</small></span></div>
             <nav className="dashboard-sidebar-nav" aria-label={`${roleLabel} navigation`}>
                 {items.map((item) => <button key={item.id} type="button" className={`dashboard-sidebar-link ${activeId === item.id ? "is-active" : ""}`} onClick={() => { onNavigate(item.id); onClose(); }}>

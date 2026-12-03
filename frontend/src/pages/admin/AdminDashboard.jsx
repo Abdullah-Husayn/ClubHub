@@ -1030,11 +1030,17 @@ function SportsSection({ sports, onReload, showFeedback, lang }) {
     const [choice, setChoice] = useState("");
     const [custom, setCustom] = useState("");
     const [saving, setSaving] = useState(false);
-    const options = [["Football", "⚽"], ["Basketball", "🏀"], ["Tennis", "🎾"], ["Volleyball", "🏐"], ["Badminton", "🏸"], ["Padel", "🎾"], ["Squash", "🏸"], ["Futsal", "⚽"], ["Other", "＋"]];
+    const options = [["Football", "⚽"], ["Basketball", "🏀"], ["Tennis", "🎾"], ["Volleyball", "🏐"], ["Badminton", "🏸"], ["Padel", "🎾"], ["Squash", "🏸"], ["Futsal", "⚽"], ["Pickleball", "🏓"], ["Table Tennis", "🏓"], ["Racquetball", "🎾"], ["Handball", "🤾"], ["Rugby", "🏉"], ["Cricket", "🏏"], ["Baseball", "⚾"], ["Softball", "🥎"], ["Hockey", "🏑"], ["Ice Hockey", "🏒"], ["Swimming", "🏊"], ["Athletics", "🏃"], ["Gymnastics", "🤸"], ["Boxing", "🥊"], ["Martial Arts", "🥋"], ["Other", "＋"]];
+    const existingSportNames = new Set(sports.map((sport) => sport.name.trim().toLowerCase()));
+    const availableOptions = options.filter(([name]) => name === "Other" || !existingSportNames.has(name.toLowerCase()));
     const add = async (event) => {
         event.preventDefault();
         const name = choice === "Other" ? custom.trim() : choice;
         if (!name) return;
+        if (existingSportNames.has(name.toLowerCase())) {
+            showFeedback("error", t(lang, "This sport has already been added. Choose it from the sports list below.", "تمت إضافة هذه الرياضة بالفعل. اخترها من قائمة الرياضات أدناه."));
+            return;
+        }
         setSaving(true);
         try { await createSport({ name }); await onReload(); setChoice(""); setCustom(""); showFeedback("success", t(lang, "Sport added.", "تمت إضافة الرياضة.")); }
         catch (error) { showFeedback("error", error.message); }
@@ -1043,7 +1049,7 @@ function SportsSection({ sports, onReload, showFeedback, lang }) {
     return <div className="adm-section">
         <div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Sports", "الرياضات")}</h2></div></div>
         <form className="adm-card adm-sports-add" onSubmit={add}>
-            <label className="adm-form-group"><span>{t(lang, "Choose a sport", "اختر رياضة")}</span><select className="adm-input adm-select" value={choice} onChange={(event) => setChoice(event.target.value)} required><option value="">{t(lang, "Select a sport…", "اختر رياضة…")}</option>{options.map(([name, icon]) => <option key={name} value={name}>{icon}  {name}</option>)}</select></label>
+            <label className="adm-form-group"><span>{t(lang, "Choose a sport", "اختر رياضة")}</span><select className="adm-input adm-select" value={choice} onChange={(event) => setChoice(event.target.value)} required><option value="">{t(lang, "Select a sport…", "اختر رياضة…")}</option>{availableOptions.map(([name, icon]) => <option key={name} value={name}>{icon}  {name === "Other" ? t(lang, "Other (enter a name)", "أخرى (أدخل الاسم)") : name}</option>)}</select></label>
             {choice === "Other" && <label className="adm-form-group"><span>{t(lang, "Sport name", "اسم الرياضة")}</span><input className="adm-input" value={custom} onChange={(event) => setCustom(event.target.value)} maxLength={50} required /></label>}
             <button className="adm-btn adm-btn--primary" type="submit" disabled={saving}>{saving ? t(lang, "Adding…", "جارٍ الإضافة…") : t(lang, "Add sport", "إضافة الرياضة")}</button>
         </form>
