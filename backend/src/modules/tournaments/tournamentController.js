@@ -209,6 +209,13 @@ export async function scheduleMatch(req, res) {
         });
     }
 
+    if (!refereeId && !Boolean(autoAssignReferee)) {
+        return res.status(400).json({
+            code: 'REFEREE_REQUIRED',
+            message: 'Every tournament match must have a referee. Select one or allow automatic assignment.',
+        });
+    }
+
     try {
         const match = await scheduleMatchInDb({
             adminUserId: req.user.userId,
