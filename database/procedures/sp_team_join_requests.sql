@@ -21,16 +21,16 @@ BEGIN
         THROW 51216, 'TEAM_LEADER_REQUIRED', 1;
 
     SELECT
-        jr.join_request_id,
+        jr.team_join_request_id AS join_request_id,
         jr.team_id,
         jr.member_id,
         u.user_name,
         LTRIM(RTRIM(CONCAT(u.first_name, N' ', u.last_name))) AS full_name,
-        jr.requested_at
+        jr.created_at AS requested_at
     FROM dbo.team_join_request jr
     JOIN dbo.[user] u ON u.user_id = jr.member_id
     WHERE jr.team_id = @team_id AND jr.status = 'pending'
-    ORDER BY jr.requested_at ASC;
+    ORDER BY jr.created_at ASC;
 END;
 GO
 
@@ -61,7 +61,7 @@ BEGIN
     BEGIN TRY
         SELECT @member_id = member_id
         FROM dbo.team_join_request WITH (UPDLOCK, HOLDLOCK)
-        WHERE join_request_id = @request_id AND team_id = @team_id AND status = 'pending';
+        WHERE team_join_request_id = @request_id AND team_id = @team_id AND status = 'pending';
 
         IF @member_id IS NULL
             THROW 51218, 'JOIN_REQUEST_NOT_PENDING', 1;
@@ -77,25 +77,25 @@ BEGIN
 
         UPDATE dbo.team_join_request
         SET status = @decision,
-            reviewed_at = SYSUTCDATETIME(),
+            decided_at = SYSUTCDATETIME(),
             reviewed_by_member_id = @leader_member_id
-        WHERE join_request_id = @request_id;
+        WHERE team_join_request_id = @request_id;
 
         COMMIT TRANSACTION;
 
         SELECT
-            jr.join_request_id,
+            jr.team_join_request_id AS join_request_id,
             jr.team_id,
             t.name AS team_name,
             jr.member_id,
             u.user_name,
             LTRIM(RTRIM(CONCAT(u.first_name, N' ', u.last_name))) AS full_name,
             jr.status,
-            jr.reviewed_at
+            jr.decided_at AS reviewed_at
         FROM dbo.team_join_request jr
         JOIN dbo.[team] t ON t.team_id = jr.team_id
         JOIN dbo.[user] u ON u.user_id = jr.member_id
-        WHERE jr.join_request_id = @request_id;
+        WHERE jr.team_join_request_id = @request_id;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;

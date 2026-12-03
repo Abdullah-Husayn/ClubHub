@@ -48,42 +48,29 @@ BEGIN
         END
 
         DECLARE @request_id INT;
-        DECLARE @request_status VARCHAR(16);
-        SELECT @request_id = join_request_id, @request_status = status
+        SELECT @request_id = team_join_request_id
         FROM dbo.team_join_request WITH (UPDLOCK, HOLDLOCK)
-        WHERE team_id = @team_id AND member_id = @member_id;
+        WHERE team_id = @team_id AND member_id = @member_id AND status = 'pending';
 
-        IF @request_status = 'pending'
+        IF @request_id IS NOT NULL
             THROW 51215, 'JOIN_REQUEST_PENDING', 1;
 
-        IF @request_id IS NULL
-        BEGIN
-            INSERT INTO dbo.team_join_request (team_id, member_id)
-            VALUES (@team_id, @member_id);
-            SET @request_id = CONVERT(INT, SCOPE_IDENTITY());
-        END
-        ELSE
-        BEGIN
-            UPDATE dbo.team_join_request
-            SET status = 'pending',
-                requested_at = SYSUTCDATETIME(),
-                reviewed_at = NULL,
-                reviewed_by_member_id = NULL
-            WHERE join_request_id = @request_id;
-        END
+        INSERT INTO dbo.team_join_request (team_id, member_id)
+        VALUES (@team_id, @member_id);
+        SET @request_id = CONVERT(INT, SCOPE_IDENTITY());
 
         COMMIT TRANSACTION;
 
         SELECT
-            jr.join_request_id,
+            jr.team_join_request_id AS join_request_id,
             jr.team_id,
             t.name AS team_name,
             jr.member_id,
             jr.status,
-            jr.requested_at
+            jr.created_at AS requested_at
         FROM dbo.team_join_request jr
         JOIN dbo.[team] t ON t.team_id = jr.team_id
-        WHERE jr.join_request_id = @request_id;
+        WHERE jr.team_join_request_id = @request_id;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;

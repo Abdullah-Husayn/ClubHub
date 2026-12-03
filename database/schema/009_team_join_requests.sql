@@ -6,14 +6,13 @@
 IF OBJECT_ID('dbo.team_join_request', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.team_join_request (
-        join_request_id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        team_join_request_id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_TeamJoinRequest PRIMARY KEY,
         team_id INT NOT NULL,
         member_id INT NOT NULL,
         status VARCHAR(16) NOT NULL CONSTRAINT DF_TeamJoinRequest_Status DEFAULT ('pending'),
-        requested_at DATETIME2 NOT NULL CONSTRAINT DF_TeamJoinRequest_RequestedAt DEFAULT SYSUTCDATETIME(),
-        reviewed_at DATETIME2 NULL,
+        created_at DATETIME2 NOT NULL CONSTRAINT DF_TeamJoinRequest_Created DEFAULT SYSUTCDATETIME(),
+        decided_at DATETIME2 NULL,
         reviewed_by_member_id INT NULL,
-        CONSTRAINT UQ_TeamJoinRequest_TeamMember UNIQUE (team_id, member_id),
         CONSTRAINT CK_TeamJoinRequest_Status CHECK (status IN ('pending', 'approved', 'rejected')),
         CONSTRAINT FK_TeamJoinRequest_Team FOREIGN KEY (team_id)
             REFERENCES dbo.[team](team_id) ON DELETE CASCADE,
@@ -27,10 +26,11 @@ GO
 
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
-    WHERE name = 'IX_TeamJoinRequest_TeamStatus' AND object_id = OBJECT_ID('dbo.team_join_request')
+    WHERE name = 'UX_TeamJoinRequest_Pending' AND object_id = OBJECT_ID('dbo.team_join_request')
 )
 BEGIN
-    CREATE INDEX IX_TeamJoinRequest_TeamStatus
-        ON dbo.team_join_request (team_id, status, requested_at);
+    CREATE UNIQUE INDEX UX_TeamJoinRequest_Pending
+        ON dbo.team_join_request (team_id, member_id)
+        WHERE status = 'pending';
 END
 GO
