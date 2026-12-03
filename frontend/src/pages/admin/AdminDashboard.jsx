@@ -234,7 +234,6 @@ export default function AdminDashboard({
                 startTime: mForm.startTime,
                 endTime: mForm.endTime,
                 refereeId: mForm.refereeId ? Number(mForm.refereeId) : null,
-                autoAssignReferee: !mForm.refereeId,
             });
             setFeedback({
                 type: "success",
@@ -717,13 +716,16 @@ export default function AdminDashboard({
                                                 </select>
                                             </div>
                                             <div className="ch-form-group">
-                                                <label>{say("Referee", "الحكم")} ({selectedTournament.sport_name})</label>
-                                                <select value={mForm.refereeId} onChange={(e) => setMForm({ ...mForm, refereeId: e.target.value })}>
-                                                    <option value="">{say("Auto-assign available referee", "تعيين تلقائي لحكم متاح")}</option>
+                                                <label>{say("Choose referee", "اختر الحكم")} ({selectedTournament.sport_name}) *</label>
+                                                <select value={mForm.refereeId} onChange={(e) => setMForm({ ...mForm, refereeId: e.target.value })} required>
+                                                    <option value="">{say("Select a referee", "اختر حكماً")}</option>
                                                     {sportRefereesForTournament.map((r) => (
                                                         <option key={r.referee_id} value={r.referee_id}>{r.full_name}</option>
                                                     ))}
                                                 </select>
+                                                {sportRefereesForTournament.length === 0 && (
+                                                    <small>{say("No available referees for this sport. Add one in Referee Management first.", "لا يوجد حكام متاحون لهذه الرياضة. أضف حكماً من إدارة الحكام أولاً.")}</small>
+                                                )}
                                             </div>
                                             <div className="ch-form-group">
                                                 <label>{say("Round", "الدور")}</label>
@@ -749,7 +751,7 @@ export default function AdminDashboard({
                                                 <input type="time" value={mForm.endTime} onChange={(e) => setMForm({ ...mForm, endTime: e.target.value })} required />
                                             </div>
                                             <div className="ch-form-group" style={{ display: "flex", alignItems: "flex-end" }}>
-                                                <button type="submit" className="ch-btn ch-btn--primary" disabled={busy || !mForm.courtId || !mForm.team1Id || !mForm.team2Id}>
+                                                <button type="submit" className="ch-btn ch-btn--primary" disabled={busy || !mForm.courtId || !mForm.team1Id || !mForm.team2Id || !mForm.refereeId}>
                                                     {say("Schedule Match", "جدولة المباراة")}
                                                 </button>
                                             </div>

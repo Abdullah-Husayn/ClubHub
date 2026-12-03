@@ -1,0 +1,105 @@
+-- ============================================================================
+-- Procedures: dbo.sp_team_join_requests, dbo.sp_team_join_request_decide
+-- Purpose: Let team leaders review member requests to join their team.
+-- Tables Touched: [team], [member], [team_join_request], [team_member], [user]
+-- Caller: Backend team API (member leader)
+-- ============================================================================
+CREATE OR ALTER PROCEDURE dbo.sp_team_join_requests
+    @team_id INT,
+    @leader_member_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.[team] WHERE team_id = @team_id)
+        THROW 51211, 'TEAM_NOT_FOUND', 1;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM dbo.[team]
+        WHERE team_id = @team_id AND created_by_member_id = @leader_member_id
+    )
+        THROW 51216, 'TEAM_LEADER_REQUIRED', 1;
+
+    SELECT
+        jr.join_request_id,
+        jr.team_id,
+        jr.member_id,
+        u.user_name,
+        LTRIM(RTRIM(CONCAT(u.first_name, N' ', u.last_name))) AS full_name,
+        jr.requested_at
+    FROM dbo.team_join_request jr
+    JOIN dbo.[user] u ON u.user_id = jr.member_id
+    WHERE jr.team_id = @team_id AND jr.status = 'pending'
+    ORDER BY jr.requested_at ASC;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_team_join_request_decide
+    @team_id INT,
+    @request_id INT,
+    @leader_member_id INT,
+    @decision VARCHAR(16)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF @decision IS NULL OR @decision NOT IN ('approved', 'rejected')
+        THROW 51217, 'INVALID_JOIN_REQUEST_DECISION', 1;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.[team] WHERE team_id = @team_id)
+        THROW 51211, 'TEAM_NOT_FOUND', 1;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM dbo.[team]
+        WHERE team_id = @team_id AND created_by_member_id = @leader_member_id
+    )
+        THROW 51216, 'TEAM_LEADER_REQUIRED', 1;
+
+    DECLARE @member_id INT;
+    BEGIN TRANSACTION;
+    BEGIN TRY
+        SELECT @member_id = member_id
+        FROM dbo.team_join_request WITH (UPDLOCK, HOLDLOCK)
+        WHERE join_request_id = @request_id AND team_id = @team_id AND status = 'pending';
+
+        IF @member_id IS NULL
+            THROW 51218, 'JOIN_REQUEST_NOT_PENDING', 1;
+
+        IF @decision = 'approved'
+        BEGIN
+            IF EXISTS (SELECT 1 FROM dbo.[team_member] WHERE team_id = @team_id AND member_id = @member_id)
+                THROW 51212, 'ALREADY_TEAM_MEMBER', 1;
+
+            INSERT INTO dbo.[team_member] (team_id, member_id)
+            VALUES (@team_id, @member_id);
+        END
+
+        UPDATE dbo.team_join_request
+        SET status = @decision,
+            reviewed_at = SYSUTCDATETIME(),
+            reviewed_by_member_id = @leader_member_id
+        WHERE join_request_id = @request_id;
+
+        COMMIT TRANSACTION;
+
+        SELECT
+            jr.join_request_id,
+            jr.team_id,
+            t.name AS team_name,
+            jr.member_id,
+            u.user_name,
+            LTRIM(RTRIM(CONCAT(u.first_name, N' ', u.last_name))) AS full_name,
+            jr.status,
+            jr.reviewed_at
+        FROM dbo.team_join_request jr
+        JOIN dbo.[team] t ON t.team_id = jr.team_id
+        JOIN dbo.[user] u ON u.user_id = jr.member_id
+        WHERE jr.join_request_id = @request_id;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO

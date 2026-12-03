@@ -1,8 +1,8 @@
 -- ============================================================================
 -- Procedures: dbo.sp_tournament_update_status, dbo.sp_match_schedule,
 --             dbo.sp_match_record_result
--- Purpose: Admin tournament lifecycle, conflict-free match scheduling with
---          sport-matched referee assignment, and match result recording.
+-- Purpose: Admin tournament lifecycle, match scheduling with an explicitly
+--          selected sport-matched referee, and match result recording.
 -- Tables Touched: [admin], [tournament], [tournament_team], [team], [court],
 --                 [court_maintenance], [booking], [training_session],
 --                 [slot_hold], [referee], [match]
@@ -61,8 +61,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_match_schedule
     @match_date           DATE,
     @start_time           TIME,
     @end_time             TIME,
-    @referee_id           INT = NULL,
-    @auto_assign_referee  BIT = 1
+    @referee_id           INT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -175,70 +174,41 @@ BEGIN
         )
             THROW 51333, 'SLOT_ALREADY_HELD', 1;
 
-        -- Referee validation / auto-assignment (must specialize in tournament sport & be free)
+        -- The admin must select the referee for each tournament match.
         DECLARE @final_referee_id INT = @referee_id;
 
-        IF @final_referee_id IS NOT NULL
-        BEGIN
-            DECLARE @r_sport_id INT;
-            DECLARE @r_available BIT;
-            SELECT @r_sport_id = sport_id, @r_available = is_available
-            FROM dbo.[referee] WITH (UPDLOCK, HOLDLOCK)
-            WHERE referee_id = @final_referee_id;
-
-            IF @r_sport_id IS NULL
-                THROW 51334, 'REFEREE_NOT_FOUND', 1;
-
-            IF @r_available = 0
-                THROW 51335, 'REFEREE_UNAVAILABLE', 1;
-
-            IF @r_sport_id <> @t_sport_id
-                THROW 51336, 'REFEREE_SPORT_MISMATCH', 1;
-
-            IF EXISTS (
-                SELECT 1 FROM dbo.[booking]
-                WHERE referee_id = @final_referee_id
-                  AND play_date = @match_date
-                  AND status = 'confirmed'
-                  AND NOT (end_time <= @start_time OR start_time >= @end_time)
-            ) OR EXISTS (
-                SELECT 1 FROM dbo.[match]
-                WHERE referee_id = @final_referee_id
-                  AND match_date = @match_date
-                  AND status IN ('scheduled', 'in_progress')
-                  AND NOT (end_time <= @start_time OR start_time >= @end_time)
-            )
-                THROW 51337, 'REFEREE_CONFLICT', 1;
-        END
-        ELSE IF @auto_assign_referee = 1
-        BEGIN
-            SELECT TOP 1 @final_referee_id = r.referee_id
-            FROM dbo.[referee] r WITH (UPDLOCK, HOLDLOCK)
-            WHERE r.sport_id = @t_sport_id
-              AND r.is_available = 1
-              AND NOT EXISTS (
-                  SELECT 1 FROM dbo.[booking] b
-                  WHERE b.referee_id = r.referee_id
-                    AND b.play_date = @match_date
-                    AND b.status = 'confirmed'
-                    AND NOT (b.end_time <= @start_time OR b.start_time >= @end_time)
-              )
-              AND NOT EXISTS (
-                  SELECT 1 FROM dbo.[match] m
-                  WHERE m.referee_id = r.referee_id
-                    AND m.match_date = @match_date
-                    AND m.status IN ('scheduled', 'in_progress')
-                    AND NOT (m.end_time <= @start_time OR m.start_time >= @end_time)
-              )
-            ORDER BY r.referee_id ASC;
-
-            IF @final_referee_id IS NULL
-                THROW 51338, 'NO_REFEREE_AVAILABLE', 1;
-        END
-        ELSE
-        BEGIN
+        IF @final_referee_id IS NULL
             THROW 51339, 'REFEREE_REQUIRED', 1;
-        END
+
+        DECLARE @r_sport_id INT;
+        DECLARE @r_available BIT;
+        SELECT @r_sport_id = sport_id, @r_available = is_available
+        FROM dbo.[referee] WITH (UPDLOCK, HOLDLOCK)
+        WHERE referee_id = @final_referee_id;
+
+        IF @r_sport_id IS NULL
+            THROW 51334, 'REFEREE_NOT_FOUND', 1;
+
+        IF @r_available = 0
+            THROW 51335, 'REFEREE_UNAVAILABLE', 1;
+
+        IF @r_sport_id <> @t_sport_id
+            THROW 51336, 'REFEREE_SPORT_MISMATCH', 1;
+
+        IF EXISTS (
+            SELECT 1 FROM dbo.[booking]
+            WHERE referee_id = @final_referee_id
+              AND play_date = @match_date
+              AND status = 'confirmed'
+              AND NOT (end_time <= @start_time OR start_time >= @end_time)
+        ) OR EXISTS (
+            SELECT 1 FROM dbo.[match]
+            WHERE referee_id = @final_referee_id
+              AND match_date = @match_date
+              AND status IN ('scheduled', 'in_progress')
+              AND NOT (end_time <= @start_time OR start_time >= @end_time)
+        )
+            THROW 51337, 'REFEREE_CONFLICT', 1;
 
         INSERT INTO dbo.[match] (
             tournament_id, court_id, referee_id, team1_id, team2_id,

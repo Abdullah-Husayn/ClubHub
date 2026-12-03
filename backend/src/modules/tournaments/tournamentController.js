@@ -1,12 +1,14 @@
 import {
     createTeam as createTeamInDb,
     createTournament as createTournamentInDb,
+    decideTeamJoinRequest as decideTeamJoinRequestInDb,
     getTeam,
     getTournament,
     joinTeam as joinTeamInDb,
     leaveTeam as leaveTeamInDb,
     listAllTeams,
     listMemberTeams,
+    listTeamJoinRequests as listTeamJoinRequestsInDb,
     listTournaments,
     recordMatchResult as recordMatchResultInDb,
     registerTeam,
@@ -187,8 +189,7 @@ export async function scheduleMatch(req, res) {
         matchDate,
         startTime,
         endTime,
-        refereeId = null,
-        autoAssignReferee = true,
+        refereeId,
     } = req.body || {};
 
     if (
@@ -201,18 +202,11 @@ export async function scheduleMatch(req, res) {
         !validDate(matchDate) ||
         !validTime(startTime) ||
         !validTime(endTime) ||
-        (refereeId !== null && refereeId !== '' && !positiveId(refereeId))
+        !positiveId(refereeId)
     ) {
         return res.status(400).json({
             code: 'VALIDATION_ERROR',
-            message: 'Provide valid courtId, team1Id, team2Id, round, matchDate (YYYY-MM-DD), startTime & endTime (HH:MM), and optional refereeId.',
-        });
-    }
-
-    if (!refereeId && !Boolean(autoAssignReferee)) {
-        return res.status(400).json({
-            code: 'REFEREE_REQUIRED',
-            message: 'Every tournament match must have a referee. Select one or allow automatic assignment.',
+            message: 'Provide valid courtId, team1Id, team2Id, round, matchDate, startTime, endTime, and a specific refereeId.',
         });
     }
 
@@ -227,8 +221,7 @@ export async function scheduleMatch(req, res) {
             matchDate,
             startTime,
             endTime,
-            refereeId: refereeId ? Number(refereeId) : null,
-            autoAssignReferee: refereeId ? false : Boolean(autoAssignReferee),
+            refereeId: Number(refereeId),
         });
         return res.status(201).json({ match });
     } catch (error) {
@@ -252,8 +245,7 @@ export async function scheduleMatch(req, res) {
             REFEREE_UNAVAILABLE: [409, 'REFEREE_UNAVAILABLE', 'Selected referee is currently marked unavailable.'],
             REFEREE_SPORT_MISMATCH: [400, 'REFEREE_SPORT_MISMATCH', 'Referee must specialize in the tournament sport.'],
             REFEREE_CONFLICT: [409, 'REFEREE_CONFLICT', 'Selected referee already officiates another booking or match during that time.'],
-            NO_REFEREE_AVAILABLE: [409, 'NO_REFEREE_AVAILABLE', 'No conflict-free referee specializing in this sport is available for that slot.'],
-            REFEREE_REQUIRED: [400, 'REFEREE_REQUIRED', 'Every tournament match must have a referee. Select one or allow automatic assignment.'],
+            REFEREE_REQUIRED: [400, 'REFEREE_REQUIRED', 'Every tournament match must have a referee selected by the admin.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         console.error('Match scheduling failed:', error.message);
@@ -354,17 +346,69 @@ export async function joinTeam(req, res) {
         return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Team ID must be a positive integer.' });
     }
     try {
-        const membership = await joinTeamInDb({ teamId: Number(req.params.teamId), memberId: req.user.userId });
-        return res.status(201).json({ membership });
+        const result = await joinTeamInDb({ teamId: Number(req.params.teamId), memberId: req.user.userId });
+        if (result.status === 'pending') return res.status(202).json({ request: result });
+        return res.status(201).json({ membership: result });
     } catch (error) {
         const mapped = mapDomainError(error, {
             TEAM_NOT_FOUND: [404, 'TEAM_NOT_FOUND', 'Team not found.'],
             ALREADY_TEAM_MEMBER: [409, 'ALREADY_TEAM_MEMBER', 'You already belong to this team.'],
+            JOIN_REQUEST_PENDING: [409, 'JOIN_REQUEST_PENDING', 'Your request to join this team is already waiting for the leader.'],
             MEMBER_NOT_FOUND: [403, 'MEMBER_NOT_FOUND', 'Only member accounts can join teams.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         console.error('Team join failed:', error.message);
         return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not join team.' });
+    }
+}
+
+export async function listTeamJoinRequests(req, res) {
+    if (!positiveId(req.params.teamId)) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Team ID must be a positive integer.' });
+    }
+    try {
+        const requests = await listTeamJoinRequestsInDb({
+            teamId: Number(req.params.teamId),
+            leaderMemberId: req.user.userId,
+        });
+        return res.json({ count: requests.length, requests });
+    } catch (error) {
+        const mapped = mapDomainError(error, {
+            TEAM_NOT_FOUND: [404, 'TEAM_NOT_FOUND', 'Team not found.'],
+            TEAM_LEADER_REQUIRED: [403, 'TEAM_LEADER_REQUIRED', 'Only this team’s leader can review join requests.'],
+        });
+        if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
+        console.error('Team join requests failed:', error.message);
+        return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not retrieve team join requests.' });
+    }
+}
+
+export async function decideTeamJoinRequest(req, res) {
+    if (!positiveId(req.params.teamId) || !positiveId(req.params.requestId)) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Team and join request IDs must be positive integers.' });
+    }
+    const decision = req.body?.decision;
+    if (!['approved', 'rejected'].includes(decision)) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Decision must be approved or rejected.' });
+    }
+    try {
+        const request = await decideTeamJoinRequestInDb({
+            teamId: Number(req.params.teamId),
+            requestId: Number(req.params.requestId),
+            leaderMemberId: req.user.userId,
+            decision,
+        });
+        return res.json({ request });
+    } catch (error) {
+        const mapped = mapDomainError(error, {
+            TEAM_NOT_FOUND: [404, 'TEAM_NOT_FOUND', 'Team not found.'],
+            TEAM_LEADER_REQUIRED: [403, 'TEAM_LEADER_REQUIRED', 'Only this team’s leader can review join requests.'],
+            JOIN_REQUEST_NOT_PENDING: [409, 'JOIN_REQUEST_NOT_PENDING', 'This join request has already been reviewed.'],
+            ALREADY_TEAM_MEMBER: [409, 'ALREADY_TEAM_MEMBER', 'This member already belongs to the team.'],
+        });
+        if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
+        console.error('Team join request decision failed:', error.message);
+        return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not review team join request.' });
     }
 }
 

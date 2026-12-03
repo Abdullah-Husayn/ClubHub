@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Procedures: dbo.sp_team_list_for_member, dbo.sp_team_list_all, dbo.sp_team_get
 -- Purpose: List teams a member belongs to, browse all teams, or inspect a team's roster.
--- Tables Touched: [team], [team_member], [user]
+-- Tables Touched: [team], [team_member], [team_join_request], [user]
 -- Caller: Backend team API
 -- ============================================================================
 CREATE OR ALTER PROCEDURE dbo.sp_team_list_for_member
@@ -43,6 +43,10 @@ BEGIN
         CONVERT(BIT, CASE WHEN @member_id IS NOT NULL AND EXISTS (
             SELECT 1 FROM dbo.[team_member] tm WHERE tm.team_id = t.team_id AND tm.member_id = @member_id
         ) THEN 1 ELSE 0 END) AS is_member,
+        CONVERT(BIT, CASE WHEN @member_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM dbo.team_join_request jr
+            WHERE jr.team_id = t.team_id AND jr.member_id = @member_id AND jr.status = 'pending'
+        ) THEN 1 ELSE 0 END) AS is_pending,
         (SELECT COUNT(*) FROM dbo.[team_member] tm2 WHERE tm2.team_id = t.team_id) AS member_count
     FROM dbo.[team] t
     LEFT JOIN dbo.[user] u ON u.user_id = t.created_by_member_id

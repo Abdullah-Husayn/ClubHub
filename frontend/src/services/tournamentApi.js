@@ -95,7 +95,26 @@ export async function joinTeam(teamId) {
         method: "POST",
         headers: getAuthHeaders(),
     });
-    return handleResponse(res);
+    const data = await handleResponse(res);
+    return data.request || data.membership;
+}
+
+export async function fetchTeamJoinRequests(teamId) {
+    const res = await fetch(`${API_BASE_URL}/teams/${teamId}/join-requests`, {
+        headers: getAuthHeaders(),
+    });
+    const data = await handleResponse(res);
+    return data.requests || [];
+}
+
+export async function reviewTeamJoinRequest(teamId, requestId, decision) {
+    const res = await fetch(`${API_BASE_URL}/teams/${teamId}/join-requests/${requestId}`, {
+        method: "PATCH",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ decision }),
+    });
+    const data = await handleResponse(res);
+    return data.request;
 }
 
 export async function leaveTeam(teamId) {

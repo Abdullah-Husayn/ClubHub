@@ -89,8 +89,7 @@ export async function scheduleMatch({
     matchDate,
     startTime,
     endTime,
-    refereeId = null,
-    autoAssignReferee = true,
+    refereeId,
 }) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
@@ -104,7 +103,6 @@ export async function scheduleMatch({
         .input('start_time', sql.VarChar(10), startTime)
         .input('end_time', sql.VarChar(10), endTime)
         .input('referee_id', sql.Int, refereeId)
-        .input('auto_assign_referee', sql.Bit, autoAssignReferee ? 1 : 0)
         .execute('dbo.sp_match_schedule');
     return result.recordset[0];
 }
@@ -168,6 +166,26 @@ export async function joinTeam({ teamId, memberId }) {
         .input('team_id', sql.Int, teamId)
         .input('member_id', sql.Int, memberId)
         .execute('dbo.sp_team_join');
+    return result.recordset[0];
+}
+
+export async function listTeamJoinRequests({ teamId, leaderMemberId }) {
+    const pool = requirePool(await getDbPool());
+    const result = await pool.request()
+        .input('team_id', sql.Int, teamId)
+        .input('leader_member_id', sql.Int, leaderMemberId)
+        .execute('dbo.sp_team_join_requests');
+    return result.recordset;
+}
+
+export async function decideTeamJoinRequest({ teamId, requestId, leaderMemberId, decision }) {
+    const pool = requirePool(await getDbPool());
+    const result = await pool.request()
+        .input('team_id', sql.Int, teamId)
+        .input('request_id', sql.Int, requestId)
+        .input('leader_member_id', sql.Int, leaderMemberId)
+        .input('decision', sql.VarChar(16), decision)
+        .execute('dbo.sp_team_join_request_decide');
     return result.recordset[0];
 }
 

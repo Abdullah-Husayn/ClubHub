@@ -5,11 +5,13 @@ import {
     fetchCurrentUser,
     fetchMyTeams,
     fetchTeamDetail,
+    fetchTeamJoinRequests,
     fetchTournamentDetail,
     fetchTournaments,
     joinTeam,
     leaveTeam,
     registerTeamInTournament,
+    reviewTeamJoinRequest,
 } from "../../services/tournamentApi";
 
 const money = (amount) =>
@@ -39,6 +41,8 @@ export default function MemberTeamsTournaments({ mode, lang }) {
     const [allTeams, setAllTeams] = useState([]);
     const [newTeamName, setNewTeamName] = useState("");
     const [selectedTeam, setSelectedTeam] = useState(null);
+    const [requestsTeamId, setRequestsTeamId] = useState(null);
+    const [joinRequestsByTeam, setJoinRequestsByTeam] = useState({});
 
     // Tournaments state
     const [statusFilter, setStatusFilter] = useState("");
@@ -121,13 +125,60 @@ export default function MemberTeamsTournaments({ mode, lang }) {
         setBusy(true);
         setFeedback(null);
         try {
-            await joinTeam(team.team_id);
+            const result = await joinTeam(team.team_id);
             setFeedback({
                 type: "success",
-                text: say(`Joined team "${team.name}".`, `انضممت إلى فريق "${team.name}".`),
+                text: result.status === "pending"
+                    ? say(`Join request sent to ${team.leader_name}.`, `تم إرسال طلب الانضمام إلى ${team.leader_name}.`)
+                    : say(`Joined team "${team.name}".`, `انضممت إلى فريق "${team.name}".`),
             });
             await loadTeamsData();
             if (selectedTeam?.team_id === team.team_id) {
+                setSelectedTeam(await fetchTeamDetail(team.team_id));
+            }
+        } catch (err) {
+            setFeedback({ type: "error", text: err.message });
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleToggleJoinRequests = async (team) => {
+        if (requestsTeamId === team.team_id) {
+            setRequestsTeamId(null);
+            return;
+        }
+        setBusy(true);
+        setFeedback(null);
+        try {
+            const requests = await fetchTeamJoinRequests(team.team_id);
+            setJoinRequestsByTeam((current) => ({ ...current, [team.team_id]: requests }));
+            setRequestsTeamId(team.team_id);
+        } catch (err) {
+            setFeedback({ type: "error", text: err.message });
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleReviewJoinRequest = async (team, request, decision) => {
+        if (busy) return;
+        setBusy(true);
+        setFeedback(null);
+        try {
+            await reviewTeamJoinRequest(team.team_id, request.join_request_id, decision);
+            const [requests] = await Promise.all([
+                fetchTeamJoinRequests(team.team_id),
+                loadTeamsData(),
+            ]);
+            setJoinRequestsByTeam((current) => ({ ...current, [team.team_id]: requests }));
+            setFeedback({
+                type: "success",
+                text: decision === "approved"
+                    ? say(`${request.full_name} is now on the team.`, `انضم ${request.full_name} إلى الفريق.`)
+                    : say(`Declined ${request.full_name}'s request.`, `تم رفض طلب ${request.full_name}.`),
+            });
+            if (selectedTeam?.team_id === team.team_id && decision === "approved") {
                 setSelectedTeam(await fetchTeamDetail(team.team_id));
             }
         } catch (err) {
@@ -347,7 +398,7 @@ export default function MemberTeamsTournaments({ mode, lang }) {
                     <div className="member-panel-heading">
                         <div>
                             <h2>{say("Discover club teams", "تصفح فرق النادي")}</h2>
-                            <p>{say("Join an existing team by name or view its roster.", "انضم إلى فريق حالي بالاسم أو شاهد أعضاءه.")}</p>
+                            <p>{say("Request to join a team. Its leader must accept before you become a member.", "أرسل طلب انضمام إلى الفريق، وعلى قائده قبوله قبل أن تصبح عضواً.")}</p>
                         </div>
                     </div>
                     {loading ? (
@@ -357,38 +408,91 @@ export default function MemberTeamsTournaments({ mode, lang }) {
                     ) : (
                         <div className="member-list">
                             {allTeams.map((team) => (
-                                <article className="member-booking-row" key={team.team_id}>
-                                    <div className="member-booking-info">
-                                        <strong>{team.name}</strong>
-                                        <span>
-                                            {say("Members", "الأعضاء")}: {team.member_count} ·{" "}
-                                            {say("Leader", "القائد")}: {team.leader_name}
-                                        </span>
-                                    </div>
-                                    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                                        <button
-                                            type="button"
-                                            className="member-button member-button--secondary"
-                                            onClick={() => handleInspectTeam(team.team_id)}
-                                        >
-                                            {say("View roster", "عرض الأعضاء")}
-                                        </button>
-                                        {team.is_member ? (
-                                            <span style={statusBadgeStyle("upcoming")}>
-                                                {say("Joined", "منضم")}
+                                <div key={team.team_id}>
+                                    <article className="member-booking-row">
+                                        <div className="member-booking-info">
+                                            <strong>{team.name}</strong>
+                                            <span>
+                                                {say("Members", "الأعضاء")}: {team.member_count} ·{" "}
+                                                {say("Leader", "القائد")}: {team.leader_name}
                                             </span>
-                                        ) : (
+                                        </div>
+                                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                                             <button
                                                 type="button"
-                                                className="member-button member-button--primary"
-                                                disabled={busy}
-                                                onClick={() => handleJoinTeam(team)}
+                                                className="member-button member-button--secondary"
+                                                onClick={() => handleInspectTeam(team.team_id)}
                                             >
-                                                {say("Join team", "انضمام")}
+                                                {say("View roster", "عرض الأعضاء")}
                                             </button>
-                                        )}
-                                    </div>
-                                </article>
+                                            {team.is_leader && (
+                                                <button
+                                                    type="button"
+                                                    className="member-button member-button--secondary"
+                                                    disabled={busy}
+                                                    onClick={() => handleToggleJoinRequests(team)}
+                                                >
+                                                    {say("Join requests", "طلبات الانضمام")}
+                                                </button>
+                                            )}
+                                            {team.is_member ? (
+                                                <span style={statusBadgeStyle("upcoming")}>
+                                                    {say("Joined", "منضم")}
+                                                </span>
+                                            ) : team.is_pending ? (
+                                                <span style={statusBadgeStyle("in_progress")}>
+                                                    {say("Request pending", "الطلب قيد المراجعة")}
+                                                </span>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    className="member-button member-button--primary"
+                                                    disabled={busy}
+                                                    onClick={() => handleJoinTeam(team)}
+                                                >
+                                                    {say("Request to join", "طلب الانضمام")}
+                                                </button>
+                                            )}
+                                        </div>
+                                    </article>
+                                    {requestsTeamId === team.team_id && (
+                                        <section className="member-panel member-feature-panel" style={{ margin: "0 0 12px 0" }}>
+                                            <h3>{say("Pending join requests", "طلبات الانضمام المعلقة")}</h3>
+                                            {(joinRequestsByTeam[team.team_id] || []).length === 0 ? (
+                                                <p className="member-empty">{say("No pending requests.", "لا توجد طلبات معلقة.")}</p>
+                                            ) : (
+                                                <div>
+                                                    {joinRequestsByTeam[team.team_id].map((request) => (
+                                                        <div className="member-booking-row" key={request.join_request_id}>
+                                                            <div className="member-booking-info">
+                                                                <strong>{request.full_name}</strong>
+                                                                <span>@{request.user_name} · {fmtDate(request.requested_at, lang)}</span>
+                                                            </div>
+                                                            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                                                                <button
+                                                                    type="button"
+                                                                    className="member-button member-button--primary"
+                                                                    disabled={busy}
+                                                                    onClick={() => handleReviewJoinRequest(team, request, "approved")}
+                                                                >
+                                                                    {say("Accept", "قبول")}
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    className="member-button member-button--secondary"
+                                                                    disabled={busy}
+                                                                    onClick={() => handleReviewJoinRequest(team, request, "rejected")}
+                                                                >
+                                                                    {say("Decline", "رفض")}
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </section>
+                                    )}
+                                </div>
                             ))}
                         </div>
                     )}
