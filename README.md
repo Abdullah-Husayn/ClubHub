@@ -29,7 +29,7 @@ cp .env.example backend/.env
 *(The pre-configured shared cloud database credentials are included in `.env.example`).*
 
 ### 3. Apply Database Feature Updates
-Run this once to apply booking, teams, tournament, and referee schema and stored procedure updates to the configured SQL Server:
+Run this once to apply booking, teams, tournament, and referee schema and stored procedure updates to the configured SQL Server. This does not seed or reset demo account balances:
 ```sh
 npm run deploy-features
 ```

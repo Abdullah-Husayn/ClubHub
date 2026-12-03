@@ -57,10 +57,7 @@ async function run() {
         await executeSqlFile(pool, 'procedures/sp_tournament_register_team.sql');
         await executeSqlFile(pool, 'procedures/sp_referee_ops.sql');
 
-        // 3. Run booking seed 004
-        await executeSqlFile(pool, 'seed/004_court_booking_seed.sql');
-
-        console.log('\n🎉 All database schema updates, stored procedures, and seed data deployed successfully!');
+        console.log('\n🎉 All database schema updates and stored procedures deployed successfully!');
     } catch (err) {
         console.error('❌ Deployment error:', err.message);
         process.exit(1);
