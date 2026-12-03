@@ -3,10 +3,11 @@ import LoginPage from "./pages/LoginPage";
 import SignUpPage from "./pages/SignUpPage";
 import CoachDashboard from "./pages/coach/CoachDashboard";
 import MemberDashboard from "./pages/member/MemberDashboard";
+import AdminDashboard from "./pages/admin/AdminDashboard";
 import "./App.css";
 
 export default function App() {
-    const [page, setPage]         = useState("login"); // "login" | "signup" | "coach" | "member"
+    const [page, setPage]         = useState("login"); // "login" | "signup" | "coach" | "member" | "admin"
     const [loggedUser, setLoggedUser] = useState(null);
     const [lang, setLang]         = useState("en");
     const [darkMode, setDarkMode] = useState(
@@ -27,6 +28,8 @@ export default function App() {
             setPage("coach");
         } else if (user.role === "member") {
             setPage("member");
+        } else if (user.role === "admin") {
+            setPage("admin");
         } else {
             setPage("login");
         }
@@ -49,6 +52,9 @@ export default function App() {
                 {...sharedProps}
             />
         );
+    }
+    if (page === "admin") {
+        return <AdminDashboard user={loggedUser} onLogout={handleLogout} {...sharedProps} />;
     }
     if (page === "member") {
         return <MemberDashboard user={loggedUser} onLogout={handleLogout} {...sharedProps} />;

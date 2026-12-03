@@ -1,0 +1,24 @@
+# Tournaments, Teams & Referees API
+
+## Tournaments & Matches
+- `GET /api/tournaments?status=upcoming|in_progress|completed|cancelled` — public; list tournaments with sport, winner, registered team count, and match count.
+- `GET /api/tournaments/:tournamentId` — public; get tournament details, registered teams, and scheduled/completed matches.
+- `POST /api/tournaments` — admin; create a tournament (`sportId`, `name`, `startDate`, `endDate`, `format`, `entryFee`, `maxTeams`, `prize`).
+- `PATCH /api/tournaments/:tournamentId/status` — admin; update tournament status (`upcoming`, `in_progress`, `completed`, `cancelled`) and optional `winnerTeamId`.
+- `POST /api/tournaments/:tournamentId/registrations` — member; register a team they created (or belong to if club-seeded) in an upcoming tournament and pay `entry_fee` from wallet (`{ "teamId": 1 }`).
+- `POST /api/tournaments/:tournamentId/matches` — admin; schedule a tournament match on a sport-matching court with conflict-free sport-matching referee assignment (`{ "courtId", "team1Id", "team2Id", "round", "matchDate", "startTime", "endTime", "refereeId"?, "autoAssignReferee"? }`).
+- `PATCH /api/tournaments/matches/:matchId` — admin; record match result, `winnerTeamId`, and `status` (`completed` / `cancelled`).
+
+## Teams
+- `GET /api/teams` — authenticated; list all teams with member counts and whether current user is a member/leader.
+- `GET /api/teams/mine` — member; list teams the authenticated member belongs to.
+- `GET /api/teams/:teamId` — authenticated; get team details and member roster.
+- `POST /api/teams` — member; create a team; creator becomes its leader and first member (`{ "name": "Team Name" }`).
+- `POST /api/teams/:teamId/members` — member; join an existing team.
+- `DELETE /api/teams/:teamId/members/me` — member; leave a team.
+
+## Referees
+- `GET /api/referees?sportId=...&availableOnly=true|false` — authenticated; list referees with sport specialization and assignment counts.
+- `POST /api/referees` — admin; add a referee (`firstName`, `lastName`, `phone`, `salary`, `sportId`, `isAvailable`).
+- `PUT /api/referees/:refereeId` — admin; edit referee details, sport specialization, salary, or availability.
+- `POST /api/bookings/book` & `POST /api/holds/:id/confirm` — accept optional `requestReferee: true|false` to assign an available conflict-free referee specializing in the court's sport.

@@ -36,6 +36,9 @@ function normalizeError(err) {
     } else if (msg.includes('SLOT_BLOCKED_MATCH')) {
         error.code = 'SLOT_BLOCKED_MATCH';
         error.status = 409;
+    } else if (msg.includes('NO_REFEREE_AVAILABLE')) {
+        error.code = 'NO_REFEREE_AVAILABLE';
+        error.status = 409;
     } else if (msg.includes('HOLD_EXPIRED')) {
         error.code = 'HOLD_EXPIRED';
         error.status = 410;
@@ -111,7 +114,7 @@ export async function holdSlotInDb({ userId, courtId, playDate, startTime, endTi
 /**
  * Confirm an active hold: atomicity, wallet deduction, booking insertion
  */
-export async function confirmHoldInDb({ holdId, userId }) {
+export async function confirmHoldInDb({ holdId, userId, requestReferee = false }) {
     const pool = await getDbPool();
     if (!pool) {
         throw new Error('Database connection not available.');
@@ -121,6 +124,7 @@ export async function confirmHoldInDb({ holdId, userId }) {
         const result = await pool.request()
             .input('hold_id', sql.Int, holdId)
             .input('user_id', sql.Int, userId)
+            .input('request_referee', sql.Bit, requestReferee ? 1 : 0)
             .execute('dbo.sp_confirm_hold');
 
         return result.recordset[0];

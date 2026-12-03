@@ -73,6 +73,7 @@ export async function bookCourtInDb({ memberId, courtId, playDate, startTime, du
             else if (err.message.includes('COURT_UNDER_MAINTENANCE')) error.code = 'COURT_UNDER_MAINTENANCE';
             else if (err.message.includes('INSUFFICIENT_WALLET_BALANCE')) error.code = 'INSUFFICIENT_WALLET_BALANCE';
             else if (err.message.includes('COURT_NOT_AVAILABLE')) error.code = 'COURT_NOT_AVAILABLE';
+            else if (err.message.includes('NO_REFEREE_AVAILABLE')) error.code = 'NO_REFEREE_AVAILABLE';
             else error.code = 'BOOKING_FAILED';
             throw error;
         }

@@ -119,6 +119,11 @@
                 </div>
             </div>
 
+            <label style="display: flex; align-items: center; gap: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; font-size: 14px; cursor: pointer;">
+                <input type="checkbox" id="requestRefereeCheckbox" style="width: 16px; height: 16px; accent-color: #16a34a;">
+                <span><strong>Request a Referee</strong> <span style="color: #64748b; font-size: 13px;">(Auto-assigns an available sport-matched referee)</span></span>
+            </label>
+
             <div class="actions">
                 <button type="button" class="btn btn-cancel" id="btnCancel" onclick="cancelHold()">Cancel Hold</button>
                 <button type="button" class="btn btn-confirm" id="btnConfirm" onclick="confirmHold()">Confirm & Pay</button>
@@ -243,12 +248,14 @@
             btn.textContent = 'Processing Payment...';
 
             try {
+                const requestReferee = Boolean(document.getElementById('requestRefereeCheckbox')?.checked);
                 const res = await fetch(`/api/holds/${holdId}/confirm`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${token}`
-                    }
+                    },
+                    body: JSON.stringify({ requestReferee })
                 });
 
                 const data = await res.json();

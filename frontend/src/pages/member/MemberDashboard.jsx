@@ -1,6 +1,7 @@
 ﻿import { useState } from "react";
 import logo from "../../assets/logo.svg";
 import AnimatedBackground from "../../components/AnimatedBackground";
+import MemberTeamsTournaments from "./MemberTeamsTournaments";
 import {
     mockCourts,
     mockMembershipPlans,
@@ -22,6 +23,8 @@ const labels = {
         wallet: "Wallet",
         membership: "Membership",
         training: "Training",
+        teams: "Teams",
+        tournaments: "Tournaments",
         welcome: "Your club at a glance",
         upcoming: "Your next games",
         viewBookings: "View all bookings",
@@ -195,6 +198,8 @@ const labels = {
         wallet: "المحفظة",
         membership: "العضوية",
         training: "التدريب",
+        teams: "الفرق",
+        tournaments: "البطولات",
         welcome: "جاهز لماتشك الجاي ",
         upcoming: "مبارياتك القادمة",
         viewBookings: "عرض الحجوزات",
@@ -361,6 +366,23 @@ function Icon({ name }) {
                 <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
             </>
         ),
+        teams: (
+            <>
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+            </>
+        ),
+        tournaments: (
+            <>
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                <path d="M4 22h16" />
+                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+            </>
+        ),
         notifications: (
             <>
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
@@ -524,6 +546,8 @@ export default function MemberDashboard({
         "wallet",
         "membership",
         "training",
+        "teams",
+        "tournaments",
         "ratings",
         "notifications",
     ];
@@ -535,6 +559,14 @@ export default function MemberDashboard({
         wallet: t.walletSub,
         membership: t.membershipSub,
         training: t.trainingSub,
+        teams: say(
+            "Create a team or join teammates for tournaments.",
+            "أنشئ فريقاً أو انضم لزملائك للمشاركة في البطولات.",
+        ),
+        tournaments: say(
+            "Explore club tournaments, register your team, and view match schedules.",
+            "استكشف بطولات النادي وسجل فريقك وشاهد جداول المباريات.",
+        ),
         ratings: say(
             "Rate the coaches who helped you improve.",
             "قيّم المدربين الذين ساعدوك على التطور.",
@@ -894,6 +926,9 @@ export default function MemberDashboard({
     };
 
     const renderContent = () => {
+        if (section === "teams" || section === "tournaments") {
+            return <MemberTeamsTournaments mode={section} lang={lang} />;
+        }
         if (section === "notifications")
             return (
                 <section className="member-panel member-feature-panel">

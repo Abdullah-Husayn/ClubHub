@@ -1,0 +1,36 @@
+-- ============================================================================
+-- Procedure: dbo.sp_tournament_list
+-- Purpose: List tournaments with sport name, winner team name, and team/match counts.
+-- Parameters: @status VARCHAR(20) = NULL
+-- Tables Touched: [tournament], [sport], [team], [tournament_team], [match]
+-- Caller: Backend tournament API
+-- ============================================================================
+CREATE OR ALTER PROCEDURE dbo.sp_tournament_list
+    @status VARCHAR(20) = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT
+        t.tournament_id,
+        t.name,
+        t.sport_id,
+        s.name AS sport_name,
+        t.start_date,
+        t.end_date,
+        t.format,
+        t.entry_fee,
+        t.max_teams,
+        t.prize,
+        t.winner_team_id,
+        w.name AS winner_team_name,
+        t.status,
+        (SELECT COUNT(*) FROM dbo.[tournament_team] tt WHERE tt.tournament_id = t.tournament_id) AS registered_teams,
+        (SELECT COUNT(*) FROM dbo.[match] m WHERE m.tournament_id = t.tournament_id) AS match_count
+    FROM dbo.[tournament] t
+    JOIN dbo.sport s ON s.sport_id = t.sport_id
+    LEFT JOIN dbo.[team] w ON w.team_id = t.winner_team_id
+    WHERE @status IS NULL OR t.status = @status
+    ORDER BY t.start_date ASC, t.name ASC;
+END;
+GO

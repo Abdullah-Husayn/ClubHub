@@ -97,7 +97,8 @@ export async function confirmHold(req, res) {
             return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Valid hold ID is required.' });
         }
 
-        const booking = await confirmHoldInDb({ holdId, userId });
+        const requestReferee = Boolean(req.body?.requestReferee ?? req.body?.request_a_referee ?? false);
+        const booking = await confirmHoldInDb({ holdId, userId, requestReferee });
         return res.status(200).json({
             message: 'Hold confirmed and court booked successfully.',
             booking,
