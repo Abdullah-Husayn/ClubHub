@@ -10,6 +10,26 @@ Admin maintenance routes use `maintenanceDao` and stored procedures under `datab
 | GET | `/api/maintenance/courts/:courtId` | List maintenance periods for a court |
 | PUT | `/api/maintenance/:maintenanceId` | Edit a future scheduled maintenance period and return new conflicts |
 | PATCH | `/api/maintenance/:maintenanceId/active` | Change an active maintenance deadline or return the court early |
+| DELETE | `/api/courts/:courtId` | Remove a court from active booking while preserving its history |
+
+Court status is calculated from the active maintenance window and current confirmed bookings. Maintenance has no cost field. Match creation and training session scheduling reject maintenance overlaps.
+
+## Membership plans
+
+| Method | Path | Role | Purpose |
+| --- | --- | --- | --- |
+| GET | `/api/memberships/plans` | Any | List membership plans |
+| POST | `/api/memberships/plans` | Admin | Add a membership plan |
+| DELETE | `/api/memberships/plans/:planId` | Admin | Remove a plan that has no subscription history |
+| GET | `/api/admin/notifications` | Admin | List notifications delivered to the admin |
+| PATCH | `/api/admin/notifications/read` | Admin | Mark one notification or all as read |
+
+## Account settings
+
+| Method | Path | Role | Purpose |
+| --- | --- | --- | --- |
+| PUT | `/api/auth/me` | Any signed-in user | Update first name, last name, and phone; set an admin username only during first login |
+| POST | `/api/auth/change-password` | Any signed-in user | Verify the current password and save a new bcrypt hash |
 
 Admin tournament routes require an `admin` bearer token and persist through `tournamentDao` and `database/procedures/sp_admin_tournament_management.sql`.
 

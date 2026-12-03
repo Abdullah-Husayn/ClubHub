@@ -1,27 +1,39 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import logo from "../../assets/logo.svg";
 import AnimatedBackground from "../../components/AnimatedBackground";
-import PhoneInput from "../../components/PhoneInput";
 import TournamentsSection from "./TournamentsSection";
 import DashboardIcon from "../../components/DashboardIcon";
 import DashboardMetric from "../../components/DashboardMetric";
 import DashboardWelcome from "../../components/DashboardWelcome";
+import DashboardSidebar from "../../components/DashboardSidebar";
+import SharedNotificationCenter from "../../components/SharedNotificationCenter";
+import { updateMyProfile } from "../../services/authApi";
 import {
     fetchAdminProfile,
     fetchPendingCoaches,
     acceptCoach,
     createAdminAccount,
     fetchSports,
+    createSport,
+    deleteSport,
     fetchCourts,
     fetchCourtSlots,
     createCourt,
     updateCourt,
     updateCourtStatus,
+    deleteOrCloseCourt,
     scheduleMaintenance,
     fetchCourtMaintenance,
     manageActiveCourtMaintenance,
     cancelBookingAsAdmin,
     fetchMembershipPlans,
+    fetchAdminWallet,
+    fetchAdminWalletHistory,
+    adjustAdminWallet,
+    fetchAdminNotifications,
+    markAdminNotificationsRead,
+    createMembershipPlan,
+    deleteMembershipPlan,
 } from "../../services/adminApi";
 import "../../styles/admin.css";
 import "../../styles/dashboard-shell.css";
@@ -38,6 +50,13 @@ const SPORT_AR = {
     Badminton: "الريشة الطائرة",
     Squash: "الإسكواش",
     Futsal: "كرة الصالات",
+};
+
+const SPORT_VISUAL = {
+    Football: { mark: "⚽", tint: "#168a55" }, Basketball: { mark: "🏀", tint: "#dc6b26" },
+    Tennis: { mark: "🎾", tint: "#85a821" }, Padel: { mark: "🎾", tint: "#087f8c" },
+    Volleyball: { mark: "🏐", tint: "#2874c8" }, Badminton: { mark: "🏸", tint: "#7544ae" },
+    Squash: { mark: "🎾", tint: "#d2a600" }, Futsal: { mark: "⚽", tint: "#168a55" },
 };
 
 const sportLabel = (name, lang) =>
@@ -109,6 +128,7 @@ const computeMinMaxAvg = (numbers) => {
 
 const STATUS_BADGE = {
     available: { cls: "adm-badge--green", en: "Available", ar: "متاح" },
+    booked: { cls: "adm-badge--blue", en: "Booked now", ar: "محجوز الآن" },
     maintenance: { cls: "adm-badge--amber", en: "Maintenance", ar: "صيانة" },
     closed: { cls: "adm-badge--red", en: "Closed", ar: "مغلق" },
     scheduled: { cls: "adm-badge--blue", en: "Scheduled", ar: "مجدول" },
@@ -506,7 +526,6 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
     const [slotsModal, setSlotsModal] = useState(null); // { court, date, loading, slots, error }
     const [maintenanceModalCourt, setMaintenanceModalCourt] = useState(null);
     const [maintenanceReason, setMaintenanceReason] = useState("");
-    const [maintenanceCost, setMaintenanceCost] = useState("0");
     const [maintenanceEndDate, setMaintenanceEndDate] = useState("");
     const [maintenanceEndTime, setMaintenanceEndTime] = useState("");
     const [statusBusyCourtId, setStatusBusyCourtId] = useState(null);
@@ -551,7 +570,6 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
             deadline.setHours(deadline.getHours() + 4);
             setMaintenanceModalCourt(court);
             setMaintenanceReason("");
-            setMaintenanceCost("0");
             setMaintenanceEndDate(localDateInput(deadline));
             setMaintenanceEndTime(`${String(deadline.getHours()).padStart(2, "0")}:${String(deadline.getMinutes()).padStart(2, "0")}`);
             setMaintenanceErrors({});
@@ -573,11 +591,9 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
     const submitCourtMaintenance = async (event) => {
         event.preventDefault();
         const deadline = new Date(`${maintenanceEndDate}T${maintenanceEndTime}`);
-        const costValue = Number(maintenanceCost);
         const errors = {};
         if (!maintenanceReason.trim() || maintenanceReason.trim().length < 3) errors.reason = t(lang, "Add a short reason (at least 3 characters).", "اكتب سبب الصيانة (٣ أحرف على الأقل)." );
         if (Number.isNaN(deadline.getTime()) || deadline <= new Date()) errors.deadline = t(lang, "Choose a deadline in the future.", "اختر موعد انتهاء في المستقبل.");
-        if (!Number.isFinite(costValue) || costValue < 0) errors.cost = t(lang, "Enter a valid non-negative cost.", "أدخل تكلفة صحيحة غير سالبة.");
         setMaintenanceErrors(errors);
         if (Object.keys(errors).length) return;
 
@@ -588,7 +604,6 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
                 startDate: new Date().toISOString(),
                 endDate: deadline.toISOString(),
                 reason: maintenanceReason.trim(),
-                cost: costValue,
             });
             const conflicts = result.conflictingBookings || [];
             setMaintenanceConflicts(conflicts);
@@ -697,7 +712,7 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
         <div className="adm-section">
             <div className="adm-page-header">
                 <div>
-                    <h2 className="adm-page-title">{t(lang, "Courts & Sports", "الملاعب والرياضات")}</h2>
+                    <h2 className="adm-page-title">{t(lang, "Courts", "\u0627\u0644\u0645\u0644\u0627\u0639\u0628")}</h2>
                     <p className="adm-page-sub">
                         {t(
                             lang,
@@ -737,6 +752,7 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
                     <select className="adm-input adm-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                         <option value="all">{t(lang, "All statuses", "كل الحالات")}</option>
                         <option value="available">{t(lang, "Available", "متاح")}</option>
+                        <option value="booked">{t(lang, "Booked now", "محجوز الآن")}</option>
                         <option value="scheduled">{t(lang, "Maintenance scheduled", "صيانة مجدولة")}</option>
                         <option value="maintenance">{t(lang, "In maintenance", "تحت الصيانة")}</option>
                         <option value="closed">{t(lang, "Closed", "مغلق")}</option>
@@ -762,9 +778,12 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
                         return (
                             <article key={court.court_id} className="adm-court-card">
                                 <div className="adm-court-card-head">
-                                    <div>
+                                    <div className="adm-court-title-wrap">
+                                        <span className="adm-sport-mark" style={{ "--sport-accent": SPORT_VISUAL[court.sport_name]?.tint || "#365cf5" }} aria-hidden="true">{SPORT_VISUAL[court.sport_name]?.mark || "🏅"}</span>
+                                        <div>
                                         <h3 className="adm-court-title">{court.name}</h3>
                                         <span className="adm-court-sport">{sportLabel(court.sport_name, lang)}</span>
+                                        </div>
                                     </div>
                                     <StatusBadge status={court.status} lang={lang} />
                                 </div>
@@ -802,6 +821,11 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
                                         >
                                             {t(lang, "Edit", "تعديل")}
                                         </button>
+                                        <button type="button" className="adm-btn adm-btn--ghost adm-btn--sm" onClick={async () => {
+                                            if (!window.confirm(t(lang, `Remove ${court.name} from bookings?`, `إزالة ${court.name} من الحجوزات؟`))) return;
+                                            try { await deleteOrCloseCourt(court.court_id); await onReloadCourts(); showFeedback("success", t(lang, "Court removed from active booking.", "تمت إزالة الملعب من الحجوزات.")); }
+                                            catch (err) { showFeedback("error", err.message || t(lang, "Could not remove court.", "تعذر إزالة الملعب.")); }
+                                        }}>{t(lang, "Remove", "إزالة")}</button>
                                     </div>
                                 </div>
                             </article>
@@ -937,9 +961,6 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
                             {maintenanceErrors.reason && <p className="adm-field-error">{maintenanceErrors.reason}</p>}
                         </div>
                         <div className="adm-form-group">
-                            <label htmlFor="court-maintenance-cost">{t(lang, "Estimated cost (EGP)", "التكلفة التقديرية (جنيه)")}</label>
-                            <input id="court-maintenance-cost" type="number" min="0" step="0.01" className={`adm-input ${maintenanceErrors.cost ? "has-error" : ""}`} value={maintenanceCost} onChange={(event) => setMaintenanceCost(event.target.value)} disabled={saving} />
-                            {maintenanceErrors.cost && <p className="adm-field-error">{maintenanceErrors.cost}</p>}
                         </div>
                         {maintenanceCreated && maintenanceConflicts.length > 0 && <div className="adm-maintenance-conflict-list">
                             <h4>{t(lang, "Bookings that overlap this maintenance", "حجوزات تتعارض مع الصيانة")}</h4>
@@ -1005,6 +1026,31 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
     );
 }
 
+function SportsSection({ sports, onReload, showFeedback, lang }) {
+    const [choice, setChoice] = useState("");
+    const [custom, setCustom] = useState("");
+    const [saving, setSaving] = useState(false);
+    const options = [["Football", "⚽"], ["Basketball", "🏀"], ["Tennis", "🎾"], ["Volleyball", "🏐"], ["Badminton", "🏸"], ["Padel", "🎾"], ["Squash", "🏸"], ["Futsal", "⚽"], ["Other", "＋"]];
+    const add = async (event) => {
+        event.preventDefault();
+        const name = choice === "Other" ? custom.trim() : choice;
+        if (!name) return;
+        setSaving(true);
+        try { await createSport({ name }); await onReload(); setChoice(""); setCustom(""); showFeedback("success", t(lang, "Sport added.", "تمت إضافة الرياضة.")); }
+        catch (error) { showFeedback("error", error.message); }
+        finally { setSaving(false); }
+    };
+    return <div className="adm-section">
+        <div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Sports", "الرياضات")}</h2></div></div>
+        <form className="adm-card adm-sports-add" onSubmit={add}>
+            <label className="adm-form-group"><span>{t(lang, "Choose a sport", "اختر رياضة")}</span><select className="adm-input adm-select" value={choice} onChange={(event) => setChoice(event.target.value)} required><option value="">{t(lang, "Select a sport…", "اختر رياضة…")}</option>{options.map(([name, icon]) => <option key={name} value={name}>{icon}  {name}</option>)}</select></label>
+            {choice === "Other" && <label className="adm-form-group"><span>{t(lang, "Sport name", "اسم الرياضة")}</span><input className="adm-input" value={custom} onChange={(event) => setCustom(event.target.value)} maxLength={50} required /></label>}
+            <button className="adm-btn adm-btn--primary" type="submit" disabled={saving}>{saving ? t(lang, "Adding…", "جارٍ الإضافة…") : t(lang, "Add sport", "إضافة الرياضة")}</button>
+        </form>
+        <div className="adm-sport-admin-grid">{sports.map((sport) => { const visual = SPORT_VISUAL[sport.name] || { mark: "🏅", tint: "#365cf5" }; return <article key={sport.sport_id} className="adm-card adm-sport-admin-card" style={{ "--sport-accent": visual.tint }}><span className="adm-sport-mark" aria-hidden="true">{visual.mark}</span><strong>{sportLabel(sport.name, lang)}</strong><button className="adm-btn adm-btn--ghost adm-btn--sm" type="button" onClick={async () => { if (!window.confirm(t(lang, `Remove ${sport.name}?`, `إزالة ${sport.name}؟`))) return; try { await deleteSport(sport.sport_id); await onReload(); showFeedback("success", t(lang, "Sport removed.", "تمت إزالة الرياضة.")); } catch (error) { showFeedback("error", error.message); } }}>{t(lang, "Remove", "إزالة")}</button></article>; })}</div>
+    </div>;
+}
+
 /* ═══════════════════════════════════════════════════════════════
    SECTION 4: MAINTENANCE & CONFLICTING BOOKINGS
    ═══════════════════════════════════════════════════════════════ */
@@ -1059,11 +1105,11 @@ function MaintenanceSection({ courts, showFeedback, lang, onReloadCourts }) {
             </div>
             {loading ? <div className="adm-card"><p className="adm-empty">{t(lang, "Loading…", "جارٍ التحميل…")}</p></div>
                 : error ? <div className="adm-card adm-empty-state"><p>{error}</p><button className="adm-btn adm-btn--primary adm-btn--sm" type="button" onClick={() => { setLoading(true); refresh(); }}>{t(lang, "Try again", "حاول مجددًا")}</button></div>
-                    : records.length === 0 ? <div className="adm-card adm-maintenance-empty"><span className="adm-court-empty-icon"><DashboardIcon name="maintenance" size={24} /></span><h3>{t(lang, "No courts under maintenance", "لا توجد ملاعب تحت الصيانة")}</h3><p>{t(lang, "Start maintenance from the court card in Courts & Sports.", "ابدأ الصيانة من كارت الملعب في صفحة الملاعب والرياضات.")}</p></div>
+                    : records.length === 0 ? <div className="adm-card adm-maintenance-empty"><span className="adm-court-empty-icon"><DashboardIcon name="maintenance" size={24} /></span><h3>{t(lang, "No courts under maintenance", "لا توجد ملاعب تحت الصيانة")}</h3><p>{t(lang, "Start maintenance from the court card in Courts.", "ابدأ الصيانة من كارت الملعب في صفحة الملاعب والرياضات.")}</p></div>
                         : <div className="adm-maintenance-active-list">{records.map((record) => <article key={record.maintenance_id} className="adm-card adm-maintenance-active-card">
                             <div className="adm-maintenance-active-head"><div><span className="adm-badge adm-badge--amber">{t(lang, "Under maintenance", "تحت الصيانة")}</span><h3>{record.court_name}</h3><p>{record.reason}</p></div>
                                 <div className="adm-maintenance-return-time"><span>{t(lang, "Expected return", "موعد العودة")}</span><strong>{fmtDateTime(record.end_date, lang)}</strong></div></div>
-                            <div className="adm-maintenance-active-meta"><span>{t(lang, "Started", "بدأت")}: {fmtDateTime(record.start_date, lang)}</span><span>{t(lang, "Estimated cost", "التكلفة التقديرية")}: {fmtMoney(record.cost)}</span></div>
+                            <div className="adm-maintenance-active-meta"><span>{t(lang, "Started", "بدأت")}: {fmtDateTime(record.start_date, lang)}</span></div>
                             <div className="adm-row-actions">
                                 <button className="adm-btn adm-btn--ghost adm-btn--sm" type="button" disabled={busy === record.maintenance_id} onClick={() => { const end = new Date(record.end_date); setDeadlineError(""); setEditor({ id: record.maintenance_id, name: record.court_name, date: localDateInput(end), time: `${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}` }); }}>{t(lang, "Change return time", "تعديل موعد العودة")}</button>
                                 <button className="adm-btn adm-btn--primary adm-btn--sm" type="button" disabled={busy === record.maintenance_id} onClick={() => applyAction(record, "return")}>{busy === record.maintenance_id ? t(lang, "Updating…", "جارٍ التحديث…") : t(lang, "Return from maintenance", "إعادة الملعب")}</button>
@@ -1081,329 +1127,134 @@ function MaintenanceSection({ courts, showFeedback, lang, onReloadCourts }) {
 }
 
 function AdminsSection({ showFeedback, lang }) {
-    const [firstName, setFirstName] = useState("");
-    const [lastName, setLastName] = useState("");
-    const [username, setUsername] = useState("");
     const [email, setEmail] = useState("");
-    const [phone, setPhone] = useState("");
-    const [phoneResetKey, setPhoneResetKey] = useState(0);
     const [salary, setSalary] = useState("");
     const [password, setPassword] = useState("");
-    const [confirmPassword, setConfirmPassword] = useState("");
-    const [showPassword, setShowPassword] = useState(false);
     const [errors, setErrors] = useState({});
-    const [submitting, setSubmitting] = useState(false);
-    const [createdAdmins, setCreatedAdmins] = useState([]);
+    const [saving, setSaving] = useState(false);
 
-    const validate = () => {
-        const errs = {};
-        if (!firstName.trim()) errs.firstName = t(lang, "Enter first name.", "أدخل الاسم الأول.");
-        if (!lastName.trim()) errs.lastName = t(lang, "Enter last name.", "أدخل اسم العائلة.");
-        if (!username.trim()) {
-            errs.username = t(lang, "Enter a username.", "أدخل اسم المستخدم.");
-        } else if (!/^[a-zA-Z0-9_]+$/.test(username.trim())) {
-            errs.username = t(lang, "Username may only contain letters, numbers, and underscores.", "يُسمح فقط بالحروف والأرقام والشرطة السفلية.");
-        }
-        if (!email.trim()) {
-            errs.email = t(lang, "Enter an email address.", "أدخل البريد الإلكتروني.");
-        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-            errs.email = t(lang, "Enter a valid email address.", "أدخل بريداً إلكترونياً صحيحاً.");
-        }
-        if (!phone.trim() || phone.replace(/\D/g, "").length < 7) {
-            errs.phone = t(lang, "Enter a valid phone number.", "أدخل رقم هاتف صحيحاً.");
-        }
-        if (salary !== "" && (Number.isNaN(Number(salary)) || Number(salary) < 0)) {
-            errs.salary = t(lang, "Salary cannot be negative.", "لا يمكن أن يكون الراتب سالباً.");
-        }
-        if (!password) {
-            errs.password = t(lang, "Enter a password.", "أدخل كلمة المرور.");
-        } else if (password.length < 8) {
-            errs.password = t(lang, "Password must be at least 8 characters.", "يجب أن تكون كلمة المرور 8 أحرف على الأقل.");
-        }
-        if (confirmPassword !== password) {
-            errs.confirmPassword = t(lang, "Passwords do not match.", "كلمتا المرور غير متطابقتين.");
-        }
-        setErrors(errs);
-        return Object.keys(errs).length === 0;
-    };
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        if (submitting || !validate()) return;
-
-        setSubmitting(true);
+    const submit = async (event) => {
+        event.preventDefault();
+        const nextErrors = {};
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) nextErrors.email = t(lang, "Enter a valid email address.", "أدخل بريدًا إلكترونيًا صحيحًا.");
+        if (password.length < 8) nextErrors.password = t(lang, "Use at least 8 characters.", "استخدم 8 أحرف على الأقل.");
+        if (salary === "" || !Number.isFinite(Number(salary)) || Number(salary) < 0) nextErrors.salary = t(lang, "Enter a valid salary.", "أدخل راتبًا صحيحًا.");
+        setErrors(nextErrors);
+        if (Object.keys(nextErrors).length) return;
+        setSaving(true);
         try {
-            const res = await createAdminAccount({
-                firstName: firstName.trim(),
-                lastName: lastName.trim(),
-                username: username.trim(),
-                email: email.trim().toLowerCase(),
-                phone: phone.trim(),
-                salary: salary === "" ? 0 : parseFloat(salary),
-                password,
-            });
-
-            if (res.admin) {
-                setCreatedAdmins((prev) => [res.admin, ...prev]);
-            }
-
-            showFeedback(
-                "success",
-                t(
-                    lang,
-                    `Admin account for ${firstName.trim()} ${lastName.trim()} created successfully.`,
-                    `تم إنشاء حساب المشرف ${firstName.trim()} ${lastName.trim()} بنجاح.`
-                )
-            );
-
-            setFirstName("");
-            setLastName("");
-            setUsername("");
-            setEmail("");
-            setPhone("");
-            setPhoneResetKey((k) => k + 1);
-            setSalary("");
-            setPassword("");
-            setConfirmPassword("");
-            setErrors({});
-        } catch (err) {
-            if (err.code === "EMAIL_TAKEN") {
-                setErrors((p) => ({
-                    ...p,
-                    email: t(lang, "An account with this email already exists.", "يوجد حساب مسجل بهذا البريد الإلكتروني بالفعل."),
-                }));
-            } else if (err.code === "USERNAME_TAKEN") {
-                setErrors((p) => ({
-                    ...p,
-                    username: t(lang, "This username is already taken.", "اسم المستخدم هذا مستخدم بالفعل."),
-                }));
-            } else {
-                showFeedback("error", err.message || t(lang, "Failed to create admin account.", "تعذر إنشاء حساب المشرف."));
-            }
-        } finally {
-            setSubmitting(false);
-        }
+            await createAdminAccount({ email: email.trim().toLowerCase(), password, salary: Number(salary) });
+            setEmail(""); setPassword(""); setSalary("");
+            showFeedback("success", t(lang, "Admin account created. They will complete their profile at first login.", "تم إنشاء حساب المشرف. سيكمل بياناته عند أول تسجيل دخول."));
+        } catch (error) {
+            setErrors({ email: error.code === "EMAIL_TAKEN" ? t(lang, "This email is already in use.", "هذا البريد مستخدم بالفعل.") : error.message });
+        } finally { setSaving(false); }
     };
 
-    return (
-        <div className="adm-section">
-            <div className="adm-page-header">
-                <div>
-                    <h2 className="adm-page-title">{t(lang, "Create Administrator", "إضافة مشرف جديد")}</h2>
-                    <p className="adm-page-sub">
-                        {t(
-                            lang,
-                            "Administrators cannot sign up publicly. Hire new club administrators securely from here.",
-                            "لا يمكن للمشرفين التسجيل عبر صفحة التسجيل العامة. يمكنك تعيين مشرفين جدد من هنا."
-                        )}
-                    </p>
-                </div>
+    return <div className="adm-section">
+        <div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Create Administrator", "إضافة مشرف")}</h2></div></div>
+        <div className="adm-card"><form className="adm-form" onSubmit={submit} noValidate>
+            <div className="adm-form-row">
+                <div className="adm-form-group"><label htmlFor="adm-email">{t(lang, "Email address", "البريد الإلكتروني")}</label><input id="adm-email" className={`adm-input ${errors.email ? "has-error" : ""}`} type="email" dir="ltr" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />{errors.email && <p className="adm-field-error">{errors.email}</p>}</div>
+                <div className="adm-form-group"><label htmlFor="adm-salary">{t(lang, "Monthly salary (EGP)", "الراتب الشهري (جنيه)")}</label><input id="adm-salary" className={`adm-input ${errors.salary ? "has-error" : ""}`} type="number" min="0" step="0.01" value={salary} onChange={(event) => setSalary(event.target.value)} required />{errors.salary && <p className="adm-field-error">{errors.salary}</p>}</div>
             </div>
-
-            <div className="adm-card" style={{ marginBottom: "18px" }}>
-                <form className="adm-form" onSubmit={handleSubmit} noValidate>
-                    <div className="adm-form-row">
-                        <div className="adm-form-group">
-                            <label htmlFor="adm-first-name">{t(lang, "First Name", "الاسم الأول")}</label>
-                            <input
-                                id="adm-first-name"
-                                type="text"
-                                className={`adm-input ${errors.firstName ? "has-error" : ""}`}
-                                value={firstName}
-                                onChange={(e) => {
-                                    setFirstName(e.target.value);
-                                    if (errors.firstName) setErrors((p) => ({ ...p, firstName: "" }));
-                                }}
-                                disabled={submitting}
-                            />
-                            {errors.firstName && <p className="adm-field-error">{errors.firstName}</p>}
-                        </div>
-
-                        <div className="adm-form-group">
-                            <label htmlFor="adm-last-name">{t(lang, "Last Name", "اسم العائلة")}</label>
-                            <input
-                                id="adm-last-name"
-                                type="text"
-                                className={`adm-input ${errors.lastName ? "has-error" : ""}`}
-                                value={lastName}
-                                onChange={(e) => {
-                                    setLastName(e.target.value);
-                                    if (errors.lastName) setErrors((p) => ({ ...p, lastName: "" }));
-                                }}
-                                disabled={submitting}
-                            />
-                            {errors.lastName && <p className="adm-field-error">{errors.lastName}</p>}
-                        </div>
-                    </div>
-
-                    <div className="adm-form-row">
-                        <div className="adm-form-group">
-                            <label htmlFor="adm-username">{t(lang, "Username", "اسم المستخدم")}</label>
-                            <input
-                                id="adm-username"
-                                type="text"
-                                dir="ltr"
-                                className={`adm-input ${errors.username ? "has-error" : ""}`}
-                                placeholder="admin_sarah"
-                                value={username}
-                                onChange={(e) => {
-                                    setUsername(e.target.value);
-                                    if (errors.username) setErrors((p) => ({ ...p, username: "" }));
-                                }}
-                                disabled={submitting}
-                            />
-                            {errors.username && <p className="adm-field-error">{errors.username}</p>}
-                        </div>
-
-                        <div className="adm-form-group">
-                            <label htmlFor="adm-email">{t(lang, "Email Address", "البريد الإلكتروني")}</label>
-                            <input
-                                id="adm-email"
-                                type="email"
-                                dir="ltr"
-                                className={`adm-input ${errors.email ? "has-error" : ""}`}
-                                placeholder="staff@clubhub.com"
-                                value={email}
-                                onChange={(e) => {
-                                    setEmail(e.target.value);
-                                    if (errors.email) setErrors((p) => ({ ...p, email: "" }));
-                                }}
-                                disabled={submitting}
-                            />
-                            {errors.email && <p className="adm-field-error">{errors.email}</p>}
-                        </div>
-                    </div>
-
-                    <div className="adm-form-row">
-                        <div className="adm-form-group">
-                            <label>{t(lang, "Phone Number", "رقم الهاتف")}</label>
-                            <PhoneInput
-                                key={phoneResetKey}
-                                value={phone}
-                                onChange={(val) => {
-                                    setPhone(val);
-                                    if (errors.phone) setErrors((p) => ({ ...p, phone: "" }));
-                                }}
-                                hasError={Boolean(errors.phone)}
-                                disabled={submitting}
-                                lang={lang}
-                            />
-                            {errors.phone && <p className="adm-field-error">{errors.phone}</p>}
-                        </div>
-
-                        <div className="adm-form-group">
-                            <label htmlFor="adm-salary">{t(lang, "Monthly Salary (EGP)", "الراتب الشهري (جنيه)")}</label>
-                            <input
-                                id="adm-salary"
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                className={`adm-input ${errors.salary ? "has-error" : ""}`}
-                                placeholder="8500.00"
-                                value={salary}
-                                onChange={(e) => {
-                                    setSalary(e.target.value);
-                                    if (errors.salary) setErrors((p) => ({ ...p, salary: "" }));
-                                }}
-                                disabled={submitting}
-                            />
-                            {errors.salary && <p className="adm-field-error">{errors.salary}</p>}
-                        </div>
-                    </div>
-
-                    <div className="adm-form-row">
-                        <div className="adm-form-group">
-                            <label htmlFor="adm-password">{t(lang, "Password (min 8 chars)", "كلمة المرور (8 أحرف على الأقل)")}</label>
-                            <div style={{ display: "flex", gap: "6px" }}>
-                                <input
-                                    id="adm-password"
-                                    type={showPassword ? "text" : "password"}
-                                    className={`adm-input ${errors.password ? "has-error" : ""}`}
-                                    value={password}
-                                    onChange={(e) => {
-                                        setPassword(e.target.value);
-                                        if (errors.password) setErrors((p) => ({ ...p, password: "" }));
-                                    }}
-                                    disabled={submitting}
-                                />
-                                <button
-                                    type="button"
-                                    className="adm-btn adm-btn--ghost adm-btn--sm"
-                                    onClick={() => setShowPassword((p) => !p)}
-                                >
-                                    {showPassword ? t(lang, "Hide", "إخفاء") : t(lang, "Show", "إظهار")}
-                                </button>
-                            </div>
-                            {errors.password && <p className="adm-field-error">{errors.password}</p>}
-                        </div>
-
-                        <div className="adm-form-group">
-                            <label htmlFor="adm-confirm-password">{t(lang, "Confirm Password", "تأكيد كلمة المرور")}</label>
-                            <input
-                                id="adm-confirm-password"
-                                type={showPassword ? "text" : "password"}
-                                className={`adm-input ${errors.confirmPassword ? "has-error" : ""}`}
-                                value={confirmPassword}
-                                onChange={(e) => {
-                                    setConfirmPassword(e.target.value);
-                                    if (errors.confirmPassword) setErrors((p) => ({ ...p, confirmPassword: "" }));
-                                }}
-                                disabled={submitting}
-                            />
-                            {errors.confirmPassword && <p className="adm-field-error">{errors.confirmPassword}</p>}
-                        </div>
-                    </div>
-
-                    <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                        <button type="submit" className="adm-btn adm-btn--primary" disabled={submitting}>
-                            {submitting
-                                ? t(lang, "Creating Admin...", "جاري إنشاء المشرف...")
-                                : t(lang, "Create Admin Account", "إنشاء حساب المشرف")}
-                        </button>
-                    </div>
-                </form>
+            <div className="adm-form-row"><div className="adm-form-group"><label htmlFor="adm-password">{t(lang, "Temporary password", "كلمة المرور المؤقتة")}</label><input id="adm-password" className={`adm-input ${errors.password ? "has-error" : ""}`} type="password" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required />{errors.password && <p className="adm-field-error">{errors.password}</p>}</div></div>
+            <div className="adm-form-actions"><button type="submit" className="adm-btn adm-btn--primary" disabled={saving}>{saving ? t(lang, "Creating…", "جارٍ الإنشاء…") : t(lang, "Create Admin Account", "إنشاء حساب المشرف")}</button></div>
+        </form></div>
+    </div>;
+}
+function MembershipPlansSection({ plans, onReload, showFeedback, lang }) {
+    const [form, setForm] = useState({ name: "", price: "", durationMonths: "1", discountPercentage: "0" });
+    const [saving, setSaving] = useState(false);
+    const submit = async (event) => {
+        event.preventDefault();
+        setSaving(true);
+        try {
+            await createMembershipPlan({ ...form, price: Number(form.price), durationMonths: Number(form.durationMonths), discountPercentage: Number(form.discountPercentage) });
+            setForm({ name: "", price: "", durationMonths: "1", discountPercentage: "0" });
+            await onReload();
+            showFeedback("success", t(lang, "Membership plan added.", "تمت إضافة خطة العضوية."));
+        } catch (error) { showFeedback("error", error.message || t(lang, "Could not add this plan.", "تعذر إضافة الخطة.")); }
+        finally { setSaving(false); }
+    };
+    const remove = async (plan) => {
+        if (!window.confirm(t(lang, `Remove ${plan.name}?`, `إزالة ${plan.name}؟`))) return;
+        try { await deleteMembershipPlan(plan.plan_id); await onReload(); showFeedback("success", t(lang, "Plan removed.", "تمت إزالة الخطة.")); }
+        catch (error) { showFeedback("error", error.message || t(lang, "Could not remove this plan.", "تعذر إزالة الخطة.")); }
+    };
+    return <div className="adm-section">
+        <div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Membership Plans", "خطط العضوية")}</h2></div></div>
+        <form className="adm-card adm-form" onSubmit={submit}>
+            <h3 className="adm-card-title">{t(lang, "Add a plan", "إضافة خطة")}</h3>
+            <div className="adm-form-grid">
+                <label className="adm-form-group">{t(lang, "Plan name", "اسم الخطة")}<input className="adm-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={100} required /></label>
+                <label className="adm-form-group">{t(lang, "Price (EGP)", "السعر (جنيه)")}<input className="adm-input" type="number" min="0" step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required /></label>
+                <label className="adm-form-group">{t(lang, "Duration (months)", "المدة (بالأشهر)")}<input className="adm-input" type="number" min="1" step="1" value={form.durationMonths} onChange={(e) => setForm({ ...form, durationMonths: e.target.value })} required /></label>
+                <label className="adm-form-group">{t(lang, "Booking discount (%)", "خصم الحجز (%)")}<input className="adm-input" type="number" min="0" max="100" step="0.01" value={form.discountPercentage} onChange={(e) => setForm({ ...form, discountPercentage: e.target.value })} required /></label>
             </div>
-
-            {createdAdmins.length > 0 && (
-                <div className="adm-card">
-                    <div className="adm-card-head">
-                        <h3 className="adm-card-title">{t(lang, "Recently Added Administrators", "المشرفون المضافون حديثاً")}</h3>
-                    </div>
-                    <div className="adm-table-wrap">
-                        <table className="adm-table">
-                            <thead>
-                                <tr>
-                                    <th>{t(lang, "Name", "الاسم")}</th>
-                                    <th>{t(lang, "Username", "اسم المستخدم")}</th>
-                                    <th>{t(lang, "Email", "البريد الإلكتروني")}</th>
-                                    <th>{t(lang, "Phone", "الهاتف")}</th>
-                                    <th>{t(lang, "Salary", "الراتب")}</th>
-                                    <th>{t(lang, "Hire Date", "تاريخ التعيين")}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {createdAdmins.map((a) => (
-                                    <tr key={a.user_id || a.email}>
-                                        <td><strong>{`${a.first_name || ""} ${a.last_name || ""}`.trim()}</strong></td>
-                                        <td>@{a.user_name}</td>
-                                        <td>{a.email}</td>
-                                        <td dir="ltr">{a.phone}</td>
-                                        <td>{fmtMoney(a.salary)}</td>
-                                        <td>{fmtDate(a.hire_date, lang)}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            )}
-        </div>
-    );
+            <button className="adm-btn adm-btn--primary" type="submit" disabled={saving}>{t(lang, saving ? "Saving…" : "Add plan", saving ? "جارٍ الحفظ…" : "إضافة الخطة")}</button>
+        </form>
+        <div className="adm-plan-grid">{plans.map((plan) => <article className="adm-plan-card" key={plan.plan_id}>
+            <h3 className="adm-card-title">{plan.name}</h3>
+            <strong className="adm-plan-price">{fmtMoney(plan.price)}</strong>
+            <div className="adm-plan-meta"><span>{plan.duration_months} {t(lang, Number(plan.duration_months) === 1 ? "month" : "months", "\u0634\u0647\u0631")}</span><span className="adm-plan-discount">{Number(plan.discount_percentage)}% {t(lang, "discount", "\u062e\u0635\u0645")}</span></div>
+            <button type="button" className="adm-btn adm-btn--ghost adm-btn--sm" onClick={() => remove(plan)}>{t(lang, "Remove", "\u0625\u0632\u0627\u0644\u0629")}</button>
+        </article>)}</div>
+    </div>;
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   SECTION 6: MANAGERIAL & DETAILED REPORTS
-   ═══════════════════════════════════════════════════════════════ */
+function AdminFirstLoginProfile({ lang, onSaved }) {
+    const [form, setForm] = useState({ firstName: "", lastName: "", username: "", phone: "" });
+    const [error, setError] = useState("");
+    const [saving, setSaving] = useState(false);
+    const submit = async (event) => {
+        event.preventDefault(); setError("");
+        if (!/^[a-zA-Z0-9_]{3,50}$/.test(form.username.trim())) { setError(t(lang, "Username must be 3–50 letters, numbers, or underscores.", "اسم المستخدم من 3 إلى 50 حرفًا أو رقمًا أو شرطة سفلية.")); return; }
+        if (!form.firstName.trim() || !form.lastName.trim() || !form.phone.trim()) { setError(t(lang, "Complete all fields.", "أكمل كل البيانات.")); return; }
+        setSaving(true);
+        try { const result = await updateMyProfile({ ...form, username: form.username.trim() }); onSaved(result.user); }
+        catch (err) { setError(err.message || t(lang, "Could not save your profile.", "تعذر حفظ بياناتك.")); }
+        finally { setSaving(false); }
+    };
+    return <div className="admin-first-login-overlay"><section className="admin-first-login-card" role="dialog" aria-modal="true" aria-labelledby="admin-first-login-title"><h1 id="admin-first-login-title">{t(lang, "Complete your profile", "أكمل بياناتك")}</h1><p>{t(lang, "Add the details needed to use your admin account.", "أدخل البيانات المطلوبة للبدء باستخدام حساب المشرف.")}</p><form className="adm-form" onSubmit={submit} noValidate>
+        <label className="adm-form-group">{t(lang, "First name", "الاسم الأول")}<input className="adm-input" autoComplete="given-name" value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} required /></label>
+        <label className="adm-form-group">{t(lang, "Last name", "اسم العائلة")}<input className="adm-input" autoComplete="family-name" value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} required /></label>
+        <label className="adm-form-group">{t(lang, "Username", "اسم المستخدم")}<input className="adm-input" dir="ltr" autoComplete="username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required /></label>
+        <label className="adm-form-group">{t(lang, "Phone number", "رقم الهاتف")}<input className="adm-input" type="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required /></label>
+        {error && <p className="adm-field-error" role="alert">{error}</p>}<button className="adm-btn adm-btn--primary" type="submit" disabled={saving}>{saving ? t(lang, "Saving…", "جارٍ الحفظ…") : t(lang, "Continue", "متابعة")}</button>
+    </form></section></div>;
+}
+
+function AdminWalletSection({ lang }) {
+    const [wallet, setWallet] = useState({ loading: true, error: "", balance: 0 });
+    const [history, setHistory] = useState([]);
+    const [amount, setAmount] = useState("");
+    const [action, setAction] = useState("add");
+    const [note, setNote] = useState("");
+    const [saving, setSaving] = useState(false);
+    const refresh = useCallback(async () => {
+        const [balance, rows] = await Promise.all([fetchAdminWallet(), fetchAdminWalletHistory()]);
+        setWallet({ loading: false, error: "", balance: Number(balance.walletBalance || 0) });
+        setHistory(rows);
+    }, []);
+    useEffect(() => { refresh().catch((error) => setWallet({ loading: false, error: error.message, balance: 0 })); }, [refresh]);
+    const submit = async (event) => {
+        event.preventDefault();
+        setSaving(true);
+        try { await adjustAdminWallet({ amount: Number(amount), action, note }); setAmount(""); setNote(""); await refresh(); }
+        catch (error) { setWallet((current) => ({ ...current, error: error.message })); }
+        finally { setSaving(false); }
+    };
+    return <div className="adm-section"><div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Wallet", "???????")}</h2></div></div>
+        <section className="adm-card adm-wallet-balance"><span>{t(lang, "Available balance", "?????? ??????")}</span><strong>{wallet.loading ? "…" : fmtMoney(wallet.balance)}</strong>{wallet.error && <p className="adm-field-error">{wallet.error}</p>}</section>
+        <form className="adm-card adm-wallet-adjust" onSubmit={submit}><h3>{t(lang, "Manage balance", "????? ??????")}</h3><div className="adm-wallet-adjust-row"><select className="adm-input adm-select" value={action} onChange={(event) => setAction(event.target.value)}><option value="add">{t(lang, "Add money", "????? ?????")}</option><option value="remove">{t(lang, "Remove money", "??? ?????")}</option></select><input className="adm-input" type="number" min="0.01" step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={t(lang, "Amount (EGP)", "?????? (????)")} /><input className="adm-input" value={note} maxLength={150} onChange={(event) => setNote(event.target.value)} placeholder={t(lang, "Note", "??????")} /><button className="adm-btn adm-btn--primary" disabled={saving}>{t(lang, "Save", "???")}</button></div></form>
+        <section className="adm-card adm-wallet-history"><h3>{t(lang, "Wallet history", "??? ???????")}</h3>{history.length ? <div className="adm-table-wrap"><table className="adm-table"><thead><tr><th>{t(lang, "Activity", "???????")}</th><th>{t(lang, "Details", "????????")}</th><th>{t(lang, "Amount", "??????")}</th><th>{t(lang, "Date", "???????")}</th></tr></thead><tbody>{history.map((row) => <tr key={row.transaction_id}><td>{row.type === "topup" ? t(lang, "Added", "?????") : t(lang, "Removed", "???")}</td><td>{row.description || "—"}</td><td>{fmtMoney(row.amount)}</td><td>{fmtDateTime(row.created_at, lang)}</td></tr>)}</tbody></table></div> : <p className="adm-empty">{t(lang, "No wallet activity yet.", "?? ???? ????? ???.")}</p>}</section>
+    </div>;
+}
+function AdminNotificationsSection({ notifications, onRead, lang }) {
+    const items = (notifications || []).map((item) => ({ id: item.notification_id, title: item.type, body: item.message, date: item.sent_at, read: Boolean(item.is_read) }));
+    return <SharedNotificationCenter lang={lang} items={items} onRead={onRead} onReadAll={() => onRead(null)} />;
+}
 function ReportsSection({ courts, plans, lang }) {
     const [tab, setTab] = useState("managerial"); // "managerial" | "detailed"
     const [maintenanceByCourt, setMaintenanceByCourt] = useState({});
@@ -1492,11 +1343,9 @@ function ReportsSection({ courts, plans, lang }) {
     const enrichedCourts = useMemo(() => {
         return courts.map((c) => {
             const records = maintenanceByCourt[c.court_id] || [];
-            const totalMaintCost = records.reduce((sum, r) => sum + Number(r.cost || 0), 0);
             return {
                 ...c,
                 maintenanceCount: records.length,
-                maintenanceCost: totalMaintCost,
             };
         });
     }, [courts, maintenanceByCourt]);
@@ -1505,10 +1354,6 @@ function ReportsSection({ courts, plans, lang }) {
     const priceStats = useMemo(
         () => computeMinMaxAvg(courts.map((c) => Number(c.price_per_hour || 0))),
         [courts]
-    );
-    const maintStats = useMemo(
-        () => computeMinMaxAvg(allMaintenanceRows.map((r) => Number(r.cost || 0))),
-        [allMaintenanceRows]
     );
     const planPriceStats = useMemo(
         () => computeMinMaxAvg(plans.map((p) => Number(p.price || 0))),
@@ -1537,16 +1382,15 @@ function ReportsSection({ courts, plans, lang }) {
 
     const courtMaintBreakdown = useMemo(() => {
         const entries = enrichedCourts
-            .filter((c) => c.maintenanceCost > 0 || c.maintenanceCount > 0)
+            .filter((c) => c.maintenanceCount > 0)
             .map((c) => ({
                 name: c.name,
                 count: c.maintenanceCount,
-                cost: c.maintenanceCost,
             }))
-            .sort((a, b) => b.cost - a.cost)
+            .sort((a, b) => b.count - a.count)
             .slice(0, 6);
-        const maxCost = Math.max(...entries.map((e) => e.cost), 1);
-        return { entries, maxCost };
+        const maxCount = Math.max(...entries.map((e) => e.count), 1);
+        return { entries, maxCount };
     }, [enrichedCourts]);
 
     // Detailed Report: Sort & Group
@@ -1572,14 +1416,13 @@ function ReportsSection({ courts, plans, lang }) {
             }
             return Array.from(map.entries()).map(([key, rows]) => {
                 const stats = computeMinMaxAvg(rows.map((r) => Number(r.price_per_hour || 0)));
-                const totalMaint = rows.reduce((s, r) => s + r.maintenanceCost, 0);
                 const labelText =
                     groupBy === "sport"
                         ? sportLabel(key, lang)
                         : t(lang, STATUS_BADGE[key]?.en || key, STATUS_BADGE[key]?.ar || key);
                 return {
                     key,
-                    label: `${labelText} (${rows.length}) — ${t(lang, "Avg", "المتوسط")}: ${fmtMoney(stats.avg)} · ${t(lang, "Min", "الأدنى")}: ${fmtMoney(stats.min)} · ${t(lang, "Max", "الأعلى")}: ${fmtMoney(stats.max)} · ${t(lang, "Maint.", "الصيانة")}: ${fmtMoney(totalMaint)}`,
+                    label: `${labelText} (${rows.length}) · ${t(lang, "Avg", "المتوسط")}: ${fmtMoney(stats.avg)} · ${t(lang, "Min", "الأدنى")}: ${fmtMoney(stats.min)} · ${t(lang, "Max", "الأعلى")}: ${fmtMoney(stats.max)}`,
                     rows,
                 };
             });
@@ -1589,7 +1432,6 @@ function ReportsSection({ courts, plans, lang }) {
         const sorted = [...allMaintenanceRows].sort((a, b) => {
             if (sortBy === "court_name") return (a.court_name || "").localeCompare(b.court_name || "") * dir;
             if (sortBy === "status") return (a.status || "").localeCompare(b.status || "") * dir;
-            if (sortBy === "cost") return (Number(a.cost || 0) - Number(b.cost || 0)) * dir;
             return (new Date(a.start_date) - new Date(b.start_date)) * dir;
         });
 
@@ -1604,14 +1446,13 @@ function ReportsSection({ courts, plans, lang }) {
             map.get(rawKey).push(row);
         }
         return Array.from(map.entries()).map(([key, rows]) => {
-            const stats = computeMinMaxAvg(rows.map((r) => Number(r.cost || 0)));
             const labelText =
                 groupBy === "status"
                     ? t(lang, STATUS_BADGE[key]?.en || key, STATUS_BADGE[key]?.ar || key)
                     : key;
             return {
                 key,
-                label: `${labelText} (${rows.length}) — ${t(lang, "Total", "الإجمالي")}: ${fmtMoney(stats.sum)} · ${t(lang, "Avg", "المتوسط")}: ${fmtMoney(stats.avg)}`,
+                label: `${labelText} · ${rows.length}`,
                 rows,
             };
         });
@@ -1625,7 +1466,7 @@ function ReportsSection({ courts, plans, lang }) {
                     <p className="adm-page-sub">
                         {t(
                             lang,
-                            "Live managerial summaries (min / avg / max) and grouped, sortable detailed tables drawn directly in the app.",
+                            "Court, maintenance and membership figures.",
                             "ملخصات إدارية حية (الأدنى / المتوسط / الأعلى) وجداول تفصيلية قابلة للتجميع والفرز."
                         )}
                     </p>
@@ -1644,14 +1485,14 @@ function ReportsSection({ courts, plans, lang }) {
                     className={`adm-tab ${tab === "managerial" ? "adm-tab--active" : ""}`}
                     onClick={() => setTab("managerial")}
                 >
-                    {t(lang, "Managerial Report (Min / Avg / Max)", "التقرير الإداري (الأدنى / المتوسط / الأعلى)")}
+                    {t(lang, "Summary", "التقرير الإداري")}
                 </button>
                 <button
                     type="button"
                     className={`adm-tab ${tab === "detailed" ? "adm-tab--active" : ""}`}
                     onClick={() => setTab("detailed")}
                 >
-                    {t(lang, "Detailed Report (Group-By & Sort)", "التقرير التفصيلي (التجميع والفرز)")}
+                    {t(lang, "Details", "التقرير التفصيلي")}
                 </button>
             </div>
 
@@ -1670,28 +1511,16 @@ function ReportsSection({ courts, plans, lang }) {
                             accent="#365cf5"
                         />
                         <StatCard
-                            label={t(lang, "Total Maintenance Spend", "إجمالي تكلفة الصيانة")}
-                            value={fmtMoney(maintStats.sum)}
-                            sub={
-                                maintStats.count > 0
-                                    ? t(
-                                          lang,
-                                          `${maintStats.count} records · Avg ${fmtMoney(maintStats.avg)}`,
-                                          `${maintStats.count} سجل · المتوسط ${fmtMoney(maintStats.avg)}`
-                                      )
-                                    : t(lang, "No maintenance records", "لا توجد سجلات صيانة")
-                            }
+                            label={t(lang, "Maintenance Records", "سجلات الصيانة")}
+                            value={allMaintenanceRows.length}
+                            sub={t(lang, "Scheduled periods", "فترات مجدولة")}
                             icon="maintenance"
                             accent="#d97706"
                         />
                         <StatCard
-                            label={t(lang, "Maintenance Cost Range", "نطاق تكلفة الصيانة")}
-                            value={maintStats.count > 0 ? fmtMoney(maintStats.max) : "—"}
-                            sub={
-                                maintStats.count > 0
-                                    ? t(lang, `Min ${fmtMoney(maintStats.min)} · Max ${fmtMoney(maintStats.max)}`, `الأدنى ${fmtMoney(maintStats.min)} · الأعلى ${fmtMoney(maintStats.max)}`)
-                                    : t(lang, "No records yet", "لا توجد سجلات بعد")
-                            }
+                            label={t(lang, "Maintenance Courts", "ملاعب تحت الصيانة")}
+                            value={courtMaintBreakdown.entries.length}
+                            sub={t(lang, "Courts with maintenance", "ملاعب لها سجلات صيانة")}
                             icon="↕"
                             accent="#2563eb"
                         />
@@ -1712,7 +1541,7 @@ function ReportsSection({ courts, plans, lang }) {
                         <div className="adm-card">
                             <div className="adm-card-head">
                                 <div>
-                                    <h3 className="adm-card-title">{t(lang, "Hourly Rate by Sport (Avg / Min / Max)", "الأسعار حسب الرياضة")}</h3>
+                                    <h3 className="adm-card-title">{t(lang, "Hourly rate by sport", "الأسعار حسب الرياضة")}</h3>
                                     <p className="adm-card-sub">
                                         {t(lang, "Visual comparison of court pricing across sports.", "مقارنة بصرية لأسعار الملاعب حسب الرياضة.")}
                                     </p>
@@ -1747,16 +1576,16 @@ function ReportsSection({ courts, plans, lang }) {
                         <div className="adm-card">
                             <div className="adm-card-head">
                                 <div>
-                                    <h3 className="adm-card-title">{t(lang, "Maintenance Cost by Court", "تكلفة الصيانة حسب الملعب")}</h3>
+                                    <h3 className="adm-card-title">{t(lang, "Maintenance by Court", "الصيانة حسب الملعب")}</h3>
                                     <p className="adm-card-sub">
-                                        {t(lang, "Courts with recorded maintenance schedules and spend.", "الملاعب التي تحتوي على سجلات صيانة وتكاليف.")}
+                                        {t(lang, "Maintenance schedule count for each court.", "عدد مواعيد الصيانة لكل ملعب.")}
                                     </p>
                                 </div>
                             </div>
                             {loadingMaint ? (
                                 <p className="adm-empty">{t(lang, "Aggregating maintenance records...", "جاري تجميع سجلات الصيانة...")}</p>
                             ) : courtMaintBreakdown.entries.length === 0 ? (
-                                <p className="adm-empty">{t(lang, "No maintenance costs recorded yet.", "لا توجد تكاليف صيانة مسجلة بعد.")}</p>
+                                <p className="adm-empty">{t(lang, "No maintenance records yet.", "لا توجد سجلات صيانة بعد.")}</p>
                             ) : (
                                 <div className="adm-bar-list">
                                     {courtMaintBreakdown.entries.map((item) => (
@@ -1765,13 +1594,13 @@ function ReportsSection({ courts, plans, lang }) {
                                                 <strong>
                                                     {item.name} ({item.count})
                                                 </strong>
-                                                <span>{fmtMoney(item.cost)}</span>
+                                                <span>{item.count}</span>
                                             </div>
                                             <div className="adm-bar-track">
                                                 <div
                                                     className="adm-bar-fill"
                                                     style={{
-                                                        width: `${Math.max(8, (item.cost / courtMaintBreakdown.maxCost) * 100)}%`,
+                                                        width: `${Math.max(8, (item.count / courtMaintBreakdown.maxCount) * 100)}%`,
                                                         background: "linear-gradient(90deg, #d97706, #f59e0b)",
                                                     }}
                                                 />
@@ -1792,8 +1621,8 @@ function ReportsSection({ courts, plans, lang }) {
                             onChange={(e) => handleDatasetChange(e.target.value)}
                             aria-label={t(lang, "Report dataset", "نوع التقرير")}
                         >
-                            <option value="courts">{t(lang, "Courts & Pricing Table", "جدول الملاعب والأسعار")}</option>
-                            <option value="maintenance">{t(lang, "Maintenance Log Table", "جدول سجل الصيانة")}</option>
+                            <option value="courts">{t(lang, "Court pricing", "جدول الملاعب والأسعار")}</option>
+                            <option value="maintenance">{t(lang, "Maintenance history", "جدول سجل الصيانة")}</option>
                         </select>
 
                         <select
@@ -1828,12 +1657,10 @@ function ReportsSection({ courts, plans, lang }) {
                                     <option value="name">{t(lang, "Sort: Court Name", "فرز: اسم الملعب")}</option>
                                     <option value="sport_name">{t(lang, "Sort: Sport", "فرز: الرياضة")}</option>
                                     <option value="status">{t(lang, "Sort: Status", "فرز: الحالة")}</option>
-                                    <option value="maintenanceCost">{t(lang, "Sort: Maintenance Spend", "فرز: تكلفة الصيانة")}</option>
                                 </>
                             ) : (
                                 <>
                                     <option value="start_date">{t(lang, "Sort: Start Date", "فرز: تاريخ البداية")}</option>
-                                    <option value="cost">{t(lang, "Sort: Cost", "فرز: التكلفة")}</option>
                                     <option value="court_name">{t(lang, "Sort: Court", "فرز: الملعب")}</option>
                                     <option value="status">{t(lang, "Sort: Status", "فرز: الحالة")}</option>
                                 </>
@@ -1859,7 +1686,6 @@ function ReportsSection({ courts, plans, lang }) {
                                         <th>{t(lang, "Hourly Rate", "السعر/ساعة")}</th>
                                         <th>{t(lang, "Status", "الحالة")}</th>
                                         <th>{t(lang, "Maint. Windows", "مرات الصيانة")}</th>
-                                        <th>{t(lang, "Maint. Spend", "إجمالي الصيانة")}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -1867,7 +1693,7 @@ function ReportsSection({ courts, plans, lang }) {
                                         <GroupRows
                                             key={group.key}
                                             group={group}
-                                            colSpan={6}
+                                            colSpan={5}
                                             renderRow={(c) => (
                                                 <tr key={c.court_id}>
                                                     <td><strong>{c.name}</strong></td>
@@ -1875,7 +1701,6 @@ function ReportsSection({ courts, plans, lang }) {
                                                     <td>{fmtMoney(c.price_per_hour)}</td>
                                                     <td><StatusBadge status={c.status} lang={lang} /></td>
                                                     <td>{c.maintenanceCount}</td>
-                                                    <td>{fmtMoney(c.maintenanceCost)}</td>
                                                 </tr>
                                             )}
                                         />
@@ -1898,7 +1723,6 @@ function ReportsSection({ courts, plans, lang }) {
                                         <th>{t(lang, "Start", "البداية")}</th>
                                         <th>{t(lang, "End", "النهاية")}</th>
                                         <th>{t(lang, "Reason", "السبب")}</th>
-                                        <th>{t(lang, "Cost", "التكلفة")}</th>
                                         <th>{t(lang, "Status", "الحالة")}</th>
                                     </tr>
                                 </thead>
@@ -1907,14 +1731,13 @@ function ReportsSection({ courts, plans, lang }) {
                                         <GroupRows
                                             key={group.key}
                                             group={group}
-                                            colSpan={6}
+                                            colSpan={5}
                                             renderRow={(r) => (
                                                 <tr key={`${r.court_name}-${r.maintenance_id}`}>
                                                     <td><strong>{r.court_name}</strong></td>
                                                     <td>{fmtDateTime(r.start_date, lang)}</td>
                                                     <td>{fmtDateTime(r.end_date, lang)}</td>
                                                     <td>{r.reason}</td>
-                                                    <td>{fmtMoney(r.cost)}</td>
                                                     <td><StatusBadge status={r.status} lang={lang} /></td>
                                                 </tr>
                                             )}
@@ -1946,7 +1769,7 @@ function GroupRows({ group, colSpan, renderRow }) {
 /* ═══════════════════════════════════════════════════════════════
    MAIN ADMIN DASHBOARD SHELL
    ═══════════════════════════════════════════════════════════════ */
-export default function AdminDashboard({ user, onLogout, lang, onToggleLang, darkMode, onToggleDark }) {
+export default function AdminDashboard({ user, onLogout, lang, onToggleLang, darkMode, onToggleDark, onUserUpdated }) {
     const [activeSection, setActiveSection] = useState("overview");
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -1959,6 +1782,7 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
     const [courts, setCourts] = useState([]);
     const [sports, setSports] = useState([]);
     const [plans, setPlans] = useState([]);
+    const [notifications, setNotifications] = useState([]);
 
     const [approvingCoachId, setApprovingCoachId] = useState(null);
     const [refreshingCoaches, setRefreshingCoaches] = useState(false);
@@ -1983,13 +1807,15 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
             fetchCourts(),
             fetchSports(),
             fetchMembershipPlans(),
-        ]).then(([profRes, coachesRes, courtsRes, sportsRes, plansRes]) => {
+            fetchAdminNotifications(),
+        ]).then(([profRes, coachesRes, courtsRes, sportsRes, plansRes, notificationsRes]) => {
             if (!active) return;
             if (profRes.status === "fulfilled" && profRes.value) setProfile(profRes.value);
             if (coachesRes.status === "fulfilled") setPendingCoaches(coachesRes.value);
             if (courtsRes.status === "fulfilled") setCourts(courtsRes.value);
             if (sportsRes.status === "fulfilled") setSports(sportsRes.value);
             if (plansRes.status === "fulfilled") setPlans(plansRes.value);
+            if (notificationsRes.status === "fulfilled") setNotifications(notificationsRes.value);
 
             const failures = [profRes, coachesRes, courtsRes, sportsRes].filter((r) => r.status === "rejected");
             if (failures.length === 4) {
@@ -2052,6 +1878,11 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
         const list = await fetchCourts();
         setCourts(list);
     };
+    const handleReloadPlans = async () => setPlans(await fetchMembershipPlans());
+    const handleReadNotifications = async (notificationId) => {
+        await markAdminNotificationsRead(notificationId);
+        setNotifications((current) => current.map((item) => notificationId == null || item.notification_id === notificationId ? { ...item, is_read: true } : item));
+    };
 
     const isRtl = lang === "ar";
     const displayName =
@@ -2060,14 +1891,6 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
         `${user?.firstName || ""} ${user?.lastName || ""}`.trim() ||
         user?.username ||
         "Admin";
-    const initials = displayName
-        .split(" ")
-        .filter(Boolean)
-        .map((w) => w[0])
-        .slice(0, 2)
-        .join("")
-        .toUpperCase();
-
     const navItems = [
         { id: "overview", icon: <DashboardIcon name="overview" />, label: t(lang, "Overview", "نظرة عامة") },
         {
@@ -2076,8 +1899,12 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
             label: t(lang, "Coach Approvals", "اعتماد المدربين"),
             badge: pendingCoaches.length,
         },
-        { id: "courts", icon: <DashboardIcon name="courts" />, label: t(lang, "Courts & Sports", "الملاعب والرياضات") },
+        { id: "courts", icon: <DashboardIcon name="courts" />, label: t(lang, "Courts", "\u0627\u0644\u0645\u0644\u0627\u0639\u0628") },
+        { id: "sports", icon: <DashboardIcon name="courts" />, label: t(lang, "Sports", "\u0627\u0644\u0631\u064a\u0627\u0636\u0627\u062a") },
         { id: "maintenance", icon: <DashboardIcon name="maintenance" />, label: t(lang, "Maintenance", "الصيانة") },
+        { id: "memberships", icon: <DashboardIcon name="membership" />, label: t(lang, "Membership Plans", "\u062e\u0637\u0637 \u0627\u0644\u0639\u0636\u0648\u064a\u0629") },
+        { id: "wallet", icon: <DashboardIcon name="wallet" />, label: t(lang, "Wallet", "\u0627\u0644\u0645\u062d\u0641\u0638\u0629") },
+        { id: "notifications", icon: <DashboardIcon name="notifications" />, label: t(lang, "Notifications", "\u0627\u0644\u0625\u0634\u0639\u0627\u0631\u0627\u062a"), badge: notifications.filter((item) => !item.is_read).length },
         { id: "tournaments", icon: <DashboardIcon name="tournaments" />, label: t(lang, "Tournaments", "\u0627\u0644\u0628\u0637\u0648\u0644\u0627\u062a") },
         { id: "admins", icon: <DashboardIcon name="admins" />, label: t(lang, "Admin Team", "إضافة مشرف") },
         { id: "reports", icon: <DashboardIcon name="reports" />, label: t(lang, "Reports", "التقارير") },
@@ -2121,10 +1948,18 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
                         lang={lang}
                     />
                 );
+            case "sports":
+                return <SportsSection sports={sports} onReload={async () => setSports(await fetchSports())} showFeedback={showFeedback} lang={lang} />;
             case "maintenance":
                 return (
                     <MaintenanceSection courts={courts} showFeedback={showFeedback} lang={lang} onReloadCourts={handleReloadCourts} />
                 );
+            case "memberships":
+                return <MembershipPlansSection plans={plans} onReload={handleReloadPlans} showFeedback={showFeedback} lang={lang} />;
+            case "wallet":
+                return <AdminWalletSection lang={lang} />;
+            case "notifications":
+                return <AdminNotificationsSection notifications={notifications} onRead={(id) => handleReadNotifications(id).catch((error) => showFeedback("error", error.message))} lang={lang} />;
             case "tournaments":
                 return <TournamentsSection lang={lang} sports={sports} courts={courts} showFeedback={showFeedback} />;
             case "admins":
@@ -2139,61 +1974,16 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
     return (
         <div className="adm-layout dashboard-shell" dir={isRtl ? "rtl" : "ltr"} lang={lang}>
             <AnimatedBackground />
+            {!loading && profile?.role === "admin" && profile.mustCompleteProfile && <AdminFirstLoginProfile lang={lang} onSaved={(nextProfile) => { setProfile(nextProfile); onUserUpdated?.(nextProfile); }} />}
 
-            {/* Sidebar */}
-            <aside className={`adm-sidebar ${sidebarOpen ? "adm-sidebar--open" : ""}`}>
-                <div className="adm-sidebar-brand">
-                    <img src={logo} alt="ClubHub" className="adm-brand-logo" />
-                    <span className="adm-brand-name">ClubHub</span>
-                    <span className="adm-role-pill">{t(lang, "Admin", "مشرف")}</span>
-                </div>
-
-                <div className="adm-profile-box">
-                    <div className="adm-avatar">{initials || "A"}</div>
-                    <div>
-                        <p className="adm-profile-name">{displayName}</p>
-                        <p className="adm-profile-role">{t(lang, "Club Administrator", "مدير النادي")}</p>
-                    </div>
-                </div>
-
-                <nav className="adm-nav" aria-label={t(lang, "Admin navigation", "قائمة المشرف")}>
-                    {navItems.map((item) => (
-                        <button
-                            key={item.id}
-                            type="button"
-                            className={`adm-nav-item ${activeSection === item.id ? "adm-nav-item--active" : ""}`}
-                            onClick={() => {
-                                setActiveSection(item.id);
-                                setSidebarOpen(false);
-                                setFeedback(null);
-                            }}
-                        >
-                            <span className="adm-nav-icon">{item.icon}</span>
-                            <span className="adm-nav-label">{item.label}</span>
-                            {item.badge > 0 && <span className="adm-nav-badge">{item.badge}</span>}
-                        </button>
-                    ))}
-                </nav>
-
-                <div className="adm-sidebar-footer">
-                    <div className="adm-sidebar-controls">
-                        <button type="button" className="adm-ctrl-btn" onClick={onToggleLang}>
-                            <span className="adm-ctrl-ico"><DashboardIcon name="globe" /></span>
-                            <span>{lang === "en" ? "العربية" : "English"}</span>
-                        </button>
-                        <button type="button" className="adm-ctrl-btn" onClick={onToggleDark}>
-                            <span className="adm-ctrl-ico">{darkMode ? <DashboardIcon name="sun" /> : <DashboardIcon name="moon" />}</span>
-                            <span>{t(lang, darkMode ? "Light Mode" : "Dark Mode", darkMode ? "الوضع الفاتح" : "الوضع الداكن")}</span>
-                        </button>
-                    </div>
-                    <button type="button" className="adm-logout-btn" onClick={onLogout}>
-                        <span className="adm-ctrl-ico"><DashboardIcon name="logout" /></span>
-                        <span>{t(lang, "Log out", "تسجيل الخروج")}</span>
-                    </button>
-                </div>
-            </aside>
-
-            {sidebarOpen && <div className="adm-overlay" onClick={() => setSidebarOpen(false)} />}
+            <DashboardSidebar
+                role="admin" roleLabel={t(lang, "Admin", "مشرف")} displayName={displayName}
+                items={navItems} activeId={activeSection} open={sidebarOpen} lang={lang}
+                onNavigate={(id) => { setActiveSection(id); setFeedback(null); }}
+                onToggleLang={onToggleLang} darkMode={darkMode} onToggleDark={onToggleDark}
+                onLogout={onLogout} onClose={() => setSidebarOpen(false)}
+                onUserUpdated={(updated) => { setProfile((current) => ({ ...current, ...updated })); onUserUpdated?.(updated); }}
+            />
 
             {/* Mobile Topbar */}
             <header className="adm-topbar">

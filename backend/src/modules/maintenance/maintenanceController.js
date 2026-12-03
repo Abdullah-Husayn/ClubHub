@@ -20,7 +20,7 @@ import {
 export async function blockCourt(req, res) {
     try {
         const adminId = req.user.userId;
-        const { courtId, startDate, endDate, reason, cost } = req.body;
+        const { courtId, startDate, endDate, reason } = req.body;
 
         if (!courtId || !startDate || !endDate || !reason) {
             return res.status(400).json({
@@ -35,7 +35,6 @@ export async function blockCourt(req, res) {
             startDate: new Date(startDate).toISOString(),
             endDate: new Date(endDate).toISOString(),
             reason: reason.trim(),
-            cost: cost ? parseFloat(cost) : 0.00,
         });
 
         return res.status(201).json({
@@ -74,16 +73,14 @@ export async function getCourtMaintenance(req, res) {
 // PUT /api/maintenance/:maintenanceId - Update a scheduled period (Admin only)
 export async function updateCourtMaintenance(req, res) {
     const maintenanceId = Number(req.params.maintenanceId);
-    const { startDate, endDate, reason, cost = 0 } = req.body;
+    const { startDate, endDate, reason } = req.body;
     const start = new Date(startDate);
     const end = new Date(endDate);
-    const parsedCost = Number(cost);
 
     if (!Number.isInteger(maintenanceId) || maintenanceId <= 0 ||
         !startDate || !endDate || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) ||
-        typeof reason !== 'string' || reason.trim().length < 3 || reason.trim().length > 255 ||
-        !Number.isFinite(parsedCost) || parsedCost < 0) {
-        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Provide valid maintenance dates, a reason, and a non-negative cost.' });
+        typeof reason !== 'string' || reason.trim().length < 3 || reason.trim().length > 255) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Provide valid maintenance dates and a reason.' });
     }
     if (end <= start || start <= new Date()) {
         return res.status(400).json({ code: 'INVALID_DATES', message: 'Maintenance must start in the future and end after it starts.' });
@@ -96,7 +93,6 @@ export async function updateCourtMaintenance(req, res) {
             startDate: start.toISOString(),
             endDate: end.toISOString(),
             reason: reason.trim(),
-            cost: parsedCost,
         });
         return res.status(200).json({
             message: 'Court maintenance updated successfully.',
@@ -112,7 +108,7 @@ export async function updateCourtMaintenance(req, res) {
             return res.status(409).json({ code: err.code, message: 'Only a future scheduled maintenance period can be edited.' });
         }
         if (err.code === 'INVALID_DETAILS') {
-            return res.status(400).json({ code: err.code, message: 'Provide a valid reason and non-negative cost.' });
+            return res.status(400).json({ code: err.code, message: 'Provide a valid reason.' });
         }
         console.error('Maintenance update error:', err.message);
         return res.status(500).json({ code: 'SERVER_ERROR', message: 'Failed to update court maintenance.' });

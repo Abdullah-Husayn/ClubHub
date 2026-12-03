@@ -54,7 +54,6 @@ BEGIN
         start_date DATETIME2 NOT NULL,
         end_date DATETIME2 NOT NULL,
         reason NVARCHAR(255) NOT NULL,
-        cost DECIMAL(10,2) NOT NULL DEFAULT 0.00,
         status VARCHAR(20) NOT NULL DEFAULT 'scheduled'
             CHECK (status IN ('scheduled', 'in_progress', 'completed', 'cancelled')),
         scheduled_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),

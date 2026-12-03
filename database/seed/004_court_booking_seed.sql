@@ -129,7 +129,6 @@ BEGIN
         start_date,
         end_date,
         reason,
-        cost,
         status,
         scheduled_at
     )
@@ -139,7 +138,6 @@ BEGIN
         @maint_start,
         @maint_end,
         N'Scheduled surface resurfacing and net inspection',
-        500.00,
         'scheduled',
         SYSDATETIME()
     );

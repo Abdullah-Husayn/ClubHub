@@ -2,7 +2,7 @@
 -- Procedure: sp_update_court_maintenance
 -- Purpose: Update a scheduled court maintenance window and return bookings that
 --          now overlap the revised window.
--- Parameters: maintenance_id, admin_id, start_date, end_date, reason, cost
+-- Parameters: maintenance_id, admin_id, start_date, end_date, reason
 -- Tables touched: court_maintenance, admin, court, booking, user
 -- Called by: PUT /api/maintenance/:maintenanceId through maintenanceDao.
 -- Only future scheduled records can be changed. Conflicts are returned for the
@@ -13,8 +13,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_update_court_maintenance
     @admin_id INT,
     @start_date DATETIME2,
     @end_date DATETIME2,
-    @reason NVARCHAR(255),
-    @cost DECIMAL(10,2)
+    @reason NVARCHAR(255)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -26,7 +25,7 @@ BEGIN
     IF @end_date <= @start_date OR @start_date <= SYSUTCDATETIME()
         THROW 55102, 'INVALID_MAINTENANCE_DATES', 1;
 
-    IF NULLIF(LTRIM(RTRIM(@reason)), N'') IS NULL OR @cost < 0
+    IF NULLIF(LTRIM(RTRIM(@reason)), N'') IS NULL
         THROW 55103, 'INVALID_MAINTENANCE_DETAILS', 1;
 
     DECLARE @court_id INT;
@@ -45,14 +44,13 @@ BEGIN
         UPDATE dbo.[court_maintenance]
         SET start_date = @start_date,
             end_date = @end_date,
-            reason = LTRIM(RTRIM(@reason)),
-            cost = @cost
+            reason = LTRIM(RTRIM(@reason))
         WHERE maintenance_id = @maintenance_id;
 
         COMMIT TRANSACTION;
 
         SELECT m.maintenance_id, c.court_id, c.name AS court_name,
-               m.start_date, m.end_date, m.reason, m.cost, m.status,
+               m.start_date, m.end_date, m.reason, m.status,
                m.scheduled_at
         FROM dbo.[court_maintenance] m
         JOIN dbo.[court] c ON c.court_id = m.court_id

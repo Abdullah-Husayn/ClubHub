@@ -32,6 +32,30 @@ export async function getAllSportsFromDb() {
     ];
 }
 
+export async function createSportInDb(name) {
+    const pool = await getDbPool();
+    if (!pool) throw new Error('DATABASE_UNAVAILABLE');
+    try {
+        const result = await pool.request().input('name', sql.NVarChar(50), name).execute('dbo.sp_create_sport');
+        return result.recordset[0];
+    } catch (error) {
+        if (error.number === 2627 || error.number === 2601) error.code = 'DUPLICATE_SPORT';
+        throw error;
+    }
+}
+
+export async function deleteSportInDb(sportId) {
+    const pool = await getDbPool();
+    if (!pool) throw new Error('DATABASE_UNAVAILABLE');
+    try {
+        const result = await pool.request().input('sport_id', sql.Int, sportId).execute('dbo.sp_delete_sport');
+        return result.recordset[0]?.removed === 1;
+    } catch (error) {
+        if (error.number === 51002) error.code = 'SPORT_IN_USE';
+        throw error;
+    }
+}
+
 export async function getAllCourtsFromDb({ sportId, status } = {}) {
     const pool = await getDbPool();
     if (pool) {

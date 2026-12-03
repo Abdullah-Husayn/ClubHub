@@ -10,7 +10,6 @@
 --   @start_date  DATETIME2
 --   @end_date    DATETIME2
 --   @reason      NVARCHAR(255)
---   @cost        DECIMAL(10,2) = 0.00
 -- Output: Returns created maintenance record and list of conflicting bookings.
 -- Tables Touched: [court_maintenance], [court], [admin], [booking]
 -- ============================================================================
@@ -20,8 +19,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_schedule_maintenance
     @admin_id    INT,
     @start_date  DATETIME2,
     @end_date    DATETIME2,
-    @reason      NVARCHAR(255),
-    @cost        DECIMAL(10,2) = 0.00
+    @reason      NVARCHAR(255)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -54,7 +52,6 @@ BEGIN
             start_date,
             end_date,
             reason,
-            cost,
             status,
             scheduled_at
         )
@@ -64,7 +61,6 @@ BEGIN
             @start_date,
             @end_date,
             @reason,
-            @cost,
             'scheduled',
             SYSUTCDATETIME()
         );
@@ -80,7 +76,6 @@ BEGIN
             m.start_date,
             m.end_date,
             m.reason,
-            m.cost,
             m.status,
             m.scheduled_at
         FROM dbo.[court_maintenance] m

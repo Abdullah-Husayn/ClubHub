@@ -28,6 +28,14 @@ BEGIN
                       AND m.start_date <= SYSUTCDATETIME()
                       AND m.end_date > SYSUTCDATETIME()
                 ) THEN 'maintenance'
+                WHEN EXISTS (
+                    SELECT 1
+                    FROM dbo.[booking] b
+                    WHERE b.court_id = c.court_id
+                      AND b.status = 'confirmed'
+                      AND CAST(CONCAT(b.play_date, ' ', b.start_time) AS DATETIME2) <= SYSUTCDATETIME()
+                      AND CAST(CONCAT(b.play_date, ' ', b.end_time) AS DATETIME2) > SYSUTCDATETIME()
+                ) THEN 'booked'
                 WHEN c.status = 'closed' THEN 'closed'
                 WHEN EXISTS (
                     SELECT 1 FROM dbo.[court_maintenance] m

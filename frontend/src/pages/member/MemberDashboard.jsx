@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import logo from "../../assets/logo.svg";
 import AnimatedBackground from "../../components/AnimatedBackground";
 import {
@@ -12,6 +12,8 @@ import "../../styles/dashboard-shell.css";
 import DashboardIcon from "../../components/DashboardIcon";
 import DashboardMetric from "../../components/DashboardMetric";
 import DashboardWelcome from "../../components/DashboardWelcome";
+import DashboardSidebar from "../../components/DashboardSidebar";
+import SharedNotificationCenter from "../../components/SharedNotificationCenter";
 import MemberTeamsSection from "./MemberTeamsSection";
 import RatingStars from "../../components/RatingStars";
 
@@ -91,13 +93,13 @@ const labels = {
         programsEmpty: "You are all caught up. Check back for new programs.",
         cancelBooking: "Cancel booking",
         cancelBookingTitle: "Cancel this booking?",
-        cancelBookingPrompt: "You will receive a 50% refund of",
+        cancelBookingPrompt: "Refund to your wallet",
         confirmCancellation: "Confirm cancellation",
         keepBooking: "Keep booking",
         cancelledStatus: "Cancelled",
         refundReceived: "Refund received",
         cancellationSuccess:
-            "Booking cancelled. Half of the amount paid was returned to your wallet.",
+            "Booking cancelled. The amount paid was returned to your wallet.",
         spotsLeft: "spots left",
         rateCoach: "Rate this coach",
         rating: "Your rating",
@@ -165,7 +167,7 @@ const labels = {
         programsEmpty: "لا توجد برامج جديدة حالياً. تحقق لاحقاً.",
         cancelBooking: "إلغاء الحجز",
         cancelBookingTitle: "هل تريد إلغاء هذا الحجز؟",
-        cancelBookingPrompt: "سيتم إرجاع 50٪ من المبلغ المدفوع إلى محفظتك:",
+        cancelBookingPrompt: "استرداد المبلغ المدفوع إلى المحفظة:",
         confirmCancellation: "تأكيد الإلغاء",
         keepBooking: "الاحتفاظ بالحجز",
         cancelledStatus: "ملغي",
@@ -433,6 +435,7 @@ export default function MemberDashboard({
     onToggleLang,
     darkMode,
     onToggleDark,
+    onUserUpdated,
 }) {
     const [section, setSection] = useState("overview");
     const [menuOpen, setMenuOpen] = useState(false);
@@ -512,8 +515,7 @@ export default function MemberDashboard({
     };
     const cancelBooking = (booking) => {
         if (booking.status !== "confirmed") return;
-        const refundAmount =
-            Math.round(Number(booking.amountPaid) * 0.5 * 100) / 100;
+        const refundAmount = Math.round(Number(booking.amountPaid) * 100) / 100;
         saveMemberData((current) => ({
             ...current,
             walletBalance: current.walletBalance + refundAmount,
@@ -528,7 +530,7 @@ export default function MemberDashboard({
                     type: "booking-refund",
                     amount: refundAmount,
                     date: localDateValue(),
-                    description: `${say("50% booking refund", "استرداد 50٪ من الحجز")} · ${booking.courtName}`,
+                    description: `${say("Booking refund", "استرداد 50٪ من الحجز")} · ${booking.courtName}`,
                 },
                 ...current.transactions,
             ],
@@ -847,37 +849,12 @@ export default function MemberDashboard({
 
     const renderContent = () => {
         if (section === "teams") return <MemberTeamsSection lang={lang} />;
-        if (section === "notifications")
-            return (
-                <section className="member-notifications-page">
-                    <div className="member-notifications-heading">
-                        <div>
-                            <h2>{t.notifications}</h2>
-                            <p>{unreadNotificationCount > 0
-                                ? lang === "ar" ? `لديك ${unreadNotificationCount} إشعار غير مقروء` : `${unreadNotificationCount} unread notification${unreadNotificationCount === 1 ? "" : "s"}`
-                                : lang === "ar" ? "أنت مطّلع على كل جديد." : "You’re all caught up."}</p>
-                        </div>
-                        {unreadNotificationCount > 0 && <button type="button" className="member-notification-mark-all" onClick={() =>
-                            saveMemberData((current) => ({ ...current, notifications: (current.notifications || []).map((notification) => ({ ...notification, unread: false })) }))
-                        }>{t.markAllRead}</button>}
-                    </div>
-                    <div className="member-notif-list">
-                        {(data.notifications || []).length ? data.notifications.map((notification) => {
-                            const title = lang === "ar" ? notification.titleAr || notification.title : notification.title;
-                            const detail = lang === "ar" ? notification.detailAr || notification.detail : notification.detail;
-                            const kind = /membership|عضوية|خصم/i.test(title) ? "membership" : /training|تدريب|برنامج/i.test(title) ? "training" : /rating|تقييم/i.test(title) ? "rating" : /wallet|محفظة|refund|استرداد/i.test(`${title} ${detail}`) ? "wallet" : "booking";
-                            const createdAt = notification.createdAt || notification.sentAt;
-                            const timestamp = createdAt ? new Date(createdAt).toLocaleString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : (lang === "ar" ? "إشعار سابق" : "ClubHub update");
-                            return <button key={notification.id} type="button" className={`member-notif-item ${notification.unread ? "member-notif-item--unread" : ""}`} onClick={() => notification.unread && saveMemberData((current) => ({ ...current, notifications: (current.notifications || []).map((item) => item.id === notification.id ? { ...item, unread: false } : item) }))}>
-                                <span className={`member-notif-stripe member-notif-stripe--${kind}`} />
-                                <span className="member-notif-body"><strong>{title}</strong><span>{detail}</span><small>{timestamp}</small></span>
-                                {notification.unread && <i className="member-notif-dot" aria-label={t.unread} />}
-                            </button>;
-                        }) : <div className="member-notif-empty"><span><Icon name="notifications" /></span><strong>{t.noNotifications}</strong><p>{lang === "ar" ? "ستظهر تحديثات الحجز والعضوية والتدريب هنا." : "Booking, membership, and training updates will show up here."}</p></div>}
-                    </div>
-                </section>
-            );
-        if (section === "courtSearch")
+        if (section === "notifications") {
+            const items = (data.notifications || []).map((item) => ({ id: item.id, title: lang === "ar" ? item.titleAr || item.title : item.title, body: lang === "ar" ? item.detailAr || item.detail : item.detail, date: item.createdAt || item.sentAt, read: !item.unread }));
+            const markOne = (id) => saveMemberData((current) => ({ ...current, notifications: (current.notifications || []).map((item) => item.id === id ? { ...item, unread: false } : item) }));
+            const markAll = () => saveMemberData((current) => ({ ...current, notifications: (current.notifications || []).map((item) => ({ ...item, unread: false })) }));
+            return <SharedNotificationCenter lang={lang} items={items} onRead={markOne} onReadAll={markAll} />;
+        }        if (section === "courtSearch")
             return (
                 <section className="member-panel member-feature-panel">
                     <div className="member-panel-heading">
@@ -1807,87 +1784,14 @@ export default function MemberDashboard({
     return (
         <div className="member-app dashboard-shell" dir={isRtl ? "rtl" : "ltr"}>
             <AnimatedBackground />
-            {menuOpen && (
-                <button
-                    className="member-sidebar-scrim"
-                    aria-label="Close navigation"
-                    onClick={() => setMenuOpen(false)}
-                />
-            )}
-            <aside
-                className={`member-sidebar ${menuOpen ? "member-sidebar--open" : ""}`}
-            >
-                <div className="member-brand">
-                    <img src={logo} alt="" />
-                    <strong>ClubHub</strong>
-                    <span className="dashboard-role-pill">{t.member}</span>
-                </div>
-                <div className="member-user">
-                    <span className="member-avatar">
-                        {displayName
-                            .split(" ")
-                            .map((part) => part[0])
-                            .slice(0, 2)
-                            .join("")
-                            .toUpperCase()}
-                    </span>
-                    <span>
-                        <strong>{displayName}</strong>
-                        <small>{t.member}</small>
-                    </span>
-                </div>
-                <span className="member-nav-label">
-                    {lang === "ar" ? "القائمة" : "MENU"}
-                </span>
-                <nav
-                    className="member-nav"
-                    aria-label={
-                        lang === "ar" ? "تنقل العضو" : "Member navigation"
-                    }
-                >
-                    {nav.map((item) => (
-                        <button
-                            key={item}
-                            className={`member-nav-item ${section === item ? "member-nav-item--active" : ""}`}
-                            onClick={() => {
-                                setSection(item);
-                                setMenuOpen(false);
-                            }}
-                        >
-                            <Icon name={item} />
-                            <span>{t[item]}</span>
-                            {item === "notifications" &&
-                                unreadNotificationCount > 0 && (
-                                    <span className="member-nav-badge">
-                                        {unreadNotificationCount}
-                                    </span>
-                                )}
-                        </button>
-                    ))}
-                </nav>
-                <div className="member-sidebar-bottom">
-                    <div className="member-utility-controls">
-                        <button onClick={onToggleLang}>
-                            <span>◎</span>
-                            {lang === "en" ? "العربية" : "English"}
-                        </button>
-                        <button onClick={onToggleDark}>
-                            <span>{darkMode ? "☼" : "☾"}</span>
-                            {darkMode
-                                ? lang === "ar"
-                                    ? "الوضع الفاتح"
-                                    : "Light mode"
-                                : lang === "ar"
-                                  ? "الوضع الداكن"
-                                  : "Dark mode"}
-                        </button>
-                    </div>
-                    <button className="member-logout" onClick={onLogout}>
-                        <span>↪</span>
-                        {t.signOut}
-                    </button>
-                </div>
-            </aside>
+            <DashboardSidebar
+                role="member" roleLabel={t.member} displayName={displayName}
+                items={nav.map((id) => ({ id, label: t[id], icon: <Icon name={id} />, badge: id === "notifications" ? unreadNotificationCount : 0 }))}
+                activeId={section} open={menuOpen} lang={lang}
+                onNavigate={setSection} onToggleLang={onToggleLang} darkMode={darkMode}
+                onToggleDark={onToggleDark} onLogout={onLogout} onClose={() => setMenuOpen(false)}
+                onUserUpdated={onUserUpdated}
+            />
             <div className="member-main-wrap">
                 <header className="member-topbar">
                     <button className="member-menu-toggle" onClick={() => setMenuOpen(true)} aria-label={lang === "ar" ? "\u0641\u062a\u062d \u0627\u0644\u0642\u0627\u0626\u0645\u0629" : "Open navigation"}><DashboardIcon name="menu" /></button>

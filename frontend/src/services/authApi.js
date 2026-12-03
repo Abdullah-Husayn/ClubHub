@@ -54,3 +54,27 @@ export async function getProfile(token) {
     const data = await request("/auth/me", { headers: { Authorization: `Bearer ${token}` } });
     return data.user;
 }
+
+export async function changePassword({ currentPassword, newPassword }) {
+    const token = sessionStorage.getItem("clubhub_token") || localStorage.getItem("clubhub_token");
+    return request("/auth/change-password", {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: JSON.stringify({ currentPassword, newPassword }),
+    });
+}
+
+export async function updateMyProfile(profile) {
+    const token = sessionStorage.getItem("clubhub_token") || localStorage.getItem("clubhub_token");
+    return request("/auth/me", {
+        method: "PUT",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: JSON.stringify(profile),
+    });
+}
+
+export async function getMyProfile() {
+    const token = sessionStorage.getItem("clubhub_token") || localStorage.getItem("clubhub_token");
+    const data = await request("/auth/me", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    return data.user;
+}

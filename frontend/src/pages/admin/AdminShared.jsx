@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 /* ─── Shared helpers & UI primitives for Admin Dashboard ─────── */
 
 export const t = (lang, en, ar) => (lang === "ar" ? ar : en);

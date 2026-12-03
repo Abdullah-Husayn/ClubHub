@@ -25,6 +25,8 @@ import "../../styles/dashboard-shell.css";
 import DashboardIcon from "../../components/DashboardIcon";
 import DashboardMetric from "../../components/DashboardMetric";
 import DashboardWelcome from "../../components/DashboardWelcome";
+import DashboardSidebar from "../../components/DashboardSidebar";
+import SharedNotificationCenter from "../../components/SharedNotificationCenter";
 import RatingStars from "../../components/RatingStars";
 
 /* ─── Available sports & courts ───────────────────────────────── */
@@ -90,16 +92,6 @@ const statusText = (status, lang) => lang !== "ar" ? STATUS_LABEL[status] || sta
 /* ─── SVG Icons ───────────────────────────────────────────────── */
 
 /* ─── Sidebar nav item ────────────────────────────────────────── */
-function NavItem({ icon, label, active, badge, onClick }) {
-    return (
-        <button className={`ch-nav-item ${active ? "ch-nav-item--active" : ""}`} onClick={onClick}>
-            <span className="ch-nav-icon">{icon}</span>
-            <span className="ch-nav-label">{label}</span>
-            {badge > 0 && <span className="ch-nav-badge">{badge}</span>}
-        </button>
-    );
-}
-
 /* ─── Stat card ───────────────────────────────────────────────── */
 function StatCard({ label, value, sub, icon, accent }) {
     return <DashboardMetric label={label} value={value} sub={sub} icon={icon} accent={accent} />;
@@ -758,13 +750,13 @@ function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
     const handleWithdraw = async (e) => {
         e.preventDefault();
         const val = Number(amount);
-        if (!Number.isFinite(val) || val <= 0 || Math.abs(val * 100 - Math.round(val * 100)) > 1e-7) { 
-            setError(t(lang, "Enter an amount greater than zero with no more than two decimal places.", "أدخل مبلغاً أكبر من صفر وبحد أقصى منزلتين عشريتين.")); 
-            return; 
+        if (!Number.isFinite(val) || val <= 0 || Math.abs(val * 100 - Math.round(val * 100)) > 1e-7) {
+            setError(t(lang, "Enter an amount greater than zero with no more than two decimal places.", "أدخل مبلغاً أكبر من صفر وبحد أقصى منزلتين عشريتين."));
+            return;
         }
-        if (val > balance) { 
-            setError(t(lang, "Cannot withdraw an amount greater than available balance.", "لا يمكن سحب مبلغ أكبر من الرصيد المتاح.")); 
-            return; 
+        if (val > balance) {
+            setError(t(lang, "Cannot withdraw an amount greater than available balance.", "لا يمكن سحب مبلغ أكبر من الرصيد المتاح."));
+            return;
         }
 
         try {
@@ -772,7 +764,7 @@ function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
             const newBal = typeof tx?.newBalance === "number" ? tx.newBalance : Math.max(0, Math.round((balance - val) * 100) / 100);
             setBalance(newBal);
             setActivity((prev) => [tx, ...prev]);
-            setAmount(""); 
+            setAmount("");
             setError("");
             setSuccess(t(lang, `Withdrawal request for ${fmtMoney(val)} was recorded.`, `تم تسجيل طلب سحب بقيمة ${fmtMoney(val)}.`));
             setTimeout(() => setSuccess(""), 4000);
@@ -910,69 +902,12 @@ function ProfileSection({ profile, setProfile, coachName, lang }) {
 
 /* ─── Section: Notifications ──────────────────────────────────── */
 function NotificationsSection({ notifications, setNotifications, lang }) {
-    const markAll = async () => {
-        try {
-            await markAllCoachNotificationsRead();
-            setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-        } catch (err) {
-            console.error(err);
-        }
-    };
-    const markOne = async (id) => {
-        try {
-            await markCoachNotificationRead(id);
-            setNotifications((prev) => prev.map((n) => n.id === id ? { ...n, read: true } : n));
-        } catch (err) {
-            console.error(err);
-        }
-    };
-    const unread = (notifications || []).filter((n) => !n.read).length;
-
-    const TYPE_COLOR = {
-        enrollment: "#15803d", session: "#2563eb",
-        maintenance: "#d97706", rating: "#7c3aed", program: "#0891b2",
-    };
-
-    return (
-        <div className="ch-section">
-            <div className="ch-page-header">
-                <div>
-                    <h2 className="ch-page-title">{t(lang, "Notifications", "الإشعارات")}</h2>
-                    <p className="ch-page-sub">{unread > 0 ? t(lang, `${unread} unread`, `إشعارات غير مقروءة: ${unread}`) : t(lang, "All caught up!", "أنت على اطلاع بكل جديد.")}</p>
-                </div>
-                {unread > 0 && (
-                    <button className="ch-btn ch-btn--ghost" onClick={markAll}>{t(lang, "Mark all as read", "تحديد الكل كمقروء")}</button>
-                )}
-            </div>
-
-            <div className="ch-notif-list" aria-live="polite">
-                {(notifications || []).length === 0 ? (
-                    <div className="ch-notif-empty" role="status">
-                        <span className="ch-notif-empty-icon" aria-hidden="true"><DashboardIcon name="notifications" /></span>
-                        <strong>{t(lang, "You’re all caught up", "\u0644\u0627 \u062a\u0648\u062c\u062f \u0625\u0634\u0639\u0627\u0631\u0627\u062a \u062d\u0627\u0644\u064a\u0627\u064b")}</strong>
-                        <p>{t(lang, "New updates will appear here.", "\u0633\u062a\u0638\u0647\u0631 \u0627\u0644\u062a\u062d\u062f\u064a\u062b\u0627\u062a \u0627\u0644\u062c\u062f\u064a\u062f\u0629 \u0647\u0646\u0627.")}</p>
-                    </div>
-                ) : (notifications || []).map((n) => (
-                    <button key={n.id}
-                        type="button"
-                        className={`ch-notif-item ${!n.read ? "ch-notif-item--unread" : ""}`}
-                        aria-pressed={Boolean(n.read)}
-                        onClick={() => !n.read && markOne(n.id)}>
-                        <div className="ch-notif-stripe" style={{ background: TYPE_COLOR[n.type] || "#64748b" }} />
-                        <div className="ch-notif-body">
-                            <p className="ch-notif-msg">{lang === "ar" ? n.messageAr || n.message : n.message}</p>
-                            <p className="ch-notif-time">{new Date(n.sentAt).toLocaleString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
-                        </div>
-                        {!n.read && <span className="ch-notif-dot" />}
-                    </button>
-                ))}
-            </div>
-        </div>
-    );
+    const markAll = async () => { await markAllCoachNotificationsRead(); setNotifications((rows) => rows.map((item) => ({ ...item, read: true }))); };
+    const markOne = async (id) => { await markCoachNotificationRead(id); setNotifications((rows) => rows.map((item) => item.id === id ? { ...item, read: true } : item)); };
+    return <SharedNotificationCenter lang={lang} items={(notifications || []).map((item) => ({ id: item.id, title: item.type, body: lang === "ar" ? item.messageAr || item.message : item.message, date: item.sentAt, read: item.read }))} onRead={markOne} onReadAll={markAll} />;
 }
-
 /* ═══ MAIN COACH DASHBOARD ══════════════════════════════════════ */
-export default function CoachDashboard({ user, onLogout, lang, onToggleLang, darkMode, onToggleDark }) {
+export default function CoachDashboard({ user, onLogout, lang, onToggleLang, darkMode, onToggleDark, onUserUpdated }) {
     const [activeSection, setActiveSection] = useState("dashboard");
     const [isLoading, setIsLoading] = useState(true);
     const [profile, setProfile] = useState(() => ({
@@ -1081,7 +1016,6 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
     const displayName = profile.firstName && profile.lastName
         ? `${profile.firstName} ${profile.lastName}`
         : user?.name || "Ahmed Khaled";
-    const initials = displayName.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 
     const renderSection = () => {
         switch (activeSection) {
@@ -1101,53 +1035,13 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
             <AnimatedBackground />
 
             {/* ── Sidebar ── */}
-            <aside className={`ch-sidebar ${sidebarOpen ? "ch-sidebar--open" : ""}`}>
-                {/* Brand */}
-                <div className="ch-sidebar-brand">
-                    <img src={logo} alt="ClubHub" className="ch-brand-logo" />
-                    <span className="ch-brand-name">ClubHub</span>
-                    <span className="dashboard-role-pill">{t(lang, "Coach", "\u0645\u062f\u0631\u0628")}</span>
-                </div>
-
-                {/* Coach profile */}
-                <div className="ch-coach-profile">
-                    <div className="ch-coach-avatar">{initials}</div>
-                    <div className="ch-coach-text">
-                        <p className="ch-coach-name">{displayName}</p>
-                        <p className="ch-coach-role">{lang === "ar" ? `${SPORT_LABELS_AR[coachSport] || coachSport} · مدرب` : `${coachSport} Coach`}</p>
-                    </div>
-                </div>
-
-                {/* Nav */}
-                <nav className="ch-nav" aria-label="Coach navigation">
-                    {nav.map((item) => (
-                        <NavItem key={item.id} {...item}
-                            active={activeSection === item.id}
-                            onClick={() => { setActiveSection(item.id); setSidebarOpen(false); }} />
-                    ))}
-                </nav>
-
-                {/* Sidebar footer controls */}
-                <div className="ch-sidebar-footer">
-                    <div className="ch-sidebar-controls">
-                        <button className="ch-ctrl-btn" onClick={onToggleLang} title="Toggle language">
-                            <span className="ch-ctrl-ico"><DashboardIcon name="globe" /></span>
-                            <span>{lang === "en" ? "العربية" : "English"}</span>
-                        </button>
-                        <button className="ch-ctrl-btn" onClick={onToggleDark} title="Toggle theme">
-                            <span className="ch-ctrl-ico">{darkMode ? <DashboardIcon name="sun" /> : <DashboardIcon name="moon" />}</span>
-                            <span>{t(lang, darkMode ? "Light" : "Dark", darkMode ? "الوضع الفاتح" : "الوضع الداكن")}</span>
-                        </button>
-                    </div>
-                    <button className="ch-logout-btn" onClick={onLogout}>
-                        <span className="ch-ctrl-ico"><DashboardIcon name="logout" /></span>
-                        <span>{t(lang, "Log out", "تسجيل الخروج")}</span>
-                    </button>
-                </div>
-            </aside>
-
-            {/* Mobile overlay */}
-            {sidebarOpen && <div className="ch-overlay" onClick={() => setSidebarOpen(false)} />}
+            <DashboardSidebar
+                role="coach" roleLabel={t(lang, "Coach", "مدرب")} displayName={displayName}
+                items={nav} activeId={activeSection} open={sidebarOpen} lang={lang}
+                onNavigate={setActiveSection} onToggleLang={onToggleLang} darkMode={darkMode}
+                onToggleDark={onToggleDark} onLogout={onLogout} onClose={() => setSidebarOpen(false)}
+                onUserUpdated={(updated) => { setProfile((current) => ({ ...current, ...updated })); onUserUpdated?.(updated); }}
+            />
 
             {/* ── Mobile top bar ── */}
             <header className="ch-topbar">

@@ -4,6 +4,7 @@ import {
     acceptCoachInDb,
     createAdminInDb,
 } from '../../data/userDao.js';
+import { getAdminNotificationsFromDb, markAdminNotificationsReadInDb } from '../../data/adminDao.js';
 
 /**
  * ============================================================================
@@ -62,19 +63,20 @@ export async function acceptCoach(req, res) {
 
 /**
  * POST /api/admin/create-admin
- * Body: { username, email, password, firstName, lastName, phone, salary }
+ * Body: { email, password, salary }
  */
 export async function createAdmin(req, res) {
     try {
         const creatorAdminId = req.user.userId;
-        const { username, email, password, firstName, lastName, phone, salary } = req.body;
+        const { email, password, salary } = req.body;
 
-        if (!username || !email || !password || !firstName || !lastName || !phone) {
+        if (!email || !password || salary === undefined || !Number.isFinite(Number(salary)) || Number(salary) < 0) {
             return res.status(400).json({
                 code: 'VALIDATION_ERROR',
-                message: 'All fields (username, email, password, name, phone) are required.',
+                message: 'Enter a valid email, password, and non-negative salary.',
             });
         }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a valid email address.' });
 
         if (password.length < 8) {
             return res.status(400).json({
@@ -88,13 +90,9 @@ export async function createAdmin(req, res) {
 
         const newAdmin = await createAdminInDb({
             creatorAdminId,
-            username: username.trim(),
             passwordHash,
-            firstName: firstName.trim(),
-            lastName: lastName.trim(),
             email: email.trim().toLowerCase(),
-            phone: phone.trim(),
-            salary: parseFloat(salary) || 0.00,
+            salary: Number(salary),
         });
 
         return res.status(201).json({
@@ -106,9 +104,28 @@ export async function createAdmin(req, res) {
         if (error.code === 'EMAIL_TAKEN') {
             return res.status(409).json({ code: 'EMAIL_TAKEN', message: 'An account with this email already exists.' });
         }
-        if (error.code === 'USERNAME_TAKEN') {
-            return res.status(409).json({ code: 'USERNAME_TAKEN', message: 'This username is already taken.' });
-        }
         return res.status(500).json({ code: 'SERVER_ERROR', message: 'Failed to create new admin.' });
+    }
+}
+
+export async function getAdminNotifications(req, res) {
+    try {
+        const notifications = await getAdminNotificationsFromDb(req.user.userId);
+        return res.status(200).json({ notifications });
+    } catch (error) {
+        return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not load notifications.' });
+    }
+}
+
+export async function markAdminNotificationsRead(req, res) {
+    const notificationId = req.body.notificationId == null ? null : Number(req.body.notificationId);
+    if (notificationId !== null && (!Number.isInteger(notificationId) || notificationId <= 0)) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid notification.' });
+    }
+    try {
+        const updatedCount = await markAdminNotificationsReadInDb(req.user.userId, notificationId);
+        return res.status(200).json({ updatedCount });
+    } catch (error) {
+        return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not update notifications.' });
     }
 }

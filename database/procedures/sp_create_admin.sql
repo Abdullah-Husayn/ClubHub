@@ -3,12 +3,12 @@
 -- Purpose: Allows an existing Admin to create a new Admin account through the app.
 -- Parameters:
 --   @creator_admin_id  INT (The admin performing this action)
---   @user_name         VARCHAR(50)
+--   @user_name         VARCHAR(50) (NULL until the admin's first login)
 --   @password_hash     VARCHAR(255)
---   @first_name        NVARCHAR(50)
---   @last_name         NVARCHAR(50)
+--   @first_name        NVARCHAR(50) (NULL until the admin's first login)
+--   @last_name         NVARCHAR(50) (NULL until the admin's first login)
 --   @email             VARCHAR(100)
---   @phone             VARCHAR(25)
+--   @phone             VARCHAR(25) (NULL until the admin's first login)
 --   @salary            DECIMAL(10,2) = 0.00
 -- Output: Returns the newly created Admin profile.
 -- Tables Touched: [user], [admin]
@@ -20,12 +20,12 @@ GO
 
 CREATE OR ALTER PROCEDURE dbo.sp_create_admin
     @creator_admin_id  INT,
-    @user_name         VARCHAR(50),
+    @user_name         VARCHAR(50) = NULL,
     @password_hash     VARCHAR(255),
-    @first_name        NVARCHAR(50),
-    @last_name         NVARCHAR(50),
+    @first_name        NVARCHAR(50) = NULL,
+    @last_name         NVARCHAR(50) = NULL,
     @email             VARCHAR(100),
-    @phone             VARCHAR(25),
+    @phone             VARCHAR(25) = NULL,
     @salary            DECIMAL(10,2) = 0.00
 AS
 BEGIN

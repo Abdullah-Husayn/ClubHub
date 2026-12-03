@@ -44,7 +44,7 @@ BEGIN
         COMMIT TRANSACTION;
 
         SELECT m.maintenance_id, c.court_id, c.name AS court_name,
-               m.start_date, m.end_date, m.reason, m.cost, m.status,
+               m.start_date, m.end_date, m.reason, m.status,
                m.scheduled_at
         FROM dbo.[court_maintenance] m
         JOIN dbo.[court] c ON c.court_id = m.court_id

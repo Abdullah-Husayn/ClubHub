@@ -91,6 +91,11 @@ AS BEGIN SET NOCOUNT ON;
   IF NOT EXISTS(SELECT 1 FROM dbo.tournament t JOIN dbo.court c ON c.court_id=@court_id AND c.sport_id=t.sport_id
     WHERE t.tournament_id=@tournament_id AND t.status IN ('upcoming','in_progress') AND c.status='available')
     THROW 51011,'The court must be available and match the tournament sport.',1;
+  IF EXISTS(SELECT 1 FROM dbo.court_maintenance cm
+    WHERE cm.court_id=@court_id AND cm.status IN ('scheduled','in_progress')
+      AND CAST(CONCAT(@match_date,' ',@start_time) AS datetime2) < cm.end_date
+      AND CAST(CONCAT(@match_date,' ',@end_time) AS datetime2) > cm.start_date)
+    THROW 51019,'The court is under maintenance during this match.',1;
   IF @referee_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM dbo.referee r JOIN dbo.tournament t ON t.sport_id=r.sport_id
     WHERE r.referee_id=@referee_id AND r.is_available=1 AND t.tournament_id=@tournament_id)
     THROW 51012,'The referee must be available for this sport.',1;

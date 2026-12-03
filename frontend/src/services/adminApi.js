@@ -1,4 +1,4 @@
-﻿import { readPreviewStore, writePreviewStore } from "./adminPreviewStore";
+import { readPreviewStore, writePreviewStore } from "./adminPreviewStore";
 
 /**
  * ============================================================================
@@ -18,8 +18,8 @@ const API_BASE_URL =
 
 function getAuthHeaders() {
     const token =
-        localStorage.getItem("clubhub_token") ||
-        sessionStorage.getItem("clubhub_token");
+        sessionStorage.getItem("clubhub_token") ||
+        localStorage.getItem("clubhub_token");
     return {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -49,6 +49,33 @@ export async function fetchAdminProfile() {
     });
     const data = await handleResponse(res);
     return data.user;
+}
+
+export async function fetchAdminWallet() {
+    const res = await fetch(`${API_BASE_URL}/wallet/balance`, { method: "GET", headers: getAuthHeaders() });
+    return handleResponse(res);
+}
+
+export async function fetchAdminWalletHistory() {
+    const res = await fetch(`${API_BASE_URL}/wallet/admin/history`, { headers: getAuthHeaders() });
+    const data = await handleResponse(res);
+    return data.history || [];
+}
+
+export async function adjustAdminWallet({ amount, action, note }) {
+    const res = await fetch(`${API_BASE_URL}/wallet/admin/adjust`, { method: "POST", headers: getAuthHeaders(), body: JSON.stringify({ amount, action, note }) });
+    return handleResponse(res);
+}
+
+export async function fetchAdminNotifications() {
+    const res = await fetch(`${API_BASE_URL}/admin/notifications`, { headers: getAuthHeaders() });
+    const data = await handleResponse(res);
+    return data.notifications || [];
+}
+
+export async function markAdminNotificationsRead(notificationId = null) {
+    const res = await fetch(`${API_BASE_URL}/admin/notifications/read`, { method: "PATCH", headers: getAuthHeaders(), body: JSON.stringify({ notificationId }) });
+    return handleResponse(res);
 }
 
 export async function changeAdminPassword({ currentPassword, newPassword }) {
@@ -132,29 +159,14 @@ export async function fetchSports() {
 }
 
 export async function createSport({ name }) {
-    return tryBackendOrFallback(
-        async () => {
-            const res = await fetch(`${API_BASE_URL}/courts/sports`, {
-                method: "POST",
-                headers: getAuthHeaders(),
-                body: JSON.stringify({ name }),
-            });
-            return handleResponse(res);
-        },
-        () => {
-            const store = readPreviewStore();
-            const clean = name.trim();
-            const newSport = {
-                sport_id: 100 + (store.extraSports?.length || 0) + 1,
-                name: clean,
-            };
-            store.extraSports = [...(store.extraSports || []), newSport];
-            writePreviewStore(store);
-            return { sport: newSport };
-        }
-    );
+    const res = await fetch(`${API_BASE_URL}/courts/sports`, { method: "POST", headers: getAuthHeaders(), body: JSON.stringify({ name }) });
+    return handleResponse(res);
 }
 
+export async function deleteSport(sportId) {
+    const res = await fetch(`${API_BASE_URL}/courts/sports/${sportId}`, { method: "DELETE", headers: getAuthHeaders() });
+    return handleResponse(res);
+}
 export async function updateSport(sportId, { name }) {
     return tryBackendOrFallback(
         async () => {
@@ -243,11 +255,11 @@ export async function deleteOrCloseCourt(courtId) {
 }
 
 // 5. Court Maintenance & Conflicting Booking Cancellation
-export async function scheduleMaintenance({ courtId, startDate, endDate, reason, cost }) {
+export async function scheduleMaintenance({ courtId, startDate, endDate, reason }) {
     const res = await fetch(`${API_BASE_URL}/maintenance/block`, {
         method: "POST",
         headers: getAuthHeaders(),
-        body: JSON.stringify({ courtId, startDate, endDate, reason, cost }),
+        body: JSON.stringify({ courtId, startDate, endDate, reason }),
     });
     return handleResponse(res);
 }
@@ -311,29 +323,12 @@ export async function fetchMembershipPlans() {
 }
 
 export async function createMembershipPlan(planData) {
-    return tryBackendOrFallback(
-        async () => {
-            const res = await fetch(`${API_BASE_URL}/memberships/plans`, {
-                method: "POST",
-                headers: getAuthHeaders(),
-                body: JSON.stringify(planData),
-            });
-            return handleResponse(res);
-        },
-        () => {
-            const store = readPreviewStore();
-            const newPlan = {
-                plan_id: 100 + (store.extraPlans?.length || 0) + 1,
-                name: planData.name.trim(),
-                price: Number(planData.price),
-                duration_months: parseInt(planData.durationMonths, 10),
-                discount_percentage: Number(planData.discountPercentage),
-            };
-            store.extraPlans = [...(store.extraPlans || []), newPlan];
-            writePreviewStore(store);
-            return { plan: newPlan };
-        }
-    );
+    const res = await fetch(`${API_BASE_URL}/memberships/plans`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(planData),
+    });
+    return handleResponse(res);
 }
 
 export async function updateMembershipPlan(planId, planData) {
@@ -364,6 +359,11 @@ export async function updateMembershipPlan(planId, planData) {
             return { plan: { plan_id: planId, ...updated } };
         }
     );
+}
+
+export async function deleteMembershipPlan(planId) {
+    const res = await fetch(`${API_BASE_URL}/memberships/plans/${planId}`, { method: "DELETE", headers: getAuthHeaders() });
+    return handleResponse(res);
 }
 
 // 7. Tournaments, Teams, Matches & Referees

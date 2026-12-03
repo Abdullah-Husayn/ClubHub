@@ -5,6 +5,8 @@ import {
     addCourtInDb,
     updateCourtInDb,
     setCourtStatusInDb,
+    createSportInDb,
+    deleteSportInDb,
 } from '../../data/courtDao.js';
 import { getCourtSlotsFromDb } from '../../data/holdDao.js';
 
@@ -22,6 +24,29 @@ export async function getSports(req, res) {
     } catch (err) {
         console.error('Error fetching sports:', err.message);
         return res.status(500).json({ code: 'SERVER_ERROR', message: 'Failed to fetch sports.' });
+    }
+}
+
+export async function createSport(req, res) {
+    const name = String(req.body?.name || '').trim();
+    if (!name || name.length > 50) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Sport name must be 1 to 50 characters.' });
+    try {
+        const sport = await createSportInDb(name);
+        return res.status(201).json({ sport });
+    } catch (err) {
+        if (err.code === 'DUPLICATE_SPORT') return res.status(409).json({ code: err.code, message: 'This sport already exists.' });
+        return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not add sport.' });
+    }
+}
+
+export async function deleteSport(req, res) {
+    try {
+        const removed = await deleteSportInDb(Number(req.params.sportId));
+        if (!removed) return res.status(404).json({ code: 'NOT_FOUND', message: 'Sport not found.' });
+        return res.status(200).json({ message: 'Sport removed.' });
+    } catch (err) {
+        if (err.code === 'SPORT_IN_USE') return res.status(409).json({ code: err.code, message: 'This sport is assigned to a court or coach.' });
+        return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not remove sport.' });
     }
 }
 
@@ -138,6 +163,18 @@ export async function setCourtStatus(req, res) {
     } catch (err) {
         console.error('Error setting court status:', err.message);
         return res.status(500).json({ code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// DELETE /api/courts/:courtId - Retire a court while preserving booking history.
+export async function deleteCourt(req, res) {
+    try {
+        const court = await setCourtStatusInDb(parseInt(req.params.courtId, 10), 'closed');
+        if (!court) return res.status(404).json({ code: 'NOT_FOUND', message: 'Court not found.' });
+        return res.status(200).json({ message: 'Court removed from active booking.', court, closedInstead: true });
+    } catch (err) {
+        console.error('Error removing court:', err.message);
+        return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not remove court.' });
     }
 }
 

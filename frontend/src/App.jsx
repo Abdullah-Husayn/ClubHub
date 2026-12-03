@@ -42,13 +42,13 @@ export default function App() {
     };
 
     const handleLogout = () => {
-        localStorage.removeItem("clubhub_token");
-        localStorage.removeItem("clubhub_user");
+        sessionStorage.removeItem("clubhub_token");
+        sessionStorage.removeItem("clubhub_user");
         setLoggedUser(null);
         setPage("login");
     };
 
-    const sharedProps = { lang, onToggleLang: toggleLang, darkMode, onToggleDark: toggleDark };
+    const sharedProps = { lang, onToggleLang: toggleLang, darkMode, onToggleDark: toggleDark, onUserUpdated: setLoggedUser };
 
     if (page === "admin") {
         return <AdminDashboard user={loggedUser} onLogout={handleLogout} {...sharedProps} />;
