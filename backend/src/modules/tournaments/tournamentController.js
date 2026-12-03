@@ -246,6 +246,7 @@ export async function scheduleMatch(req, res) {
             REFEREE_SPORT_MISMATCH: [400, 'REFEREE_SPORT_MISMATCH', 'Referee must specialize in the tournament sport.'],
             REFEREE_CONFLICT: [409, 'REFEREE_CONFLICT', 'Selected referee already officiates another booking or match during that time.'],
             NO_REFEREE_AVAILABLE: [409, 'NO_REFEREE_AVAILABLE', 'No conflict-free referee specializing in this sport is available for that slot.'],
+            REFEREE_REQUIRED: [400, 'REFEREE_REQUIRED', 'Every tournament match must have a referee. Select one or allow automatic assignment.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         console.error('Match scheduling failed:', error.message);

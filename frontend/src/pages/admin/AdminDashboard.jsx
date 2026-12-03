@@ -239,8 +239,8 @@ export default function AdminDashboard({
             setFeedback({
                 type: "success",
                 text: say(
-                    `Match scheduled (${match.team1_name} vs ${match.team2_name}) with referee ${match.referee_name || "none"}.`,
-                    `تمت جدولة المباراة (${match.team1_name} ضد ${match.team2_name}) مع الحكم ${match.referee_name || "بدون"}.`,
+                    `Match scheduled (${match.team1_name} vs ${match.team2_name}) with referee ${match.referee_name}.`,
+                    `تمت جدولة المباراة (${match.team1_name} ضد ${match.team2_name}) مع الحكم ${match.referee_name}.`,
                 ),
             });
             await loadAll();

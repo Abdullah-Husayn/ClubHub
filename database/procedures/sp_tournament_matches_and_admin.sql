@@ -235,6 +235,10 @@ BEGIN
             IF @final_referee_id IS NULL
                 THROW 51338, 'NO_REFEREE_AVAILABLE', 1;
         END
+        ELSE
+        BEGIN
+            THROW 51339, 'REFEREE_REQUIRED', 1;
+        END
 
         INSERT INTO dbo.[match] (
             tournament_id, court_id, referee_id, team1_id, team2_id,
