@@ -57,21 +57,7 @@ async function run() {
         await executeSqlFile(pool, 'procedures/sp_tournament_register_team.sql');
         await executeSqlFile(pool, 'procedures/sp_referee_ops.sql');
 
-<<<<<<< HEAD
         console.log('\n🎉 All database schema updates and stored procedures deployed successfully!');
-=======
-        // 3. Add team ownership, approvals, and member join-request procedures
-        await executeSqlFile(pool, 'schema/008_team_lifecycle.sql');
-        await executeSqlFile(pool, 'procedures/sp_team_lifecycle.sql');
-
-        // 4. Run admin tournament workspace procedures
-        await executeSqlFile(pool, 'procedures/sp_admin_tournament_management.sql');
-
-        // 5. Run seed 004
-        await executeSqlFile(pool, 'seed/004_court_booking_seed.sql');
-
-        console.log('\n🎉 All database schema updates, stored procedures, and seed data deployed successfully!');
->>>>>>> feature/admin-tournament-management
     } catch (err) {
         console.error('❌ Deployment error:', err.message);
         process.exit(1);
