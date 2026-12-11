@@ -918,7 +918,8 @@ html.dark .ch-alert--info    { background: #172554; color: #93c5fd; }
 [dir="rtl"] .ch-notif-dot { margin-right: 0; margin-left: 14px; }
 
 /* ── Modal ────────────────────────────────────────────────────── */
-.ch-modal-overlay {
+.ch-modal-overlay,
+.ch-modal-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(0,0,0,0.42);

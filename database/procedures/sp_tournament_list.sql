@@ -11,6 +11,20 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
+    DECLARE @today DATE = CAST(SYSDATETIME() AS DATE);
+    UPDATE dbo.[tournament]
+    SET status = CASE
+        WHEN @today < start_date THEN 'upcoming'
+        WHEN @today <= end_date THEN 'in_progress'
+        ELSE 'completed'
+    END
+    WHERE status <> 'cancelled'
+      AND status <> CASE
+          WHEN @today < start_date THEN 'upcoming'
+          WHEN @today <= end_date THEN 'in_progress'
+          ELSE 'completed'
+      END;
+
     SELECT
         t.tournament_id,
         t.name,

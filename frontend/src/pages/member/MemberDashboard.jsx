@@ -662,7 +662,6 @@ export default function MemberDashboard({
             setBusyAction(false);
         }
     };
-
     const activeMembership = data.activeMembership;
     const enrolledPrograms = data.trainingPrograms.filter((program) =>
         data.enrolledPrograms.includes(program.id),
