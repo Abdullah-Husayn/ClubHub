@@ -431,7 +431,8 @@ export async function leaveTeam(req, res) {
         const ruleErrors = {
             51120: [404, 'TEAM_NOT_FOUND', 'Team not found.'],
             51121: [404, 'NOT_TEAM_MEMBER', 'You are not a member of this team.'],
-            51122: [409, 'LEADER_CANNOT_LEAVE_WITH_MEMBERS', 'Team creator cannot leave while other members remain.'],
+            51122: [409, 'TEAM_HAS_MEMBERS', 'Remove all other team members before leaving as the leader.'],
+            51223: [409, 'TEAM_HAS_MEMBERS', 'Remove all other team members before leaving as the leader.'],
             51123: [409, 'TEAM_HAS_MATCH_HISTORY', 'This team cannot be deleted because it has tournament match history.'],
         };
         if (ruleErrors[Number(error.number)]) {
@@ -441,6 +442,7 @@ export async function leaveTeam(req, res) {
         const mapped = mapDomainError(error, {
             TEAM_NOT_FOUND: [404, 'TEAM_NOT_FOUND', 'Team not found.'],
             NOT_TEAM_MEMBER: [404, 'NOT_TEAM_MEMBER', 'You are not a member of this team.'],
+            TEAM_HAS_MEMBERS: [409, 'TEAM_HAS_MEMBERS', 'Remove all other team members before leaving as the leader.'],
             LEADER_CANNOT_LEAVE_WITH_MEMBERS: [409, 'LEADER_CANNOT_LEAVE_WITH_MEMBERS', 'Team creator cannot leave while other members are still on the team.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });

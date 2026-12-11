@@ -18,7 +18,7 @@
 - `GET /api/teams/:teamId/join-requests` — team leader; list pending requests.
 - `PATCH /api/teams/:teamId/join-requests/:requestId` — team leader; approve or reject a pending request (`{ "decision": "approved" | "rejected" }`).
 - `DELETE /api/teams/:teamId/members/:memberId` — team leader; remove a non-leader member. Their membership is removed while the team and tournament history remain.
-- `DELETE /api/teams/:teamId/members/me` — member; leave a team. When its leader leaves, all memberships are removed and the team is archived without a leader; the team and tournament history remain saved.
+- `DELETE /api/teams/:teamId/members/me` — member; leave a team. A leader must remove every other member first; once the solo leader leaves, the team is archived and its tournament history remains saved.
 
 ## Referees
 - `GET /api/referees?sportId=...&availableOnly=true|false` — authenticated; list referees with sport specialization and assignment counts.

@@ -109,9 +109,15 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM dbo.[team_member] WITH (UPDLOCK, HOLDLOCK) WHERE team_id = @team_id AND member_id = @member_id)
         THROW 51213, 'NOT_TEAM_MEMBER', 1;
 
+    IF @creator_id = @member_id AND EXISTS (
+        SELECT 1 FROM dbo.[team_member] WITH (UPDLOCK, HOLDLOCK)
+        WHERE team_id = @team_id AND member_id <> @member_id
+    )
+        THROW 51223, 'TEAM_HAS_MEMBERS', 1;
+
     IF @creator_id = @member_id
     BEGIN
-        DELETE FROM dbo.[team_member] WHERE team_id = @team_id;
+        DELETE FROM dbo.[team_member] WHERE team_id = @team_id AND member_id = @member_id;
         UPDATE dbo.[team]
         SET created_by_member_id = NULL,
             head_member_id = NULL,

@@ -92,9 +92,13 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM dbo.team_member WITH(UPDLOCK,HOLDLOCK) WHERE team_id=@team_id AND member_id=@member_id)
       THROW 51121,'NOT_TEAM_MEMBER',1;
 
+    IF @head_member_id=@member_id AND EXISTS(
+      SELECT 1 FROM dbo.team_member WITH(UPDLOCK,HOLDLOCK) WHERE team_id=@team_id AND member_id<>@member_id
+    ) THROW 51122,'TEAM_HAS_MEMBERS',1;
+
     IF @head_member_id=@member_id
     BEGIN
-      DELETE FROM dbo.team_member WHERE team_id=@team_id;
+      DELETE FROM dbo.team_member WHERE team_id=@team_id AND member_id=@member_id;
       UPDATE dbo.team SET head_member_id=NULL,created_by_member_id=NULL,status='archived'
       WHERE team_id=@team_id;
     END

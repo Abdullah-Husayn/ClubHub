@@ -234,12 +234,22 @@ export default function MemberTeamsTournaments({ mode, lang }) {
 
     const handleLeaveTeam = async (team) => {
         if (busy) return;
+        if (team.is_leader && Number(team.member_count) > 1) {
+            setFeedback({
+                type: "error",
+                text: say(
+                    "Remove every other member from the roster before you leave the team.",
+                    "\u0644\u0627\u0632\u0645 \u062a\u062d\u0630\u0641 \u0628\u0642\u064a\u0629 \u0627\u0644\u0623\u0639\u0636\u0627\u0621 \u0645\u0646 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0641\u0631\u064a\u0642 \u0642\u0628\u0644 \u0645\u0627 \u062a\u063a\u0627\u062f\u0631.",
+                ),
+            });
+            return;
+        }
         const confirmation = team.is_leader
             ? say(
-                `Leave ${team.name}? All members will be removed and the team will be archived. Tournament history will remain saved.`,
-                `\u0644\u0648 \u063a\u0627\u062f\u0631\u062a ${team.name}\u060c \u0633\u064a\u062a\u0645 \u0625\u062e\u0631\u0627\u062c \u0643\u0644 \u0627\u0644\u0623\u0639\u0636\u0627\u0621 \u0648\u0623\u0631\u0634\u0641\u0629 \u0627\u0644\u0641\u0631\u064a\u0642. \u0633\u064a\u0638\u0644 \u0633\u062c\u0644 \u0627\u0644\u0628\u0637\u0648\u0644\u0627\u062a \u0645\u062d\u0641\u0648\u0638\u064b\u0627.`,
+                `Leave ${team.name}? The team will be archived and its tournament history preserved.`,
+                `\u0647\u0644 \u062a\u0631\u064a\u062f \u0645\u063a\u0627\u062f\u0631\u0629 ${team.name}\u061f \u0633\u064a\u062a\u0645 \u0623\u0631\u0634\u0641\u0629 \u0627\u0644\u0641\u0631\u064a\u0642 \u0648\u062d\u0641\u0638 \u0633\u062c\u0644 \u0627\u0644\u0628\u0637\u0648\u0644\u0627\u062a.`,
             )
-            : say(`Leave ${team.name}?`, `هل تريد مغادرة ${team.name}؟`);
+            : say(`Leave ${team.name}?`, `\u0647\u0644 \u062a\u0631\u064a\u062f \u0645\u063a\u0627\u062f\u0631\u0629 ${team.name}\u061f`);
         const accepted = await confirm({
             title: say("Leave this team?", "مغادرة الفريق؟"),
             message: confirmation,
