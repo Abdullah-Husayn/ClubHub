@@ -1,8 +1,4 @@
-<<<<<<< HEAD
 import { useState, useEffect, useCallback } from "react";
-=======
-import { useState } from "react";
->>>>>>> feature/admin-tournament-management
 import logo from "../../assets/logo.svg";
 import AnimatedBackground from "../../components/AnimatedBackground";
 import MemberTeamsTournaments from "./MemberTeamsTournaments";
@@ -41,12 +37,8 @@ const labels = {
         wallet: "Wallet",
         membership: "Membership",
         training: "Training",
-<<<<<<< HEAD
         teams: "Teams",
         tournaments: "Tournaments",
-=======
-        teams: "Teams & tournaments",
->>>>>>> feature/admin-tournament-management
         welcome: "Your club at a glance",
         upcoming: "Your next games",
         viewBookings: "View all bookings",
@@ -109,11 +101,7 @@ const labels = {
         programsEmpty: "You are all caught up. Check back for new programs.",
         cancelBooking: "Cancel booking",
         cancelBookingTitle: "Cancel this booking?",
-<<<<<<< HEAD
         cancelBookingPrompt: "You will receive a full refund of",
-=======
-        cancelBookingPrompt: "Refund to your wallet",
->>>>>>> feature/admin-tournament-management
         confirmCancellation: "Confirm cancellation",
         keepBooking: "Keep booking",
         cancelledStatus: "Cancelled",
@@ -225,12 +213,8 @@ const labels = {
         wallet: "المحفظة",
         membership: "العضوية",
         training: "التدريب",
-<<<<<<< HEAD
         teams: "الفرق",
         tournaments: "البطولات",
-=======
-        teams: "الفرق والبطولات",
->>>>>>> feature/admin-tournament-management
         welcome: "جاهز لماتشك الجاي ",
         upcoming: "مبارياتك القادمة",
         viewBookings: "عرض الحجوزات",
@@ -358,7 +342,6 @@ const canBookDuration = (court, date, startTime, durationHours, bookings) => {
 };
 
 function Icon({ name }) {
-<<<<<<< HEAD
     const paths = {
         overview: (
             <>
@@ -438,9 +421,6 @@ function Icon({ name }) {
             {paths[name]}
         </svg>
     );
-=======
-    return <DashboardIcon name={name} />;
->>>>>>> feature/admin-tournament-management
 }
 
 function BookingRow({
@@ -591,10 +571,7 @@ export default function MemberDashboard({
         "membership",
         "training",
         "teams",
-<<<<<<< HEAD
         "tournaments",
-=======
->>>>>>> feature/admin-tournament-management
         "ratings",
         "notifications",
     ];
@@ -606,7 +583,6 @@ export default function MemberDashboard({
         wallet: t.walletSub,
         membership: t.membershipSub,
         training: t.trainingSub,
-<<<<<<< HEAD
         teams: say(
             "Create a team or join teammates for tournaments.",
             "أنشئ فريقاً أو انضم لزملائك للمشاركة في البطولات.",
@@ -615,9 +591,6 @@ export default function MemberDashboard({
             "Explore club tournaments, register your team, and view match schedules.",
             "استكشف بطولات النادي وسجل فريقك وشاهد جداول المباريات.",
         ),
-=======
-        teams: t.teamsSub,
->>>>>>> feature/admin-tournament-management
         ratings: say(
             "Rate the coaches who helped you improve.",
             "قيّم المدربين الذين ساعدوك على التطور.",
@@ -701,42 +674,6 @@ export default function MemberDashboard({
             setBusyAction(false);
         }
     };
-<<<<<<< HEAD
-
-=======
-    const cancelBooking = (booking) => {
-        if (booking.status !== "confirmed") return;
-        const refundAmount = Math.round(Number(booking.amountPaid) * 100) / 100;
-        saveMemberData((current) => ({
-            ...current,
-            walletBalance: current.walletBalance + refundAmount,
-            upcomingBookings: current.upcomingBookings.map((item) =>
-                item.id === booking.id
-                    ? { ...item, status: "cancelled", refundAmount }
-                    : item,
-            ),
-            transactions: [
-                {
-                    id: `tx-${data.transactions.length + 1}`,
-                    type: "booking-refund",
-                    amount: refundAmount,
-                    date: localDateValue(),
-                    description: `${say("Booking refund", "استرداد 50٪ من الحجز")} · ${booking.courtName}`,
-                },
-                ...current.transactions,
-            ],
-            notifications: prependMemberNotification(current, {
-                title: "Booking cancelled",
-                titleAr: "تم إلغاء الحجز",
-                detail: `${booking.courtName} · EGP ${refundAmount.toFixed(2)} refund added to your wallet.`,
-                detailAr: `تم إلغاء حجز ${booking.courtName} وإضافة استرداد بقيمة ${money(refundAmount)} إلى محفظتك.`,
-            }),
-        }));
-        setBookingToCancel(null);
-        showFeedback("success", t.cancellationSuccess);
-    };
-    const showFeedback = (type, text) => setFeedback({ type, text });
->>>>>>> feature/admin-tournament-management
     const activeMembership = data.activeMembership;
     const enrolledPrograms = data.trainingPrograms.filter((program) =>
         data.enrolledPrograms.includes(program.id),
@@ -996,7 +933,6 @@ export default function MemberDashboard({
     };
 
     const renderContent = () => {
-<<<<<<< HEAD
         if (section === "teams" || section === "tournaments") {
             return <MemberTeamsTournaments mode={section} lang={lang} />;
         }
@@ -1094,15 +1030,6 @@ export default function MemberDashboard({
                 </section>
             );
         if (section === "courtSearch")
-=======
-        if (section === "teams") return <MemberTeamsSection lang={lang} />;
-        if (section === "notifications") {
-            const items = (data.notifications || []).map((item) => ({ id: item.id, title: lang === "ar" ? item.titleAr || item.title : item.title, body: lang === "ar" ? item.detailAr || item.detail : item.detail, date: item.createdAt || item.sentAt, read: !item.unread }));
-            const markOne = (id) => saveMemberData((current) => ({ ...current, notifications: (current.notifications || []).map((item) => item.id === id ? { ...item, unread: false } : item) }));
-            const markAll = () => saveMemberData((current) => ({ ...current, notifications: (current.notifications || []).map((item) => ({ ...item, unread: false })) }));
-            return <SharedNotificationCenter lang={lang} items={items} onRead={markOne} onReadAll={markAll} />;
-        }        if (section === "courtSearch")
->>>>>>> feature/admin-tournament-management
             return (
                 <section className="member-panel member-feature-panel">
                     <div className="member-panel-heading">
