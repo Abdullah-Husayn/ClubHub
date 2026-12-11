@@ -96,6 +96,13 @@ BEGIN
             NULL
         );
 
+        DECLARE @notification_id INT;
+        INSERT dbo.notification(message, type)
+        VALUES (N'A new coach account is waiting for approval.', 'coach_approval');
+        SET @notification_id = SCOPE_IDENTITY();
+        INSERT dbo.user_notification(notification_id, user_id)
+        SELECT @notification_id, user_id FROM dbo.[admin];
+
         COMMIT TRANSACTION;
 
         SELECT 

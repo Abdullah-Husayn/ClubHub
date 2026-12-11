@@ -325,7 +325,6 @@ async function runTests() {
                 startDate: maintStart,
                 endDate: maintEnd,
                 reason: 'Surface leveling and lighting maintenance',
-                cost: 1500.00,
             },
         });
         assert(blockRes.status === 201 && blockRes.data.maintenance.status === 'scheduled',

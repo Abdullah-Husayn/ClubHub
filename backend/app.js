@@ -13,8 +13,12 @@ import coachRoutes from './src/modules/coach/coachRoutes.js';
 import memberRoutes from './src/modules/member/memberRoutes.js';
 import holdRoutes from './src/modules/holds/holdRoutes.js';
 import tournamentRoutes from './src/modules/tournaments/tournamentRoutes.js';
+<<<<<<< HEAD
 import teamRoutes from './src/modules/tournaments/teamRoutes.js';
 import refereeRoutes from './src/modules/tournaments/refereeRoutes.js';
+=======
+import { memberTeamRoutes, memberTournamentRoutes } from './src/modules/teams/teamRoutes.js';
+>>>>>>> feature/admin-tournament-management
 import { isDbConnected } from './src/config/db.js';
 import { authenticateToken } from './src/middleware/authMiddleware.js';
 import { getUserProfileFromDb } from './src/data/userDao.js';
@@ -83,10 +87,17 @@ app.use('/api/member', memberRoutes);
 // Slot Holds (Book a Court feature)
 app.use('/api/holds', holdRoutes);
 
+<<<<<<< HEAD
 // Tournaments, Teams, and Referees
 app.use('/api/tournaments', tournamentRoutes);
 app.use('/api/teams', teamRoutes);
 app.use('/api/referees', refereeRoutes);
+=======
+// Tournament administration and team lifecycle APIs (role-protected)
+app.use('/api/admin', tournamentRoutes);
+app.use('/api/teams', memberTeamRoutes);
+app.use('/api/member/tournaments', memberTournamentRoutes);
+>>>>>>> feature/admin-tournament-management
 
 // Current Authenticated User (GET /api/me)
 app.get('/api/me', authenticateToken, async (req, res) => {

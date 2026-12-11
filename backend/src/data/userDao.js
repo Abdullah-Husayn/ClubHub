@@ -212,6 +212,52 @@ export async function getUserProfileFromDb(userId) {
     return found || null;
 }
 
+export async function updateUserProfileInDb({ userId, firstName, lastName, phone, initialUsername = null }) {
+    const pool = await getDbPool();
+    if (pool) {
+        const result = await pool.request()
+            .input('user_id', sql.Int, userId)
+            .input('first_name', sql.NVarChar(50), firstName)
+            .input('last_name', sql.NVarChar(50), lastName)
+            .input('phone', sql.VarChar(25), phone)
+            .input('initial_user_name', sql.VarChar(50), initialUsername)
+            .execute('dbo.sp_update_user_profile');
+        return result.recordset[0] || null;
+    }
+    const user = devFallbackUsers.find((entry) => entry.user_id === Number(userId));
+    if (!user) return null;
+    if (!user.user_name) {
+        if (!initialUsername) { const err = new Error('USERNAME_REQUIRED'); err.code = 'USERNAME_REQUIRED'; throw err; }
+        if (devFallbackUsers.some((entry) => entry.user_name?.toLowerCase() === initialUsername.toLowerCase())) { const err = new Error('USERNAME_TAKEN'); err.code = 'USERNAME_TAKEN'; throw err; }
+        user.user_name = initialUsername;
+    } else if (initialUsername && initialUsername !== user.user_name) {
+        const err = new Error('USERNAME_LOCKED'); err.code = 'USERNAME_LOCKED'; throw err;
+    }
+    Object.assign(user, { first_name: firstName, last_name: lastName, phone });
+    return user;
+}
+
+export async function getUserPasswordHashFromDb(userId) {
+    const pool = await getDbPool();
+    if (pool) {
+        const result = await pool.request().input('user_id', sql.Int, userId).execute('dbo.sp_get_user_password_hash');
+        return result.recordset[0]?.password_hash || null;
+    }
+    return devFallbackUsers.find((entry) => entry.user_id === Number(userId))?.password_hash || null;
+}
+
+export async function setUserPasswordHashInDb(userId, passwordHash) {
+    const pool = await getDbPool();
+    if (pool) {
+        await pool.request().input('user_id', sql.Int, userId).input('password_hash', sql.VarChar(255), passwordHash).execute('dbo.sp_set_user_password');
+        return true;
+    }
+    const user = devFallbackUsers.find((entry) => entry.user_id === Number(userId));
+    if (!user) return false;
+    user.password_hash = passwordHash;
+    return true;
+}
+
 /**
  * 5. Accept a Coach
  * Calls Stored Procedure: dbo.sp_accept_coach
@@ -245,18 +291,18 @@ export async function acceptCoachInDb(coachUserId, adminUserId) {
  * 6. Create an Admin by an Existing Admin
  * Calls Stored Procedure: dbo.sp_create_admin
  */
-export async function createAdminInDb({ creatorAdminId, username, passwordHash, firstName, lastName, email, phone, salary }) {
+export async function createAdminInDb({ creatorAdminId, passwordHash, email, salary }) {
     const pool = await getDbPool();
 
     if (pool) {
         const result = await pool.request()
             .input('creator_admin_id', sql.Int, creatorAdminId)
-            .input('user_name', sql.VarChar(50), username)
+            .input('user_name', sql.VarChar(50), null)
             .input('password_hash', sql.VarChar(255), passwordHash)
-            .input('first_name', sql.NVarChar(50), firstName)
-            .input('last_name', sql.NVarChar(50), lastName)
+            .input('first_name', sql.NVarChar(50), null)
+            .input('last_name', sql.NVarChar(50), null)
             .input('email', sql.VarChar(100), email)
-            .input('phone', sql.VarChar(25), phone)
+            .input('phone', sql.VarChar(25), null)
             .input('salary', sql.Decimal(10, 2), salary || 0.00)
             .execute('dbo.sp_create_admin');
 
@@ -269,20 +315,14 @@ export async function createAdminInDb({ creatorAdminId, username, passwordHash, 
         err.code = 'EMAIL_TAKEN';
         throw err;
     }
-    if (devFallbackUsers.some(u => u.user_name.toLowerCase() === username.toLowerCase())) {
-        const err = new Error('USERNAME_TAKEN');
-        err.code = 'USERNAME_TAKEN';
-        throw err;
-    }
-
     const newAdmin = {
         user_id: devFallbackUsers.length + 1,
-        user_name: username,
+        user_name: null,
         password_hash: passwordHash,
-        first_name: firstName,
-        last_name: lastName,
+        first_name: null,
+        last_name: null,
         email: email.toLowerCase(),
-        phone,
+        phone: null,
         wallet_balance: 0.00,
         role: 'admin',
         status: 'active',

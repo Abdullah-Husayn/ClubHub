@@ -2,6 +2,8 @@ import {
     getWalletBalanceFromDb,
     topUpWalletInDb,
     withdrawCoachWalletInDb,
+    adjustAdminWalletInDb,
+    getAdminWalletHistoryFromDb,
 } from '../../data/walletDao.js';
 
 /**
@@ -27,6 +29,29 @@ export async function getBalance(req, res) {
     } catch (err) {
         console.error('Error fetching balance:', err.message);
         return res.status(500).json({ code: 'SERVER_ERROR', message: 'Failed to fetch wallet balance.' });
+    }
+}
+
+export async function getAdminWalletHistory(req, res) {
+    try {
+        const history = await getAdminWalletHistoryFromDb(req.user.userId);
+        return res.status(200).json({ history });
+    } catch (err) {
+        return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not load wallet history.' });
+    }
+}
+
+export async function adjustAdminWallet(req, res) {
+    const amount = Number(req.body?.amount);
+    const action = req.body?.action;
+    if (!Number.isFinite(amount) || amount <= 0 || !['add', 'remove'].includes(action))
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a positive amount and choose add or remove.' });
+    try {
+        const entry = await adjustAdminWalletInDb({ adminId: req.user.userId, amount, action, note: String(req.body?.note || '').slice(0, 150) });
+        return res.status(200).json({ entry, walletBalance: entry.wallet_balance });
+    } catch (err) {
+        if (err.number === 51003) return res.status(400).json({ code: 'INSUFFICIENT_BALANCE', message: 'The wallet does not have enough money.' });
+        return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not update wallet.' });
     }
 }
 

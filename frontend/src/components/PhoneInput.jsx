@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import { useState, useRef, useEffect } from "react";
 import { countries as countryData } from "countries-list";
 import "flag-icons/css/flag-icons.min.css";
@@ -33,8 +34,12 @@ export default function PhoneInput({
     lang = "en",
     placeholder,
 }) {
-    const [selectedCountry, setSelectedCountry] = useState(COUNTRIES[0]); // Egypt default
-    const [localNumber, setLocalNumber] = useState("");
+    const initialCountry = COUNTRIES.find((country) => String(value || "").trim().startsWith(country.dial)) || COUNTRIES[0];
+    const [selectedCountry, setSelectedCountry] = useState(initialCountry); // Egypt default
+    const [localNumber, setLocalNumber] = useState(() => {
+        const current = String(value || "").trim();
+        return current.startsWith(initialCountry.dial) ? current.slice(initialCountry.dial.length).trim() : "";
+    });
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState("");
     const dropdownRef = useRef(null);
@@ -89,7 +94,7 @@ export default function PhoneInput({
 
     const handleNumberChange = (e) => {
         // Allow only digits, spaces, dashes
-        const raw = e.target.value.replace(/[^\d\s\-]/g, "");
+        const raw = e.target.value.replace(/[^\d\s-]/g, "");
         setLocalNumber(raw);
     };
 

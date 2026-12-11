@@ -5,6 +5,7 @@ import CoachDashboard from "./pages/coach/CoachDashboard";
 import MemberDashboard from "./pages/member/MemberDashboard";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import "./App.css";
+import "./styles/brand-overrides.css";
 
 export default function App() {
     const [page, setPage]         = useState("login"); // "login" | "signup" | "coach" | "member" | "admin"
@@ -18,6 +19,11 @@ export default function App() {
     useEffect(() => {
         document.documentElement.classList.toggle("dark", darkMode);
     }, [darkMode]);
+
+    useEffect(() => {
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    }, [lang]);
 
     const toggleLang = () => setLang((p) => (p === "en" ? "ar" : "en"));
     const toggleDark = () => setDarkMode((p) => !p);
@@ -36,14 +42,17 @@ export default function App() {
     };
 
     const handleLogout = () => {
-        localStorage.removeItem("clubhub_token");
-        localStorage.removeItem("clubhub_user");
+        sessionStorage.removeItem("clubhub_token");
+        sessionStorage.removeItem("clubhub_user");
         setLoggedUser(null);
         setPage("login");
     };
 
-    const sharedProps = { lang, onToggleLang: toggleLang, darkMode, onToggleDark: toggleDark };
+    const sharedProps = { lang, onToggleLang: toggleLang, darkMode, onToggleDark: toggleDark, onUserUpdated: setLoggedUser };
 
+    if (page === "admin") {
+        return <AdminDashboard user={loggedUser} onLogout={handleLogout} {...sharedProps} />;
+    }
     if (page === "coach") {
         return (
             <CoachDashboard

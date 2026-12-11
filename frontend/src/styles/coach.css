@@ -142,16 +142,16 @@ html.dark .ch-sidebar { box-shadow: 2px 0 24px rgba(0,0,0,0.5); }
 }
 [dir="rtl"] .ch-nav-item { text-align: right; }
 .ch-nav-item:hover {
-  background: #f0fdf4;
+  background: color-mix(in srgb, var(--color-primary) 8%, var(--bg-card));
   color: var(--color-primary);
 }
-html.dark .ch-nav-item:hover { background: #1d3024; }
+html.dark .ch-nav-item:hover { background: color-mix(in srgb, var(--color-primary) 13%, var(--bg-card)); }
 .ch-nav-item--active {
-  background: #f0fdf4;
+  background: color-mix(in srgb, var(--color-primary) 11%, var(--bg-card));
   color: var(--color-primary);
   font-weight: 600;
 }
-html.dark .ch-nav-item--active { background: #1d3024; }
+html.dark .ch-nav-item--active { background: color-mix(in srgb, var(--color-primary) 17%, var(--bg-card)); }
 
 /* Green left indicator on active item */
 .ch-nav-item--active::before {
@@ -756,7 +756,7 @@ html.dark .badge--amber  { background: #422006; color: #fcd34d; }
   box-shadow: 0 6px 24px rgba(21,128,61,0.22);
 }
 .ch-wallet-top {
-  background: linear-gradient(135deg, #15803d 0%, #166534 100%);
+  background: linear-gradient(135deg, #365cf5 0%, #263fca 100%);
   padding: 32px 28px 24px;
   color: #fff;
   text-align: center;
@@ -783,7 +783,7 @@ html.dark .badge--amber  { background: #422006; color: #fcd34d; }
 .ch-wallet-withdraw .ch-input { background: var(--bg-input); color: var(--text-primary); border-color: var(--border-default); }
 .ch-wallet-withdraw .ch-input::placeholder { color: var(--text-placeholder); }
 .ch-wallet-withdraw .ch-input:focus { border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--ring-focus); }
-.ch-wallet-withdraw .ch-btn--primary { background: #15803d; border-color: #15803d; color: #fff; }
+.ch-wallet-withdraw .ch-btn--primary { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-text); }
 .ch-wallet-withdraw .ch-btn--primary:hover { background: #166534; border-color: #166534; }
 .ch-wallet-hint { margin: 0; color: var(--text-secondary); font-size: 13px; text-align: start; }
 .ch-wallet-demo { padding: 10px 12px; background: var(--bg-card); border: 1px solid var(--border-card); border-radius: 8px; }

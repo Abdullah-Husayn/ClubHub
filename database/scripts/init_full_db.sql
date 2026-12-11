@@ -25,12 +25,12 @@ IF OBJECT_ID('dbo.[user]', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.[user] (
         user_id INT IDENTITY(1,1) PRIMARY KEY,
-        user_name VARCHAR(50) NOT NULL UNIQUE,
+        user_name VARCHAR(50) NULL,
         password_hash VARCHAR(255) NOT NULL,
-        first_name NVARCHAR(50) NOT NULL,
-        last_name NVARCHAR(50) NOT NULL,
+        first_name NVARCHAR(50) NULL,
+        last_name NVARCHAR(50) NULL,
         email VARCHAR(100) NOT NULL UNIQUE,
-        phone VARCHAR(25) NOT NULL,
+        phone VARCHAR(25) NULL,
         gender VARCHAR(10) NULL CHECK (gender IN ('Male', 'Female', 'Other')),
         date_of_birth DATE NULL,
         wallet_balance DECIMAL(10,2) NOT NULL DEFAULT 0.00,
@@ -130,7 +130,6 @@ BEGIN
         start_date DATETIME2 NOT NULL,
         end_date DATETIME2 NOT NULL,
         reason NVARCHAR(255) NOT NULL,
-        cost DECIMAL(10,2) NOT NULL DEFAULT 0.00,
         status VARCHAR(20) NOT NULL DEFAULT 'scheduled'
             CHECK (status IN ('scheduled', 'in_progress', 'completed', 'cancelled')),
         scheduled_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
@@ -657,12 +656,12 @@ GO
 -- 6. sp_create_admin
 CREATE OR ALTER PROCEDURE dbo.sp_create_admin
     @creator_admin_id  INT,
-    @user_name         VARCHAR(50),
+    @user_name         VARCHAR(50) = NULL,
     @password_hash     VARCHAR(255),
-    @first_name        NVARCHAR(50),
-    @last_name         NVARCHAR(50),
+    @first_name        NVARCHAR(50) = NULL,
+    @last_name         NVARCHAR(50) = NULL,
     @email             VARCHAR(100),
-    @phone             VARCHAR(25),
+    @phone             VARCHAR(25) = NULL,
     @salary            DECIMAL(10,2) = 0.00
 AS
 BEGIN
@@ -1102,7 +1101,6 @@ CREATE OR ALTER PROCEDURE dbo.sp_schedule_maintenance
     @start_date  DATETIME2,
     @end_date    DATETIME2,
     @reason      NVARCHAR(255),
-    @cost        DECIMAL(10,2) = 0.00
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -1126,10 +1124,10 @@ BEGIN
     BEGIN TRANSACTION;
     BEGIN TRY
         INSERT INTO dbo.[court_maintenance] (
-            court_id, admin_id, start_date, end_date, reason, cost, status, scheduled_at
+            court_id, admin_id, start_date, end_date, reason, status, scheduled_at
         )
         VALUES (
-            @court_id, @admin_id, @start_date, @end_date, @reason, @cost, 'scheduled', SYSUTCDATETIME()
+            @court_id, @admin_id, @start_date, @end_date, @reason, 'scheduled', SYSUTCDATETIME()
         );
 
         DECLARE @new_maintenance_id INT = SCOPE_IDENTITY();
@@ -1138,7 +1136,7 @@ BEGIN
 
         SELECT 
             m.maintenance_id, c.name AS court_name, m.start_date,
-            m.end_date, m.reason, m.cost, m.status, m.scheduled_at
+            m.end_date, m.reason, m.status, m.scheduled_at
         FROM dbo.[court_maintenance] m
         JOIN dbo.[court] c ON m.court_id = c.court_id
         WHERE m.maintenance_id = @new_maintenance_id;

@@ -127,8 +127,12 @@ export default function LoginPage({ onNavigateSignUp, onLoginSuccess, lang, onTo
         try {
             const result = await loginUser({ identifier, password });
             if (result.token) {
-                localStorage.setItem("clubhub_token", result.token);
-                localStorage.setItem("clubhub_user", JSON.stringify(result.user));
+                // Keep auth scoped to this browser tab so role-specific tabs cannot
+                // overwrite each other's credentials.
+                sessionStorage.setItem("clubhub_token", result.token);
+                sessionStorage.setItem("clubhub_user", JSON.stringify(result.user));
+                localStorage.removeItem("clubhub_token");
+                localStorage.removeItem("clubhub_user");
             }
             setAuthenticatedUser(result.user);
             // Route to the correct dashboard via App

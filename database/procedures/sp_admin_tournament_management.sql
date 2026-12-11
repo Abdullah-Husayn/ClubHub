@@ -1,0 +1,145 @@
+/*
+  Purpose: Admin tournament workspace reads and writes.
+  Tables: tournament, sport, tournament_team, team, [match], court, referee.
+  Caller: backend tournamentDao only.
+*/
+CREATE OR ALTER PROCEDURE dbo.sp_admin_get_tournament_data AS
+BEGIN
+  SET NOCOUNT ON;
+  SELECT t.tournament_id,t.name,t.sport_id,s.name AS sport_name,t.start_date,t.end_date,t.format,
+    t.entry_fee,t.max_teams,t.prize,t.winner_team_id,w.name AS winner_team_name,t.status,
+    COALESCE(STRING_AGG(CONVERT(varchar(20),tt.team_id), ','), '') AS registered_team_ids_csv
+  FROM dbo.tournament t JOIN dbo.sport s ON s.sport_id=t.sport_id
+  LEFT JOIN dbo.team w ON w.team_id=t.winner_team_id
+  LEFT JOIN dbo.tournament_team tt ON tt.tournament_id=t.tournament_id
+  GROUP BY t.tournament_id,t.name,t.sport_id,s.name,t.start_date,t.end_date,t.format,t.entry_fee,t.max_teams,t.prize,t.winner_team_id,w.name,t.status
+  ORDER BY t.start_date DESC;
+  SELECT tm.team_id,tm.name,tm.sport_id,s.name AS sport_name,tm.head_member_id,
+    CONCAT(u.first_name,' ',u.last_name) AS head_name,tm.max_members,tm.status,
+    COUNT(DISTINCT ttm.member_id) AS member_count
+  FROM dbo.team tm LEFT JOIN dbo.sport s ON s.sport_id=tm.sport_id
+  LEFT JOIN dbo.member hm ON hm.user_id=tm.head_member_id LEFT JOIN dbo.[user] u ON u.user_id=hm.user_id
+  LEFT JOIN dbo.team_member ttm ON ttm.team_id=tm.team_id
+  GROUP BY tm.team_id,tm.name,tm.sport_id,s.name,tm.head_member_id,u.first_name,u.last_name,tm.max_members,tm.status ORDER BY tm.name;
+  SELECT m.match_id,m.tournament_id,m.court_id,c.name AS court_name,m.referee_id,
+    CONCAT(r.first_name,' ',r.last_name) AS referee_name,m.team1_id,t1.name AS team1_name,
+    m.team2_id,t2.name AS team2_name,m.winner_team_id,tw.name AS winner_team_name,
+    m.round,m.match_date,m.start_time,m.end_time,m.result,m.status
+  FROM dbo.[match] m JOIN dbo.court c ON c.court_id=m.court_id
+  JOIN dbo.team t1 ON t1.team_id=m.team1_id JOIN dbo.team t2 ON t2.team_id=m.team2_id
+  LEFT JOIN dbo.referee r ON r.referee_id=m.referee_id LEFT JOIN dbo.team tw ON tw.team_id=m.winner_team_id
+  ORDER BY m.match_date,m.start_time;
+  SELECT r.referee_id,r.first_name,r.last_name,r.phone,r.salary,r.is_available,r.sport_id,s.name AS sport_name
+  FROM dbo.referee r JOIN dbo.sport s ON s.sport_id=r.sport_id ORDER BY r.last_name,r.first_name;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_admin_save_tournament
+  @tournament_id int=NULL,@name nvarchar(150)=NULL,@sport_id int=NULL,@start_date date=NULL,@end_date date=NULL,@format varchar(50)=NULL,
+  @entry_fee decimal(10,2)=NULL,@max_teams int=NULL,@prize decimal(10,2)=NULL,@status varchar(20)=NULL,
+  @winner_team_id int=NULL,@set_winner bit=0
+AS BEGIN SET NOCOUNT ON;
+  IF @tournament_id IS NULL
+  BEGIN
+    IF @name IS NULL OR @sport_id IS NULL OR @start_date IS NULL OR @end_date IS NULL OR @format IS NULL OR @entry_fee IS NULL OR @max_teams IS NULL OR @prize IS NULL
+      THROW 51001,'Complete all required tournament values.',1;
+    IF @end_date<@start_date OR @max_teams<2 OR @entry_fee<0 OR @prize<0 THROW 51001,'Invalid tournament values.',1;
+    INSERT dbo.tournament(sport_id,name,start_date,end_date,format,entry_fee,max_teams,prize,status,winner_team_id)
+      VALUES(@sport_id,@name,@start_date,@end_date,@format,@entry_fee,@max_teams,@prize,COALESCE(@status,'upcoming'),@winner_team_id);
+  END
+  ELSE
+  BEGIN
+    UPDATE dbo.tournament SET sport_id=COALESCE(@sport_id,sport_id),name=COALESCE(@name,name),
+      start_date=COALESCE(@start_date,start_date),end_date=COALESCE(@end_date,end_date),format=COALESCE(@format,format),
+      entry_fee=COALESCE(@entry_fee,entry_fee),max_teams=COALESCE(@max_teams,max_teams),prize=COALESCE(@prize,prize),
+      status=COALESCE(@status,status),winner_team_id=CASE WHEN @set_winner=1 THEN @winner_team_id ELSE winner_team_id END
+      WHERE tournament_id=@tournament_id;
+    IF @@ROWCOUNT=0 THROW 51014,'Tournament not found.',1;
+    IF @set_winner=1 AND @winner_team_id IS NOT NULL AND NOT EXISTS(
+      SELECT 1 FROM dbo.tournament_team WHERE tournament_id=@tournament_id AND team_id=@winner_team_id)
+      THROW 51015,'The tournament winner must be a registered team.',1;
+    IF EXISTS(SELECT 1 FROM dbo.tournament WHERE tournament_id=@tournament_id AND (end_date<start_date OR max_teams<2 OR entry_fee<0 OR prize<0))
+      THROW 51001,'Invalid tournament values.',1;
+    IF EXISTS(SELECT 1 FROM dbo.tournament tr WHERE tr.tournament_id=@tournament_id AND tr.max_teams<(SELECT COUNT(*) FROM dbo.tournament_team tt WHERE tt.tournament_id=@tournament_id))
+      THROW 51001,'Team limit cannot be lower than teams already registered.',1;
+  END;
+  SELECT * FROM dbo.tournament WHERE tournament_id=COALESCE(@tournament_id,SCOPE_IDENTITY());
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_admin_register_tournament_team @tournament_id int,@team_id int AS
+BEGIN SET NOCOUNT ON; SET XACT_ABORT ON; BEGIN TRANSACTION;
+  IF NOT EXISTS(SELECT 1 FROM dbo.tournament WITH(UPDLOCK,HOLDLOCK) WHERE tournament_id=@tournament_id AND status='upcoming') THROW 51002,'Tournament is unavailable for registration.',1;
+  IF NOT EXISTS(SELECT 1 FROM dbo.team WHERE team_id=@team_id) THROW 51003,'Team not found.',1;
+  IF EXISTS(SELECT 1 FROM dbo.tournament_team WHERE tournament_id=@tournament_id AND team_id=@team_id) THROW 51004,'Team is already registered.',1;
+  IF (SELECT COUNT(*) FROM dbo.tournament_team WHERE tournament_id=@tournament_id)>=(SELECT max_teams FROM dbo.tournament WHERE tournament_id=@tournament_id) THROW 51005,'Tournament has reached its team limit.',1;
+  INSERT dbo.tournament_team(tournament_id,team_id) VALUES(@tournament_id,@team_id); COMMIT;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.sp_admin_remove_tournament_team @tournament_id int,@team_id int AS
+BEGIN SET NOCOUNT ON; DELETE dbo.tournament_team WHERE tournament_id=@tournament_id AND team_id=@team_id; END;
+GO
+CREATE OR ALTER PROCEDURE dbo.sp_admin_create_team @name nvarchar(100) AS
+BEGIN SET NOCOUNT ON; INSERT dbo.team(name) VALUES(@name); SELECT team_id,name FROM dbo.team WHERE team_id=SCOPE_IDENTITY(); END;
+GO
+CREATE OR ALTER PROCEDURE dbo.sp_admin_create_tournament_match
+  @tournament_id int,@court_id int,@referee_id int=NULL,@team1_id int,@team2_id int,@round nvarchar(50),@match_date date,@start_time time,@end_time time
+AS BEGIN SET NOCOUNT ON;
+  IF @team1_id=@team2_id OR @end_time<=@start_time THROW 51006,'Choose two teams and a valid time range.',1;
+  IF NOT EXISTS(SELECT 1 FROM dbo.tournament WHERE tournament_id=@tournament_id AND status IN ('upcoming','in_progress') AND @match_date BETWEEN start_date AND end_date)
+    THROW 51016,'The match date must fall inside the active tournament dates.',1;
+  IF NOT EXISTS(SELECT 1 FROM dbo.tournament t JOIN dbo.court c ON c.court_id=@court_id AND c.sport_id=t.sport_id
+    WHERE t.tournament_id=@tournament_id AND t.status IN ('upcoming','in_progress') AND c.status='available')
+    THROW 51011,'The court must be available and match the tournament sport.',1;
+  IF EXISTS(SELECT 1 FROM dbo.court_maintenance cm
+    WHERE cm.court_id=@court_id AND cm.status IN ('scheduled','in_progress')
+      AND CAST(CONCAT(@match_date,' ',@start_time) AS datetime2) < cm.end_date
+      AND CAST(CONCAT(@match_date,' ',@end_time) AS datetime2) > cm.start_date)
+    THROW 51019,'The court is under maintenance during this match.',1;
+  IF @referee_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM dbo.referee r JOIN dbo.tournament t ON t.sport_id=r.sport_id
+    WHERE r.referee_id=@referee_id AND r.is_available=1 AND t.tournament_id=@tournament_id)
+    THROW 51012,'The referee must be available for this sport.',1;
+  IF EXISTS(SELECT 1 FROM dbo.[match] WHERE court_id=@court_id AND match_date=@match_date AND status<>'cancelled'
+    AND @start_time<end_time AND @end_time>start_time) THROW 51013,'The court is already booked for this time.',1;
+  IF @referee_id IS NOT NULL AND EXISTS(SELECT 1 FROM dbo.[match] WHERE referee_id=@referee_id AND match_date=@match_date AND status<>'cancelled'
+    AND @start_time<end_time AND @end_time>start_time) THROW 51017,'The referee is already assigned to another match at this time.',1;
+  IF EXISTS(SELECT 1 FROM dbo.[match] WHERE match_date=@match_date AND status<>'cancelled'
+    AND (team1_id IN(@team1_id,@team2_id) OR team2_id IN(@team1_id,@team2_id))
+    AND @start_time<end_time AND @end_time>start_time) THROW 51018,'A team cannot play two matches at the same time.',1;
+  IF NOT EXISTS(SELECT 1 FROM dbo.tournament_team tt JOIN dbo.team t ON t.team_id=tt.team_id JOIN dbo.tournament tr ON tr.tournament_id=tt.tournament_id
+    WHERE tt.tournament_id=@tournament_id AND tt.team_id=@team1_id AND t.status='active' AND t.sport_id=tr.sport_id
+      AND (SELECT COUNT(*) FROM dbo.team_member tm WHERE tm.team_id=t.team_id)>=t.max_members)
+    OR NOT EXISTS(SELECT 1 FROM dbo.tournament_team tt JOIN dbo.team t ON t.team_id=tt.team_id JOIN dbo.tournament tr ON tr.tournament_id=tt.tournament_id
+    WHERE tt.tournament_id=@tournament_id AND tt.team_id=@team2_id AND t.status='active' AND t.sport_id=tr.sport_id
+      AND (SELECT COUNT(*) FROM dbo.team_member tm WHERE tm.team_id=t.team_id)>=t.max_members)
+    THROW 51007,'Both teams must be approved, full, and registered.',1;
+  INSERT dbo.[match](tournament_id,court_id,referee_id,team1_id,team2_id,round,match_date,start_time,end_time)
+  VALUES(@tournament_id,@court_id,@referee_id,@team1_id,@team2_id,@round,@match_date,@start_time,@end_time);
+  SELECT * FROM dbo.[match] WHERE match_id=SCOPE_IDENTITY();
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.sp_admin_record_match_result @match_id int,@result nvarchar(100),@winner_team_id int=NULL,@status varchar(20) AS
+BEGIN SET NOCOUNT ON;
+  UPDATE dbo.[match] SET result=@result,winner_team_id=@winner_team_id,status=@status
+  WHERE match_id=@match_id AND (@winner_team_id IS NULL OR @winner_team_id IN(team1_id,team2_id));
+  IF @@ROWCOUNT=0 THROW 51008,'Match not found or winner is not playing.',1;
+  SELECT * FROM dbo.[match] WHERE match_id=@match_id;
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.sp_admin_create_referee @first_name nvarchar(50),@last_name nvarchar(50),@phone varchar(25),@salary decimal(10,2),@sport_id int AS
+BEGIN SET NOCOUNT ON; IF @salary<0 THROW 51009,'Salary cannot be negative.',1;
+  INSERT dbo.referee(first_name,last_name,phone,salary,sport_id) VALUES(@first_name,@last_name,@phone,@salary,@sport_id);
+  SELECT * FROM dbo.referee WHERE referee_id=SCOPE_IDENTITY();
+END;
+GO
+CREATE OR ALTER PROCEDURE dbo.sp_admin_set_referee_availability @referee_id int,@is_available bit AS
+BEGIN SET NOCOUNT ON; UPDATE dbo.referee SET is_available=@is_available WHERE referee_id=@referee_id;
+  IF @@ROWCOUNT=0 THROW 51010,'Referee not found.',1; SELECT * FROM dbo.referee WHERE referee_id=@referee_id;
+END;
+GO
+
+-- Team creation and tournament entry are member operations in the new lifecycle.
+DROP PROCEDURE IF EXISTS dbo.sp_admin_register_tournament_team;
+DROP PROCEDURE IF EXISTS dbo.sp_admin_remove_tournament_team;
+DROP PROCEDURE IF EXISTS dbo.sp_admin_create_team;
+GO
