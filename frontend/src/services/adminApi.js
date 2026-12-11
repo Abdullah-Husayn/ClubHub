@@ -336,11 +336,11 @@ export async function manageActiveCourtMaintenance(maintenanceId, action, endDat
     return data;
 }
 
-export async function cancelBookingAsAdmin(bookingId) {
+export async function cancelBookingAsAdmin(bookingId, cancellationReason = null) {
     const res = await fetch(`${API_BASE_URL}/bookings/cancel`, {
         method: "POST",
         headers: getAuthHeaders(),
-        body: JSON.stringify({ bookingId }),
+        body: JSON.stringify({ bookingId, cancellationReason }),
     });
     return handleResponse(res);
 }

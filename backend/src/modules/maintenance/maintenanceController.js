@@ -34,6 +34,7 @@ export async function blockCourt(req, res) {
                 message: 'Choose a court, valid maintenance dates, and a reason between 3 and 255 characters.',
             });
         }
+        if (start <= new Date()) return res.status(400).json({ code: 'INVALID_DATES', message: 'Maintenance must start in the future and end after it starts.' });
         if (end <= start) return res.status(400).json({ code: 'INVALID_DATES', message: 'Maintenance must end after it starts.' });
 
         const result = await scheduleMaintenanceInDb({
@@ -148,7 +149,7 @@ export async function updateCourtMaintenance(req, res) {
 export async function manageActiveCourtMaintenance(req, res) {
     const maintenanceId = Number(req.params.maintenanceId);
     const { action, endDate } = req.body;
-    if (!Number.isInteger(maintenanceId) || maintenanceId <= 0 || !['return', 'deadline'].includes(action)) {
+    if (!Number.isInteger(maintenanceId) || maintenanceId <= 0 || !['return', 'deadline', 'cancel'].includes(action)) {
         return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Provide a valid maintenance record and action.' });
     }
     let endDateIso;
@@ -166,9 +167,10 @@ export async function manageActiveCourtMaintenance(req, res) {
             action,
             endDate: endDateIso,
         });
-        return res.status(200).json({ message: action === 'return' ? 'Court returned from maintenance.' : 'Maintenance deadline updated.', maintenance });
+        const messages = { return: 'Court returned from maintenance.', deadline: 'Maintenance deadline updated.', cancel: 'Maintenance was cancelled.' };
+        return res.status(200).json({ message: messages[action], maintenance });
     } catch (err) {
-        if (err.code === 'NOT_ACTIVE') return res.status(409).json({ code: err.code, message: 'This maintenance period is no longer active.' });
+        if (err.code === 'NOT_ACTIVE') return res.status(409).json({ code: err.code, message: 'This maintenance period is no longer active or scheduled.' });
         if (err.code === 'INVALID_DEADLINE') return res.status(400).json({ code: err.code, message: 'Choose a deadline in the future.' });
         if (err.code === 'MAINTENANCE_DB_UPDATE_REQUIRED') return res.status(503).json({ code: err.code, message: 'Maintenance database procedures are not installed. Run the maintenance database deployment command, then refresh.' });
         if (err.code === 'DB_UNAVAILABLE') return res.status(503).json({ code: err.code, message: 'The database is temporarily unavailable.' });

@@ -47,7 +47,9 @@ async function run() {
         // 2. Run booking, team, tournament, and referee procedures
         await executeSqlFile(pool, 'procedures/sp_team_lifecycle.sql');
         await executeSqlFile(pool, 'procedures/sp_book_court.sql');
+        await executeSqlFile(pool, 'procedures/sp_cancel_booking.sql');
         await executeSqlFile(pool, 'procedures/sp_schedule_maintenance.sql');
+        await executeSqlFile(pool, 'procedures/sp_manage_active_court_maintenance.sql');
         await executeSqlFile(pool, 'procedures/sp_enroll_training_program.sql');
         await executeSqlFile(pool, 'procedures/sp_slot_holds.sql');
         await executeSqlFile(pool, 'procedures/sp_team_create.sql');

@@ -82,13 +82,14 @@ export async function bookCourtInDb({ memberId, courtId, playDate, startTime, du
     return { booking_id: 99, status: 'confirmed', play_date: playDate, start_time: startTime, final_price: 150.00 };
 }
 
-export async function cancelBookingInDb({ bookingId, userId }) {
+export async function cancelBookingInDb({ bookingId, userId, cancellationReason = null }) {
     const pool = await getDbPool();
     if (pool) {
         try {
             const result = await pool.request()
                 .input('booking_id', sql.Int, bookingId)
                 .input('user_id', sql.Int, userId)
+                .input('cancellation_reason', sql.NVarChar(255), cancellationReason)
                 .execute('dbo.sp_cancel_booking');
             return result.recordset[0];
         } catch (err) {

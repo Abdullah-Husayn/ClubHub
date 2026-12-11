@@ -105,7 +105,7 @@ export async function book(req, res) {
 export async function cancel(req, res) {
     try {
         const userId = req.user.userId;
-        const { bookingId } = req.body;
+        const { bookingId, cancellationReason } = req.body;
 
         if (!bookingId) {
             return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'bookingId is required.' });
@@ -114,6 +114,7 @@ export async function cancel(req, res) {
         const result = await cancelBookingInDb({
             bookingId: parseInt(bookingId, 10),
             userId,
+            cancellationReason: cancellationReason === 'maintenance' ? 'maintenance' : null,
         });
 
         return res.status(200).json({

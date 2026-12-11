@@ -38,7 +38,7 @@ BEGIN
     END
 
     -- 3. Validate Dates
-    IF @end_date <= @start_date
+    IF @start_date <= SYSUTCDATETIME() OR @end_date <= @start_date
     BEGIN
         THROW 55003, 'INVALID_MAINTENANCE_DATES', 1;
     END

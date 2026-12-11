@@ -508,11 +508,14 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
     const [slotsModal, setSlotsModal] = useState(null); // { court, date, loading, slots, error }
     const [maintenanceModalCourt, setMaintenanceModalCourt] = useState(null);
     const [maintenanceReason, setMaintenanceReason] = useState("");
+    const [maintenanceStartDate, setMaintenanceStartDate] = useState("");
+    const [maintenanceStartTime, setMaintenanceStartTime] = useState("");
     const [maintenanceEndDate, setMaintenanceEndDate] = useState("");
     const [maintenanceEndTime, setMaintenanceEndTime] = useState("");
     const [statusBusyCourtId, setStatusBusyCourtId] = useState(null);
     const [maintenanceErrors, setMaintenanceErrors] = useState({});
     const [maintenanceConflicts, setMaintenanceConflicts] = useState([]);
+    const [maintenanceId, setMaintenanceId] = useState(null);
     const [maintenanceCreated, setMaintenanceCreated] = useState(false);
     const [cancellingConflictId, setCancellingConflictId] = useState(null);
     const maintenanceSubmitRef = useRef(false);
@@ -549,14 +552,19 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
 
     const chooseCourtStatus = async (court, status) => {
         if (status === "maintenance") {
+            const start = new Date();
+            start.setMinutes(start.getMinutes() + 5, 0, 0);
             const deadline = new Date();
-            deadline.setHours(deadline.getHours() + 4);
+            deadline.setTime(start.getTime() + 4 * 60 * 60 * 1000);
             setMaintenanceModalCourt(court);
             setMaintenanceReason("");
+            setMaintenanceStartDate(localDateInput(start));
+            setMaintenanceStartTime(`${String(start.getHours()).padStart(2, "0")}:${String(start.getMinutes()).padStart(2, "0")}`);
             setMaintenanceEndDate(localDateInput(deadline));
             setMaintenanceEndTime(`${String(deadline.getHours()).padStart(2, "0")}:${String(deadline.getMinutes()).padStart(2, "0")}`);
             setMaintenanceErrors({});
             setMaintenanceConflicts([]);
+            setMaintenanceId(null);
             setMaintenanceCreated(false);
             return;
         }
@@ -574,10 +582,12 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
     const submitCourtMaintenance = async (event) => {
         event.preventDefault();
         if (maintenanceSubmitRef.current || maintenanceCreated) return;
+        const start = new Date(`${maintenanceStartDate}T${maintenanceStartTime}`);
         const deadline = new Date(`${maintenanceEndDate}T${maintenanceEndTime}`);
         const errors = {};
         if (!maintenanceReason.trim() || maintenanceReason.trim().length < 3) errors.reason = t(lang, "Add a short reason (at least 3 characters).", "اكتب سبب الصيانة (٣ أحرف على الأقل)." );
-        if (Number.isNaN(deadline.getTime()) || deadline <= new Date()) errors.deadline = t(lang, "Choose a deadline in the future.", "اختر موعد انتهاء في المستقبل.");
+        if (Number.isNaN(start.getTime()) || start <= new Date()) errors.start = t(lang, "Choose a start time in the future.", "اختر وقت بداية في المستقبل.");
+        if (Number.isNaN(deadline.getTime()) || deadline <= start) errors.deadline = t(lang, "Choose an end time after the start time.", "اختر وقت انتهاء بعد وقت البداية.");
         setMaintenanceErrors(errors);
         if (Object.keys(errors).length) return;
 
@@ -586,17 +596,18 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
         try {
             const result = await scheduleMaintenance({
                 courtId: maintenanceModalCourt.court_id,
-                startDate: new Date().toISOString(),
+                startDate: start.toISOString(),
                 endDate: deadline.toISOString(),
                 reason: maintenanceReason.trim(),
             });
             const conflicts = result.conflictingBookings || [];
             setMaintenanceConflicts(conflicts);
+            setMaintenanceId(result.maintenance?.maintenance_id || null);
             setMaintenanceCreated(true);
             await Promise.allSettled([onReloadCourts(), fetchAdminMaintenance(1)]);
             showFeedback(conflicts.length ? "warning" : "success", conflicts.length
-                ? t(lang, `Maintenance started. ${conflicts.length} existing booking(s) need review below.`, `بدأت الصيانة. يوجد ${conflicts.length} حجز متعارض يحتاج مراجعتك بالأسفل.`)
-                : t(lang, "Court is now under maintenance.", "الملعب الآن تحت الصيانة."));
+                ? t(lang, `Maintenance scheduled. ${conflicts.length} existing booking(s) need review below.`, `تمت جدولة الصيانة. يوجد ${conflicts.length} حجز متعارض يحتاج مراجعتك بالأسفل.`)
+                : t(lang, "Maintenance scheduled.", "تمت جدولة الصيانة."));
             if (!conflicts.length) setMaintenanceModalCourt(null);
         } catch (err) {
             showFeedback("error", err.message || t(lang, "Could not start maintenance.", "تعذر بدء الصيانة."));
@@ -606,13 +617,29 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
         }
     };
 
+    const cancelCourtMaintenance = async () => {
+        if (!maintenanceId) {
+            setMaintenanceModalCourt(null);
+            return;
+        }
+        setSaving(true);
+        try {
+            await manageActiveCourtMaintenance(maintenanceId, "cancel");
+            setMaintenanceModalCourt(null);
+            await Promise.allSettled([onReloadCourts(), fetchAdminMaintenance(1)]);
+            showFeedback("success", t(lang, "Maintenance was cancelled.", "تم إلغاء الصيانة."));
+        } catch (err) {
+            showFeedback("error", err.message || t(lang, "Could not cancel maintenance.", "تعذر إلغاء الصيانة."));
+        } finally { setSaving(false); }
+    };
+
     const cancelMaintenanceConflict = async (booking) => {
         setCancellingConflictId(booking.booking_id);
         try {
-            const result = await cancelBookingAsAdmin(booking.booking_id);
+            const result = await cancelBookingAsAdmin(booking.booking_id, "maintenance");
             setMaintenanceConflicts((current) => current.filter((item) => item.booking_id !== booking.booking_id));
             const refunded = result.cancellation?.refunded_amount ?? booking.final_price;
-            showFeedback("success", t(lang, `${fmtMoney(refunded)} refunded to ${booking.member_name}.`, `تم رد ${fmtMoney(refunded)} إلى ${booking.member_name}.`));
+            showFeedback("success", t(lang, `${fmtMoney(refunded)} refunded to ${booking.member_name}; they were notified.`, `تم رد ${fmtMoney(refunded)} إلى ${booking.member_name} وإخطاره بإلغاء الحجز.`));
         } catch (err) {
             showFeedback("error", err.message || t(lang, "Could not cancel and refund this booking.", "تعذر إلغاء الحجز ورد المبلغ."));
         } finally { setCancellingConflictId(null); }
@@ -936,13 +963,21 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
             )}
 
             {maintenanceModalCourt && (
-                <Modal title={t(lang, `Start maintenance · ${maintenanceModalCourt.name}`, `بدء صيانة · ${maintenanceModalCourt.name}`)} onClose={() => !saving && setMaintenanceModalCourt(null)} closeDisabled={saving}>
+                <Modal title={t(lang, `Schedule maintenance · ${maintenanceModalCourt.name}`, `جدولة صيانة · ${maintenanceModalCourt.name}`)} onClose={() => !saving && (maintenanceCreated ? cancelCourtMaintenance() : setMaintenanceModalCourt(null))} closeDisabled={saving}>
                     <form className="adm-form" onSubmit={submitCourtMaintenance} noValidate>
-                        <p className="adm-card-sub">{t(lang, "The court will become unavailable now and return automatically at the deadline.", "سيتوقف الحجز الآن ويعود الملعب متاحًا تلقائيًا عند موعد الانتهاء.")}</p>
+                        <p className="adm-card-sub">{t(lang, "Choose when maintenance starts and ends. The court cannot be booked during this period.", "اختر موعد بداية الصيانة ونهايتها. لن يكون الملعب متاحًا للحجز خلال هذه الفترة.")}</p>
                         <div className="adm-form-group">
-                            <label htmlFor="court-maintenance-deadline">{t(lang, "Expected return date and time", "موعد عودة الملعب")}</label>
+                            <label htmlFor="court-maintenance-start">{t(lang, "Maintenance starts", "بداية الصيانة")}</label>
                             <div className="adm-maintenance-datetime">
-                                <input id="court-maintenance-deadline" type="date" min={localDateInput()} className={`adm-input ${maintenanceErrors.deadline ? "has-error" : ""}`} value={maintenanceEndDate} onChange={(event) => setMaintenanceEndDate(event.target.value)} disabled={saving} />
+                                <input id="court-maintenance-start" type="date" min={localDateInput()} className={`adm-input ${maintenanceErrors.start ? "has-error" : ""}`} value={maintenanceStartDate} onChange={(event) => setMaintenanceStartDate(event.target.value)} disabled={saving} />
+                                <input aria-label={t(lang, "Start time", "وقت البداية")} type="time" className={`adm-input ${maintenanceErrors.start ? "has-error" : ""}`} value={maintenanceStartTime} onChange={(event) => setMaintenanceStartTime(event.target.value)} disabled={saving} />
+                            </div>
+                            {maintenanceErrors.start && <p className="adm-field-error">{maintenanceErrors.start}</p>}
+                        </div>
+                        <div className="adm-form-group">
+                            <label htmlFor="court-maintenance-deadline">{t(lang, "Maintenance ends", "نهاية الصيانة")}</label>
+                            <div className="adm-maintenance-datetime">
+                                <input id="court-maintenance-deadline" type="date" min={maintenanceStartDate || localDateInput()} className={`adm-input ${maintenanceErrors.deadline ? "has-error" : ""}`} value={maintenanceEndDate} onChange={(event) => setMaintenanceEndDate(event.target.value)} disabled={saving} />
                                 <input aria-label={t(lang, "Return time", "وقت العودة")} type="time" className={`adm-input ${maintenanceErrors.deadline ? "has-error" : ""}`} value={maintenanceEndTime} onChange={(event) => setMaintenanceEndTime(event.target.value)} disabled={saving} />
                             </div>
                             {maintenanceErrors.deadline && <p className="adm-field-error">{maintenanceErrors.deadline}</p>}
@@ -963,8 +998,8 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
                             </div>)}
                         </div>}
                         <div className="adm-modal-actions">
-                            <button type="button" className="adm-btn adm-btn--ghost" onClick={() => setMaintenanceModalCourt(null)} disabled={saving}>{t(lang, "Cancel", "إلغاء")}</button>
-                            {!maintenanceCreated && <button type="submit" className="adm-btn adm-btn--primary" disabled={saving}>{saving ? t(lang, "Starting…", "جارٍ البدء…") : t(lang, "Start maintenance", "بدء الصيانة")}</button>}
+                            <button type="button" className="adm-btn adm-btn--ghost" onClick={maintenanceCreated ? cancelCourtMaintenance : () => setMaintenanceModalCourt(null)} disabled={saving}>{maintenanceCreated ? t(lang, "Cancel maintenance", "إلغاء الصيانة") : t(lang, "Cancel", "إلغاء")}</button>
+                            {!maintenanceCreated && <button type="submit" className="adm-btn adm-btn--primary" disabled={saving}>{saving ? t(lang, "Scheduling…", "جارٍ الجدولة…") : t(lang, "Schedule maintenance", "جدولة الصيانة")}</button>}
                             {maintenanceCreated && maintenanceConflicts.length === 0 && <button type="button" className="adm-btn adm-btn--primary" onClick={() => setMaintenanceModalCourt(null)}>{t(lang, "Done", "تم")}</button>}
                         </div>
                     </form>
@@ -1131,7 +1166,9 @@ function MaintenanceSection({ showFeedback, lang, onReloadCourts }) {
             await onReloadCourts();
             showFeedback("success", action === "return"
                 ? t(lang, "Court returned from maintenance.", "تمت إعادة الملعب من الصيانة.")
-                : t(lang, "Return deadline updated.", "تم تعديل موعد عودة الملعب."));
+                : action === "cancel"
+                    ? t(lang, "Scheduled maintenance was cancelled.", "تم إلغاء الصيانة المجدولة.")
+                    : t(lang, "Return deadline updated.", "تم تعديل موعد عودة الملعب."));
         } catch (err) { showFeedback("error", err.message || t(lang, "Could not update maintenance.", "تعذر تحديث الصيانة.")); }
         finally { setBusy(null); }
     };
@@ -1158,10 +1195,13 @@ function MaintenanceSection({ showFeedback, lang, onReloadCourts }) {
                             <div className="adm-maintenance-active-head"><div><span className={`adm-badge ${record.status === "in_progress" ? "adm-badge--amber" : "adm-badge--blue"}`}>{record.status === "in_progress" ? t(lang, "Under maintenance", "تحت الصيانة") : t(lang, "Scheduled", "مجدولة")}</span><h3>{record.court_name}</h3><p>{record.reason}</p></div>
                                 <div className="adm-maintenance-return-time"><span>{record.status === "in_progress" ? t(lang, "Expected return", "موعد العودة") : t(lang, "Scheduled period ends", "نهاية موعد الصيانة")}</span><strong>{fmtDateTime(record.end_date, lang)}</strong></div></div>
                             <div className="adm-maintenance-active-meta"><span>{record.status === "in_progress" ? t(lang, "Started", "بدأت") : t(lang, "Starts", "تبدأ")}: {fmtDateTime(record.start_date, lang)}</span></div>
-                            {record.status === "in_progress" && <div className="adm-row-actions">
+                            <div className="adm-row-actions">
+                                {record.status === "scheduled" && <button className="adm-btn adm-btn--ghost adm-btn--sm" type="button" disabled={busy === record.maintenance_id} onClick={() => applyAction(record, "cancel")}>{busy === record.maintenance_id ? t(lang, "Updating…", "جارٍ التحديث…") : t(lang, "Cancel schedule", "إلغاء الجدولة")}</button>}
+                                {record.status === "in_progress" && <>
                                 <button className="adm-btn adm-btn--ghost adm-btn--sm" type="button" disabled={busy === record.maintenance_id} onClick={() => { const end = new Date(record.end_date); setDeadlineError(""); setEditor({ id: record.maintenance_id, name: record.court_name, date: localDateInput(end), time: `${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}` }); }}>{t(lang, "Change return time", "تعديل موعد العودة")}</button>
                                 <button className="adm-btn adm-btn--primary adm-btn--sm" type="button" disabled={busy === record.maintenance_id} onClick={() => applyAction(record, "return")}>{busy === record.maintenance_id ? t(lang, "Updating…", "جارٍ التحديث…") : t(lang, "Return from maintenance", "إعادة الملعب")}</button>
-                            </div>}
+                                </>}
+                            </div>
                         </article>)}</div><AdminPagination total={total} page={page} onChange={setPage} lang={lang} /></>}
             {editor && <Modal title={t(lang, `Change return time · ${editor.name}`, `تعديل موعد العودة · ${editor.name}`)} onClose={() => busy === null && setEditor(null)} closeDisabled={busy !== null}>
                 <form className="adm-form" onSubmit={saveDeadline} noValidate><p className="adm-card-sub">{t(lang, "The court stays unavailable until this time.", "سيظل الملعب غير متاح حتى هذا الموعد.")}</p>

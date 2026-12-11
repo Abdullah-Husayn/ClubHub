@@ -164,6 +164,7 @@ export async function manageActiveMaintenanceInDb({ maintenanceId, adminId, acti
     } catch (err) {
         const error = new Error(err.message);
         if (err.message.includes('MAINTENANCE_NOT_ACTIVE')) error.code = 'NOT_ACTIVE';
+        else if (err.message.includes('MAINTENANCE_NOT_CANCELLABLE')) error.code = 'NOT_ACTIVE';
         else if (err.message.includes('INVALID_DEADLINE')) error.code = 'INVALID_DEADLINE';
         else if (err.number === 2812) error.code = 'MAINTENANCE_DB_UPDATE_REQUIRED';
         throw error;

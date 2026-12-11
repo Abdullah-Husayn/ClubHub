@@ -14,7 +14,8 @@
 
 CREATE OR ALTER PROCEDURE dbo.sp_cancel_booking
     @booking_id INT,
-    @user_id    INT
+    @user_id    INT,
+    @cancellation_reason NVARCHAR(255) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -65,6 +66,22 @@ BEGIN
         UPDATE dbo.[user]
         SET wallet_balance = wallet_balance + @final_price
         WHERE user_id = @member_id;
+
+        IF @cancellation_reason = N'maintenance' AND @member_id <> @user_id
+        BEGIN
+            DECLARE @notification_id INT;
+            INSERT INTO dbo.[notification] (message, type, sent_at)
+            VALUES (
+                CONCAT(N'Your court booking #', @booking_id,
+                    N' was cancelled because the court is scheduled for maintenance. ',
+                    FORMAT(@final_price, 'N2'), N' EGP was refunded to your wallet.'),
+                'booking', SYSUTCDATETIME()
+            );
+            SET @notification_id = SCOPE_IDENTITY();
+
+            INSERT INTO dbo.[user_notification] (notification_id, user_id, is_read)
+            VALUES (@notification_id, @member_id, 0);
+        END;
 
         COMMIT TRANSACTION;
 
