@@ -62,6 +62,9 @@ export default function App() {
             />
         );
     }
+    if (page === "admin") {
+        return <AdminDashboard user={loggedUser} onLogout={handleLogout} {...sharedProps} />;
+    }
     if (page === "member") {
         return <MemberDashboard user={loggedUser} onLogout={handleLogout} {...sharedProps} />;
     }

@@ -113,15 +113,34 @@ BEGIN
         THROW 51006, 'INSUFFICIENT_WALLET_BALANCE', 1;
     END
 
-    -- 9. Optional: Find an available referee specializing in this sport
+    -- 9. Optional: Find an available conflict-free referee specializing in this sport
     DECLARE @assigned_referee_id INT = NULL;
     IF @request_referee = 1
     BEGIN
-        SELECT TOP 1 @assigned_referee_id = referee_id
-        FROM dbo.[referee]
-        WHERE sport_id = @sport_id
-          AND is_available = 1
-        ORDER BY referee_id ASC;
+        SELECT TOP 1 @assigned_referee_id = r.referee_id
+        FROM dbo.[referee] r
+        WHERE r.sport_id = @sport_id
+          AND r.is_available = 1
+          AND NOT EXISTS (
+              SELECT 1 FROM dbo.[booking] b
+              WHERE b.referee_id = r.referee_id
+                AND b.play_date = @play_date
+                AND b.status = 'confirmed'
+                AND NOT (b.end_time <= @start_time OR b.start_time >= @end_time)
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM dbo.[match] m
+              WHERE m.referee_id = r.referee_id
+                AND m.match_date = @play_date
+                AND m.status IN ('scheduled', 'in_progress')
+                AND NOT (m.end_time <= @start_time OR m.start_time >= @end_time)
+          )
+        ORDER BY r.referee_id ASC;
+
+        IF @assigned_referee_id IS NULL
+        BEGIN
+            THROW 51007, 'NO_REFEREE_AVAILABLE', 1;
+        END
     END
 
     -- 10. Atomic Execution: Deduct Wallet & Create Booking

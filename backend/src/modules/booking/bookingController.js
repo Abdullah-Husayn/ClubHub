@@ -91,6 +91,12 @@ export async function book(req, res) {
                 message: 'Insufficient wallet balance. Please top up your wallet to confirm this booking.',
             });
         }
+        if (err.code === 'NO_REFEREE_AVAILABLE') {
+            return res.status(409).json({
+                code: 'NO_REFEREE_AVAILABLE',
+                message: 'No referee specializing in this sport is available for the selected time slot.',
+            });
+        }
         return res.status(500).json({ code: 'SERVER_ERROR', message: err.message });
     }
 }

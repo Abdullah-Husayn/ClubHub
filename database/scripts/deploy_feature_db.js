@@ -38,12 +38,28 @@ async function run() {
             throw new Error('Failed to acquire database pool.');
         }
 
-        // 1. Run migration 007
+        // 1. Run booking and team/tournament migrations
         await executeSqlFile(pool, 'schema/007_slot_holds_and_booking_updates.sql');
+        await executeSqlFile(pool, 'schema/008_teams_tournaments_referee_updates.sql');
+        await executeSqlFile(pool, 'schema/009_team_join_requests.sql');
 
-        // 2. Run procedures sp_slot_holds
+        // 2. Run booking, team, tournament, and referee procedures
+        await executeSqlFile(pool, 'procedures/sp_book_court.sql');
         await executeSqlFile(pool, 'procedures/sp_slot_holds.sql');
+        await executeSqlFile(pool, 'procedures/sp_team_create.sql');
+        await executeSqlFile(pool, 'procedures/sp_team_join.sql');
+        await executeSqlFile(pool, 'procedures/sp_team_list_for_member.sql');
+        await executeSqlFile(pool, 'procedures/sp_team_join_requests.sql');
+        await executeSqlFile(pool, 'procedures/sp_tournament_create.sql');
+        await executeSqlFile(pool, 'procedures/sp_tournament_get.sql');
+        await executeSqlFile(pool, 'procedures/sp_tournament_list.sql');
+        await executeSqlFile(pool, 'procedures/sp_tournament_matches_and_admin.sql');
+        await executeSqlFile(pool, 'procedures/sp_tournament_register_team.sql');
+        await executeSqlFile(pool, 'procedures/sp_referee_ops.sql');
 
+<<<<<<< HEAD
+        console.log('\n🎉 All database schema updates and stored procedures deployed successfully!');
+=======
         // 3. Add team ownership, approvals, and member join-request procedures
         await executeSqlFile(pool, 'schema/008_team_lifecycle.sql');
         await executeSqlFile(pool, 'procedures/sp_team_lifecycle.sql');
@@ -55,6 +71,7 @@ async function run() {
         await executeSqlFile(pool, 'seed/004_court_booking_seed.sql');
 
         console.log('\n🎉 All database schema updates, stored procedures, and seed data deployed successfully!');
+>>>>>>> feature/admin-tournament-management
     } catch (err) {
         console.error('❌ Deployment error:', err.message);
         process.exit(1);

@@ -436,7 +436,8 @@ GO
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.sp_confirm_hold
     @hold_id INT,
-    @user_id INT
+    @user_id INT,
+    @request_referee BIT = 0
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -529,6 +530,39 @@ BEGIN
             THROW 51016, 'INSUFFICIENT_WALLET_BALANCE', 1;
         END
 
+        -- Optional: Assign an available conflict-free referee matching court sport
+        DECLARE @assigned_referee_id INT = NULL;
+        IF @request_referee = 1
+        BEGIN
+            DECLARE @h_sport_id INT;
+            SELECT @h_sport_id = sport_id FROM dbo.[court] WHERE court_id = @h_court_id;
+
+            SELECT TOP 1 @assigned_referee_id = r.referee_id
+            FROM dbo.[referee] r
+            WHERE r.sport_id = @h_sport_id
+              AND r.is_available = 1
+              AND NOT EXISTS (
+                  SELECT 1 FROM dbo.[booking] b
+                  WHERE b.referee_id = r.referee_id
+                    AND b.play_date = @h_play_date
+                    AND b.status = 'confirmed'
+                    AND NOT (b.end_time <= @h_start_time OR b.start_time >= @h_end_time)
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM dbo.[match] m
+                  WHERE m.referee_id = r.referee_id
+                    AND m.match_date = @h_play_date
+                    AND m.status IN ('scheduled', 'in_progress')
+                    AND NOT (m.end_time <= @h_start_time OR m.start_time >= @h_end_time)
+              )
+            ORDER BY r.referee_id ASC;
+
+            IF @assigned_referee_id IS NULL
+            BEGIN
+                THROW 51017, 'NO_REFEREE_AVAILABLE', 1;
+            END
+        END
+
         -- Deduct from wallet
         UPDATE dbo.[user]
         SET wallet_balance = wallet_balance - @h_final_price
@@ -560,7 +594,7 @@ BEGIN
         VALUES (
             @user_id,
             @h_court_id,
-            NULL,
+            @assigned_referee_id,
             @h_play_date,
             @h_start_time,
             @duration,
@@ -569,7 +603,7 @@ BEGIN
             @h_discount_applied,
             @h_final_price,
             'confirmed',
-            0,
+            @request_referee,
             SYSDATETIME()
         );
 
@@ -597,6 +631,9 @@ BEGIN
             @h_discount_applied AS discount_applied,
             @h_final_price AS final_price,
             'confirmed' AS status,
+            @request_referee AS request_a_referee,
+            @assigned_referee_id AS referee_id,
+            (SELECT LTRIM(RTRIM(CONCAT(rf.first_name, N' ', rf.last_name))) FROM dbo.[referee] rf WHERE rf.referee_id = @assigned_referee_id) AS referee_name,
             (@current_balance - @h_final_price) AS new_wallet_balance
         FROM dbo.[court] c
         JOIN dbo.sport s ON c.sport_id = s.sport_id

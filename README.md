@@ -14,7 +14,7 @@ A comprehensive web platform for sports clubs to manage court bookings, membersh
 
 ---
 
-## ⚡ Quick Start for Developers
+## ⚡ Quick Start
 
 ### 1. Clone & Install Dependencies
 ```sh
@@ -28,14 +28,20 @@ cp .env.example backend/.env
 ```
 *(The pre-configured shared cloud database credentials are included in `.env.example`).*
 
-### 3. Run Frontend & Backend Together
+### 3. Apply Database Feature Updates
+Run this once to apply booking, teams, tournament, and referee schema and stored procedure updates to the configured SQL Server. This does not seed or reset demo account balances:
+```sh
+npm run deploy-features
+```
+
+### 4. Run Frontend & Backend Together
 ```sh
 npm run dev
 ```
 - **Frontend App**: `http://localhost:5173`
 - **Backend API**: `http://localhost:4000`
 
-### 4. Run Automated Auth Tests
+### 5. Run Automated Auth Tests
 ```sh
 cd backend
 npm test
