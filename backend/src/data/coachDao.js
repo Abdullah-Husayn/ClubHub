@@ -325,7 +325,29 @@ export async function checkCourtAvailabilityInDb({ courtId, sessionDate, startTi
         throw err;
     }
 
-    // 4. Check conflict with other scheduled training sessions
+    // 4. Check conflict with scheduled tournament matches
+    const matchRes = await pool.request()
+        .input('court_id', sql.Int, courtId)
+        .input('session_date', sql.Date, sessionDate)
+        .input('start_time', sql.VarChar(10), startTime)
+        .input('end_time', sql.VarChar(10), endTime)
+        .query(`
+            SELECT match_id
+            FROM dbo.[match]
+            WHERE court_id = @court_id
+              AND match_date = @session_date
+              AND status IN ('scheduled', 'in_progress')
+              AND CAST(@start_time AS TIME) < end_time
+              AND CAST(@end_time AS TIME) > start_time;
+        `);
+
+    if (matchRes.recordset.length > 0) {
+        const err = new Error(`Court "${court.name}" has a tournament match scheduled during this time.`);
+        err.code = 'COURT_MATCH_OVERLAP';
+        throw err;
+    }
+
+    // 5. Check conflict with other scheduled training sessions
     const sessionRes = await pool.request()
         .input('court_id', sql.Int, courtId)
         .input('session_date', sql.Date, sessionDate)

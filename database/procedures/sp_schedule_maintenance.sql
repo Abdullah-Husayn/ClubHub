@@ -46,7 +46,11 @@ BEGIN
     -- 4. Create maintenance record
     BEGIN TRANSACTION;
     BEGIN TRY
-        -- Do not allow two active/scheduled maintenance windows to overlap for one court.
+        -- Lock the court row to serialize match and maintenance scheduling.
+        DECLARE @locked_court_id INT;
+        SELECT @locked_court_id = court_id
+        FROM dbo.[court] WITH (UPDLOCK, HOLDLOCK)
+        WHERE court_id = @court_id;
         IF EXISTS (
             SELECT 1
             FROM dbo.[court_maintenance] WITH (UPDLOCK, HOLDLOCK)
@@ -57,6 +61,18 @@ BEGIN
         )
         BEGIN
             THROW 55004, 'MAINTENANCE_OVERLAP', 1;
+        END
+
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.[match] WITH (UPDLOCK, HOLDLOCK)
+            WHERE court_id = @court_id
+              AND status IN ('scheduled', 'in_progress')
+              AND CAST(CONCAT(match_date, ' ', CONVERT(VARCHAR(8), end_time, 108)) AS DATETIME2) > @start_date
+              AND CAST(CONCAT(match_date, ' ', CONVERT(VARCHAR(8), start_time, 108)) AS DATETIME2) < @end_date
+        )
+        BEGIN
+            THROW 55005, 'MAINTENANCE_CONFLICTS_MATCH', 1;
         END
 
         INSERT INTO dbo.[court_maintenance] (

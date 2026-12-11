@@ -122,7 +122,7 @@ export async function addCoachSession(req, res) {
         res.status(201).json({ success: true, session });
     } catch (err) {
         console.error('addCoachSession error:', err);
-        if (['COURT_UNDER_MAINTENANCE', 'COURT_ALREADY_BOOKED', 'COURT_SESSION_OVERLAP', 'COURT_CLOSED'].includes(err.code)) {
+        if (['COURT_UNDER_MAINTENANCE', 'COURT_ALREADY_BOOKED', 'COURT_SESSION_OVERLAP', 'COURT_MATCH_OVERLAP', 'COURT_CLOSED'].includes(err.code)) {
             return res.status(409).json({ success: false, code: err.code, message: err.message });
         }
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
@@ -147,7 +147,7 @@ export async function updateCoachSession(req, res) {
         res.status(200).json({ success: true, session: updated });
     } catch (err) {
         console.error('updateCoachSession error:', err);
-        if (['COURT_UNDER_MAINTENANCE', 'COURT_ALREADY_BOOKED', 'COURT_SESSION_OVERLAP', 'COURT_CLOSED'].includes(err.code)) {
+        if (['COURT_UNDER_MAINTENANCE', 'COURT_ALREADY_BOOKED', 'COURT_SESSION_OVERLAP', 'COURT_MATCH_OVERLAP', 'COURT_CLOSED'].includes(err.code)) {
             return res.status(409).json({ success: false, code: err.code, message: err.message });
         }
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });

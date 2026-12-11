@@ -21,8 +21,10 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    BEGIN TRANSACTION;
+    BEGIN TRY
     -- 1. Validate Member
-    IF NOT EXISTS (SELECT 1 FROM dbo.[member] WHERE user_id = @member_id)
+    IF NOT EXISTS (SELECT 1 FROM dbo.[member] WITH (UPDLOCK, HOLDLOCK) WHERE user_id = @member_id)
     BEGIN
         THROW 54001, 'MEMBER_NOT_FOUND', 1;
     END
@@ -38,7 +40,7 @@ BEGIN
         @capacity = capacity,
         @status = status,
         @coach_id = coach_id
-    FROM dbo.[training_program]
+    FROM dbo.[training_program] WITH (UPDLOCK, HOLDLOCK)
     WHERE program_id = @program_id;
 
     IF @program_price IS NULL
@@ -53,7 +55,7 @@ BEGIN
 
     -- 3. Check for Duplicate Enrollment
     IF EXISTS (
-        SELECT 1 FROM dbo.[program_enrollment]
+        SELECT 1 FROM dbo.[program_enrollment] WITH (UPDLOCK, HOLDLOCK)
         WHERE program_id = @program_id AND member_id = @member_id
     )
     BEGIN
@@ -63,7 +65,7 @@ BEGIN
     -- 4. Check Program Capacity
     DECLARE @current_enrolled INT;
     SELECT @current_enrolled = COUNT(*) 
-    FROM dbo.[program_enrollment] 
+    FROM dbo.[program_enrollment] WITH (UPDLOCK, HOLDLOCK)
     WHERE program_id = @program_id;
 
     IF @current_enrolled >= @capacity
@@ -73,16 +75,14 @@ BEGIN
 
     -- 5. Check Member Wallet Balance
     DECLARE @member_wallet DECIMAL(10,2);
-    SELECT @member_wallet = wallet_balance FROM dbo.[user] WHERE user_id = @member_id;
+    SELECT @member_wallet = wallet_balance FROM dbo.[user] WITH (UPDLOCK, HOLDLOCK) WHERE user_id = @member_id;
 
     IF @member_wallet < @program_price
     BEGIN
         THROW 54006, 'INSUFFICIENT_WALLET_BALANCE', 1;
     END
 
-    -- 6. Atomic Transaction
-    BEGIN TRANSACTION;
-    BEGIN TRY
+    -- 6. Atomic enrollment, wallet update, and coach credit
         -- Deduct fee from member wallet
         UPDATE dbo.[user]
         SET wallet_balance = wallet_balance - @program_price

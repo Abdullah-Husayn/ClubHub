@@ -151,14 +151,23 @@ export async function enrollMemberProgram(req, res) {
         return res.status(201).json({ message: 'Enrolled in training program.', enrollment });
     } catch (err) {
         console.error('Member enroll error:', err.message);
-        if (err.code === 'ALREADY_ENROLLED' || err.code === 'PROGRAM_CAPACITY_FULL') {
-            return res.status(409).json({ code: err.code, message: err.message });
-        }
         if (err.code === 'INSUFFICIENT_WALLET_BALANCE') {
             return res.status(402).json({ code: err.code, message: 'Insufficient wallet balance.' });
         }
         if (err.code === 'PROGRAM_NOT_FOUND') {
             return res.status(404).json({ code: err.code, message: err.message });
+        }
+        if (err.code === 'PROGRAM_NOT_ACTIVE') {
+            return res.status(409).json({ code: err.code, message: 'This training program is not open for enrollment.' });
+        }
+        if (err.code === 'MEMBER_NOT_FOUND') {
+            return res.status(403).json({ code: err.code, message: 'Only member accounts can enroll in training programs.' });
+        }
+        if (err.code === 'ALREADY_ENROLLED') {
+            return res.status(409).json({ code: err.code, message: 'You are already enrolled in this training program.' });
+        }
+        if (err.code === 'PROGRAM_CAPACITY_FULL') {
+            return res.status(409).json({ code: err.code, message: 'This training program has reached capacity.' });
         }
         return res.status(500).json({ code: 'SERVER_ERROR', message: err.message });
     }

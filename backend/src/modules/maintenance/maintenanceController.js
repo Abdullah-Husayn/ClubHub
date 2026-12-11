@@ -61,6 +61,7 @@ export async function blockCourt(req, res) {
             return res.status(404).json({ code: 'NOT_FOUND', message: 'Court not found.' });
         }
         if (err.code === 'MAINTENANCE_OVERLAP') return res.status(409).json({ code: err.code, message: 'This court already has a maintenance period that overlaps those dates.' });
+        if (err.code === 'MAINTENANCE_CONFLICTS_MATCH') return res.status(409).json({ code: err.code, message: 'A tournament match is scheduled at this court during that time.' });
         if (err.code === 'MAINTENANCE_DB_UPDATE_REQUIRED') return res.status(503).json({ code: err.code, message: 'Maintenance database procedures are not installed. Run the maintenance database deployment command, then refresh.' });
         if (err.code === 'DB_UNAVAILABLE') return res.status(503).json({ code: err.code, message: 'The database is temporarily unavailable.' });
         console.error('Maintenance block error:', err.message);

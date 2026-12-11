@@ -21,7 +21,6 @@ export async function scheduleMaintenanceInDb({ courtId, adminId, startDate, end
             .input('end_date', sql.DateTime2, endDate)
             .input('reason', sql.NVarChar(255), reason)
             .execute('dbo.sp_schedule_maintenance');
-
         return {
             maintenance: result.recordsets[0]?.[0] || null,
             conflictingBookings: result.recordsets[1] || [],
@@ -29,6 +28,7 @@ export async function scheduleMaintenanceInDb({ courtId, adminId, startDate, end
     } catch (err) {
         const error = new Error(err.message);
         if (err.message.includes('MAINTENANCE_OVERLAP')) error.code = 'MAINTENANCE_OVERLAP';
+        else if (err.message.includes('MAINTENANCE_CONFLICTS_MATCH')) error.code = 'MAINTENANCE_CONFLICTS_MATCH';
         else if (err.message.includes('INVALID_MAINTENANCE_DATES')) error.code = 'INVALID_DATES';
         else if (err.message.includes('COURT_NOT_FOUND')) error.code = 'NOT_FOUND';
         else if (err.number === 2812) error.code = 'MAINTENANCE_DB_UPDATE_REQUIRED';

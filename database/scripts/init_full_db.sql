@@ -1004,7 +1004,9 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.[member] WHERE user_id = @member_id)
+    BEGIN TRANSACTION;
+    BEGIN TRY
+    IF NOT EXISTS (SELECT 1 FROM dbo.[member] WITH (UPDLOCK, HOLDLOCK) WHERE user_id = @member_id)
     BEGIN
         THROW 54001, 'MEMBER_NOT_FOUND', 1;
     END
@@ -1019,7 +1021,7 @@ BEGIN
         @capacity = capacity,
         @status = status,
         @coach_id = coach_id
-    FROM dbo.[training_program]
+    FROM dbo.[training_program] WITH (UPDLOCK, HOLDLOCK)
     WHERE program_id = @program_id;
 
     IF @program_price IS NULL
@@ -1027,13 +1029,13 @@ BEGIN
         THROW 54002, 'PROGRAM_NOT_FOUND', 1;
     END
 
-    IF @status <> 'active'
+    IF @status NOT IN ('active', 'upcoming')
     BEGIN
         THROW 54003, 'PROGRAM_NOT_ACTIVE', 1;
     END
 
     IF EXISTS (
-        SELECT 1 FROM dbo.[program_enrollment]
+        SELECT 1 FROM dbo.[program_enrollment] WITH (UPDLOCK, HOLDLOCK)
         WHERE program_id = @program_id AND member_id = @member_id
     )
     BEGIN
@@ -1042,7 +1044,7 @@ BEGIN
 
     DECLARE @current_enrolled INT;
     SELECT @current_enrolled = COUNT(*) 
-    FROM dbo.[program_enrollment] 
+    FROM dbo.[program_enrollment] WITH (UPDLOCK, HOLDLOCK)
     WHERE program_id = @program_id;
 
     IF @current_enrolled >= @capacity
@@ -1051,15 +1053,13 @@ BEGIN
     END
 
     DECLARE @member_wallet DECIMAL(10,2);
-    SELECT @member_wallet = wallet_balance FROM dbo.[user] WHERE user_id = @member_id;
+    SELECT @member_wallet = wallet_balance FROM dbo.[user] WITH (UPDLOCK, HOLDLOCK) WHERE user_id = @member_id;
 
     IF @member_wallet < @program_price
     BEGIN
         THROW 54006, 'INSUFFICIENT_WALLET_BALANCE', 1;
     END
 
-    BEGIN TRANSACTION;
-    BEGIN TRY
         UPDATE dbo.[user]
         SET wallet_balance = wallet_balance - @program_price
         WHERE user_id = @member_id;
@@ -1123,7 +1123,11 @@ BEGIN
 
     BEGIN TRANSACTION;
     BEGIN TRY
-        -- Do not allow two active/scheduled maintenance windows to overlap for one court.
+        -- Lock the court row to serialize match and maintenance scheduling.
+        DECLARE @locked_court_id INT;
+        SELECT @locked_court_id = court_id
+        FROM dbo.[court] WITH (UPDLOCK, HOLDLOCK)
+        WHERE court_id = @court_id;
         IF EXISTS (
             SELECT 1
             FROM dbo.[court_maintenance] WITH (UPDLOCK, HOLDLOCK)
@@ -1135,6 +1139,16 @@ BEGIN
         BEGIN
             THROW 55004, 'MAINTENANCE_OVERLAP', 1;
         END
+
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.[match] WITH (UPDLOCK, HOLDLOCK)
+            WHERE court_id = @court_id
+              AND status IN ('scheduled', 'in_progress')
+              AND CAST(CONCAT(match_date, ' ', CONVERT(VARCHAR(8), end_time, 108)) AS DATETIME2) > @start_date
+              AND CAST(CONCAT(match_date, ' ', CONVERT(VARCHAR(8), start_time, 108)) AS DATETIME2) < @end_date
+        )
+            THROW 55005, 'MAINTENANCE_CONFLICTS_MATCH', 1;
 
         INSERT INTO dbo.[court_maintenance] (
             court_id, admin_id, start_date, end_date, reason, status, scheduled_at
@@ -1153,6 +1167,24 @@ BEGIN
         FROM dbo.[court_maintenance] m
         JOIN dbo.[court] c ON m.court_id = c.court_id
         WHERE m.maintenance_id = @new_maintenance_id;
+
+        SELECT
+            b.booking_id,
+            b.member_id,
+            u.first_name + ' ' + u.last_name AS member_name,
+            u.phone AS member_phone,
+            b.play_date,
+            b.start_time,
+            b.end_time,
+            b.final_price
+        FROM dbo.[booking] b
+        JOIN dbo.[user] u ON b.member_id = u.user_id
+        WHERE b.court_id = @court_id
+          AND b.status = 'confirmed'
+          AND NOT (
+              CAST(CONCAT(b.play_date, ' ', b.end_time) AS DATETIME2) <= @start_date
+              OR CAST(CONCAT(b.play_date, ' ', b.start_time) AS DATETIME2) >= @end_date
+          );
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;

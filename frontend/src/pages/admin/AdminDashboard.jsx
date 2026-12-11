@@ -515,6 +515,7 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
     const [maintenanceConflicts, setMaintenanceConflicts] = useState([]);
     const [maintenanceCreated, setMaintenanceCreated] = useState(false);
     const [cancellingConflictId, setCancellingConflictId] = useState(null);
+    const maintenanceSubmitRef = useRef(false);
 
     // Modal form state
     const [formName, setFormName] = useState("");
@@ -572,6 +573,7 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
 
     const submitCourtMaintenance = async (event) => {
         event.preventDefault();
+        if (maintenanceSubmitRef.current || maintenanceCreated) return;
         const deadline = new Date(`${maintenanceEndDate}T${maintenanceEndTime}`);
         const errors = {};
         if (!maintenanceReason.trim() || maintenanceReason.trim().length < 3) errors.reason = t(lang, "Add a short reason (at least 3 characters).", "اكتب سبب الصيانة (٣ أحرف على الأقل)." );
@@ -579,6 +581,7 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
         setMaintenanceErrors(errors);
         if (Object.keys(errors).length) return;
 
+        maintenanceSubmitRef.current = true;
         setSaving(true);
         try {
             const result = await scheduleMaintenance({
@@ -598,6 +601,7 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
         } catch (err) {
             showFeedback("error", err.message || t(lang, "Could not start maintenance.", "تعذر بدء الصيانة."));
         } finally {
+            maintenanceSubmitRef.current = false;
             setSaving(false);
         }
     };
