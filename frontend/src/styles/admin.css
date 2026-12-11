@@ -770,7 +770,8 @@ html.dark .adm-badge--gray  { background: #262724; color: #d1d5db; }
   cursor: pointer;
   transition: background .15s ease, color .15s ease, border-color .15s ease;
 }
-.adm-court-state-button:disabled { cursor: wait; opacity: .6; }
+.adm-court-state-button:disabled { cursor: not-allowed; opacity: .6; }
+.adm-court-state-button.is-saving:disabled { cursor: wait; }
 .adm-court-state-button--available.is-active { border-color: #bbf7d0; background: #f0fdf4; color: #15803d; }
 .adm-court-state-button--maintenance.is-active { border-color: #fde68a; background: #fffbeb; color: #b45309; }
 .adm-court-state-button--maintenance.is-selected { outline: 2px solid color-mix(in srgb, #d97706 38%, transparent); outline-offset: 1px; }

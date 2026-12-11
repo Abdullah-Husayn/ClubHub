@@ -794,7 +794,7 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
                                 <div className="adm-court-footer adm-court-actions">
                                     <div className="adm-court-status-actions" role="group" aria-label={t(lang, "Set court status", "تحديد حالة الملعب")}>
                                         {[["available", "Available", "متاح"], ["maintenance", "Maintenance", "صيانة"], ["closed", "Closed", "مغلق"]].map(([value, en, ar]) => (
-                                            <button key={value} type="button" className={`adm-court-state-button adm-court-state-button--${value} ${court.status === value ? "is-active" : ""}`} aria-pressed={court.status === value} disabled={statusBusyCourtId === court.court_id || court.status === "maintenance"} onClick={() => chooseCourtStatus(court, value)}>
+                                            <button key={value} type="button" className={`adm-court-state-button adm-court-state-button--${value} ${court.status === value ? "is-active" : ""} ${statusBusyCourtId === court.court_id ? "is-saving" : ""}`} aria-pressed={court.status === value} disabled={statusBusyCourtId === court.court_id || court.status === "maintenance"} onClick={() => chooseCourtStatus(court, value)}>
                                                 {statusBusyCourtId === court.court_id && value !== "maintenance" ? t(lang, "Saving…", "جارٍ الحفظ…") : t(lang, en, ar)}
                                             </button>
                                         ))}
