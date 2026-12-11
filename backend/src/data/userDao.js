@@ -295,18 +295,36 @@ export async function createAdminInDb({ creatorAdminId, passwordHash, email, sal
     const pool = await getDbPool();
 
     if (pool) {
-        const result = await pool.request()
-            .input('creator_admin_id', sql.Int, creatorAdminId)
-            .input('user_name', sql.VarChar(50), null)
-            .input('password_hash', sql.VarChar(255), passwordHash)
-            .input('first_name', sql.NVarChar(50), null)
-            .input('last_name', sql.NVarChar(50), null)
-            .input('email', sql.VarChar(100), email)
-            .input('phone', sql.VarChar(25), null)
-            .input('salary', sql.Decimal(10, 2), salary || 0.00)
-            .execute('dbo.sp_create_admin');
+        try {
+            const result = await pool.request()
+                .input('creator_admin_id', sql.Int, creatorAdminId)
+                .input('user_name', sql.VarChar(50), null)
+                .input('password_hash', sql.VarChar(255), passwordHash)
+                .input('first_name', sql.NVarChar(50), null)
+                .input('last_name', sql.NVarChar(50), null)
+                .input('email', sql.VarChar(100), email)
+                .input('phone', sql.VarChar(25), null)
+                .input('salary', sql.Decimal(10, 2), salary || 0.00)
+                .execute('dbo.sp_create_admin');
 
-        return result.recordset[0];
+            return result.recordset[0];
+        } catch (error) {
+            if (error.number === 50001 || error.message?.includes('USERNAME_TAKEN')) error.code = 'USERNAME_TAKEN';
+            else if (error.number === 50002 || error.message?.includes('EMAIL_TAKEN') || [2627, 2601].includes(error.number)) error.code = 'EMAIL_TAKEN';
+            if (error.number === 50003 || error.message?.includes('UNAUTHORIZED_HEAD_ADMIN') || error.message?.includes('UNAUTHORIZED_ADMIN')) error.code = 'UNAUTHORIZED_ADMIN';
+            if (error.number === 2812 || error.message?.includes('sp_create_admin')) error.code = 'ADMIN_DB_PROCEDURE_MISSING';
+            if ([207, 208, 515].includes(error.number)) error.code = 'ADMIN_DB_SETUP_REQUIRED';
+            if (error.number === 8115) error.code = 'INVALID_SALARY';
+            throw error;
+        }
+    }
+
+    // The in-memory development fallback observes the same head-admin rule.
+    const creator = devFallbackUsers.find((user) => user.user_id === creatorAdminId && user.role === 'admin');
+    if (!creator || creator.user_name !== 'headadmin') {
+        const err = new Error('UNAUTHORIZED_HEAD_ADMIN');
+        err.code = 'UNAUTHORIZED_ADMIN';
+        throw err;
     }
 
     // Fallback

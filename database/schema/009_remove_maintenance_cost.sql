@@ -8,7 +8,10 @@ BEGIN
     WHERE dc.parent_object_id = OBJECT_ID('dbo.court_maintenance') AND c.name = 'cost';
 
     IF @default_name IS NOT NULL
-        EXEC(N'ALTER TABLE dbo.court_maintenance DROP CONSTRAINT ' + QUOTENAME(@default_name));
+    BEGIN
+        DECLARE @drop_default_sql NVARCHAR(MAX) = N'ALTER TABLE dbo.court_maintenance DROP CONSTRAINT ' + QUOTENAME(@default_name);
+        EXEC(@drop_default_sql);
+    END;
     ALTER TABLE dbo.court_maintenance DROP COLUMN cost;
 END;
 GO

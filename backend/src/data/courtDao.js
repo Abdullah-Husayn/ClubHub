@@ -49,7 +49,7 @@ export async function deleteSportInDb(sportId) {
     if (!pool) throw new Error('DATABASE_UNAVAILABLE');
     try {
         const result = await pool.request().input('sport_id', sql.Int, sportId).execute('dbo.sp_delete_sport');
-        return result.recordset[0]?.removed === 1;
+        return Boolean(result.recordset[0]?.removed);
     } catch (error) {
         if (error.number === 51002) error.code = 'SPORT_IN_USE';
         throw error;

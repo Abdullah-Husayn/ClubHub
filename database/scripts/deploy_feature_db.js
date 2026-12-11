@@ -41,9 +41,11 @@ async function run() {
         // 1. Run booking and team/tournament migrations
         await executeSqlFile(pool, 'schema/007_slot_holds_and_booking_updates.sql');
         await executeSqlFile(pool, 'schema/008_teams_tournaments_referee_updates.sql');
+        await executeSqlFile(pool, 'schema/008_team_lifecycle.sql');
         await executeSqlFile(pool, 'schema/009_team_join_requests.sql');
 
         // 2. Run booking, team, tournament, and referee procedures
+        await executeSqlFile(pool, 'procedures/sp_team_lifecycle.sql');
         await executeSqlFile(pool, 'procedures/sp_book_court.sql');
         await executeSqlFile(pool, 'procedures/sp_slot_holds.sql');
         await executeSqlFile(pool, 'procedures/sp_team_create.sql');

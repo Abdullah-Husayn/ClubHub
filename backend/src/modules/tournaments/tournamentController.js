@@ -12,6 +12,7 @@ import {
     listTournaments,
     recordMatchResult as recordMatchResultInDb,
     registerTeam,
+    removeTeamMember as removeTeamMemberInDb,
     scheduleMatch as scheduleMatchInDb,
     updateTournamentStatus as updateTournamentStatusInDb,
 } from '../../data/tournamentDao.js';
@@ -168,6 +169,7 @@ export async function register(req, res) {
             TOURNAMENT_NOT_FOUND: [404, 'TOURNAMENT_NOT_FOUND', 'Tournament not found.'],
             TOURNAMENT_CLOSED: [409, 'TOURNAMENT_CLOSED', 'Tournament is not open for registration (must be upcoming).'],
             TEAM_NOT_FOUND: [404, 'TEAM_NOT_FOUND', 'Team not found.'],
+            TEAM_SPORT_MISMATCH: [400, 'TEAM_SPORT_MISMATCH', 'Choose a team that matches the tournament sport.'],
             TEAM_ACCESS_DENIED: [403, 'TEAM_ACCESS_DENIED', 'Only the team creator (or a member of a club-seeded team) can register this team.'],
             ALREADY_REGISTERED: [409, 'ALREADY_REGISTERED', 'This team is already registered in this tournament.'],
             TOURNAMENT_FULL: [409, 'TOURNAMENT_FULL', 'Tournament has reached its maximum team limit.'],
@@ -324,16 +326,20 @@ export async function teamDetail(req, res) {
 
 export async function createTeam(req, res) {
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const sportId = Number(req.body?.sportId);
     if (!name || name.length > 100) {
         return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Team name is required and must be at most 100 characters.' });
     }
+    if (!positiveId(sportId)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid sport.' });
     try {
-        const team = await createTeamInDb({ name, memberId: req.user.userId });
+        const team = await createTeamInDb({ name, sportId, memberId: req.user.userId });
         return res.status(201).json({ team });
     } catch (error) {
         const mapped = mapDomainError(error, {
             TEAM_NAME_TAKEN: [409, 'TEAM_NAME_TAKEN', 'That team name is already in use.'],
             MEMBER_NOT_FOUND: [403, 'MEMBER_NOT_FOUND', 'Only member accounts can create teams.'],
+            SPORT_NOT_FOUND: [404, 'SPORT_NOT_FOUND', 'Choose an existing sport.'],
+            SPORT_TEAM_MEMBERSHIP_EXISTS: [409, 'SPORT_TEAM_MEMBERSHIP_EXISTS', 'Leave your current team in this sport before creating or joining another one.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         console.error('Team creation failed:', error.message);
@@ -355,6 +361,7 @@ export async function joinTeam(req, res) {
             ALREADY_TEAM_MEMBER: [409, 'ALREADY_TEAM_MEMBER', 'You already belong to this team.'],
             JOIN_REQUEST_PENDING: [409, 'JOIN_REQUEST_PENDING', 'Your request to join this team is already waiting for the leader.'],
             MEMBER_NOT_FOUND: [403, 'MEMBER_NOT_FOUND', 'Only member accounts can join teams.'],
+            SPORT_TEAM_MEMBERSHIP_EXISTS: [409, 'SPORT_TEAM_MEMBERSHIP_EXISTS', 'Leave your current team in this sport before joining another one.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         console.error('Team join failed:', error.message);
@@ -405,6 +412,7 @@ export async function decideTeamJoinRequest(req, res) {
             TEAM_LEADER_REQUIRED: [403, 'TEAM_LEADER_REQUIRED', 'Only this team’s leader can review join requests.'],
             JOIN_REQUEST_NOT_PENDING: [409, 'JOIN_REQUEST_NOT_PENDING', 'This join request has already been reviewed.'],
             ALREADY_TEAM_MEMBER: [409, 'ALREADY_TEAM_MEMBER', 'This member already belongs to the team.'],
+            SPORT_TEAM_MEMBERSHIP_EXISTS: [409, 'SPORT_TEAM_MEMBERSHIP_EXISTS', 'This member already belongs to a team in this sport.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         console.error('Team join request decision failed:', error.message);
@@ -420,6 +428,16 @@ export async function leaveTeam(req, res) {
         const result = await leaveTeamInDb({ teamId: Number(req.params.teamId), memberId: req.user.userId });
         return res.json(result);
     } catch (error) {
+        const ruleErrors = {
+            51120: [404, 'TEAM_NOT_FOUND', 'Team not found.'],
+            51121: [404, 'NOT_TEAM_MEMBER', 'You are not a member of this team.'],
+            51122: [409, 'LEADER_CANNOT_LEAVE_WITH_MEMBERS', 'Team creator cannot leave while other members remain.'],
+            51123: [409, 'TEAM_HAS_MATCH_HISTORY', 'This team cannot be deleted because it has tournament match history.'],
+        };
+        if (ruleErrors[Number(error.number)]) {
+            const [status, code, message] = ruleErrors[Number(error.number)];
+            return res.status(status).json({ code, message });
+        }
         const mapped = mapDomainError(error, {
             TEAM_NOT_FOUND: [404, 'TEAM_NOT_FOUND', 'Team not found.'],
             NOT_TEAM_MEMBER: [404, 'NOT_TEAM_MEMBER', 'You are not a member of this team.'],
@@ -428,5 +446,29 @@ export async function leaveTeam(req, res) {
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         console.error('Team leave failed:', error.message);
         return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not leave team.' });
+    }
+}
+
+export async function removeTeamMember(req, res) {
+    if (!positiveId(req.params.teamId) || !positiveId(req.params.memberId)) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Team and member IDs must be positive integers.' });
+    }
+    try {
+        const result = await removeTeamMemberInDb({
+            teamId: Number(req.params.teamId),
+            leaderMemberId: req.user.userId,
+            memberId: Number(req.params.memberId),
+        });
+        return res.json(result);
+    } catch (error) {
+        const mapped = mapDomainError(error, {
+            TEAM_NOT_FOUND: [404, 'TEAM_NOT_FOUND', 'Team not found or no longer has a leader.'],
+            TEAM_LEADER_REQUIRED: [403, 'TEAM_LEADER_REQUIRED', 'Only this team’s leader can remove a member.'],
+            NOT_TEAM_MEMBER: [404, 'NOT_TEAM_MEMBER', 'That user is not a member of this team.'],
+            LEADER_CANNOT_BE_REMOVED: [409, 'LEADER_CANNOT_BE_REMOVED', 'The leader cannot remove themselves; use Leave team instead.'],
+        });
+        if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
+        console.error('Team member removal failed:', error.message);
+        return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not remove team member.' });
     }
 }

@@ -1,5 +1,14 @@
 # Tournament admin API
 
+## Admin team
+
+| Method | Path | Role | Purpose |
+| --- | --- | --- | --- |
+| GET | `/api/admin/admins` | Admin | List all administrator accounts for the Admin Team screen |
+| POST | `/api/admin/create-admin` | Admin | Create an administrator account with a temporary password |
+
+Only the original head administrator may use the administrator list and account creation operations.
+
 ## Court maintenance
 
 Admin maintenance routes use `maintenanceDao` and stored procedures under `database/procedures/`.
@@ -7,6 +16,7 @@ Admin maintenance routes use `maintenanceDao` and stored procedures under `datab
 | Method | Path | Purpose |
 | --- | --- | --- |
 | POST | `/api/maintenance/block` | Schedule a court maintenance period and return conflicting bookings |
+| GET | `/api/maintenance/admin` | List upcoming and active maintenance periods for admins in one request |
 | GET | `/api/maintenance/courts/:courtId` | List maintenance periods for a court |
 | PUT | `/api/maintenance/:maintenanceId` | Edit a future scheduled maintenance period and return new conflicts |
 | PATCH | `/api/maintenance/:maintenanceId/active` | Change an active maintenance deadline or return the court early |
@@ -24,6 +34,16 @@ Court status is calculated from the active maintenance window and current confir
 | GET | `/api/admin/notifications` | Admin | List notifications delivered to the admin |
 | PATCH | `/api/admin/notifications/read` | Admin | Mark one notification or all as read |
 
+## Admin wallet
+
+| Method | Path | Role | Purpose |
+| --- | --- | --- | --- |
+| GET | `/api/wallet/admin/history` | Admin | List the administrator's wallet ledger |
+| PATCH | `/api/wallet/admin/history/:transactionId` | Admin | Edit an admin wallet adjustment and reconcile the balance |
+| DELETE | `/api/wallet/admin/history/:transactionId` | Admin | Delete an admin wallet adjustment and reverse its balance effect |
+
+Wallet history changes are limited to `topup` and `withdrawal` entries. A credit cannot be deleted or reduced if doing so would make the balance negative.
+
 ## Account settings
 
 | Method | Path | Role | Purpose |
@@ -38,6 +58,8 @@ Admin tournament routes require an `admin` bearer token and persist through `tou
 | GET | `/api/admin/tournaments` | Load tournament, team, match, and referee workspace data |
 | POST | `/api/admin/tournaments` | Create a tournament |
 | PUT | `/api/admin/tournaments/:tournamentId` | Edit tournament details, status, or winner |
+| DELETE | `/api/admin/tournaments/:tournamentId` | Delete a tournament with its matches and registrations |
+| PATCH | `/api/admin/tournaments/:tournamentId/restore` | Uncancel a tournament and recalculate status from its dates |
 | POST | `/api/admin/tournaments/:tournamentId/matches` | Schedule a match and assign an available referee |
 | PATCH | `/api/admin/tournaments/matches/:matchId/result` | Record a match result |
 | POST | `/api/admin/referees` | Add a referee |
@@ -52,6 +74,7 @@ Member team routes require a `member` bearer token and use `teamDao` plus `datab
 | GET | `/api/teams` | Load team directory, member teams, join requests, and upcoming tournaments |
 | POST | `/api/teams` | Create a team pending admin approval |
 | POST | `/api/teams/:teamId/join` | Request to join an approved team |
+| DELETE | `/api/teams/:teamId/members/me` | Leave a team; leaving as leader deletes the team unless match history prevents it |
 | POST | `/api/teams/join-requests/:requestId/decision` | Team head approves or declines a join request |
 | POST | `/api/member/tournaments/:tournamentId/teams` | Team head enters a full, approved team into a tournament |
 

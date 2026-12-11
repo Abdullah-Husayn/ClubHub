@@ -1,7 +1,7 @@
 import express from 'express';
 import {
     getMemberTeamDashboard, createMemberTeam, requestTeamJoin, decideTeamJoin,
-    getPendingTeams, decideTeamApproval, registerTeamForTournament,
+    getPendingTeams, decideTeamApproval, registerTeamForTournament, leaveMemberTeam,
 } from './teamController.js';
 import { authenticateToken, requireAdmin, requireMember } from '../../middleware/authMiddleware.js';
 
@@ -11,6 +11,7 @@ memberTeamRoutes.get('/', getMemberTeamDashboard);
 memberTeamRoutes.post('/', createMemberTeam);
 memberTeamRoutes.post('/:teamId/join', requestTeamJoin);
 memberTeamRoutes.post('/join-requests/:requestId/decision', decideTeamJoin);
+memberTeamRoutes.delete('/:teamId/members/me', leaveMemberTeam);
 
 export const memberTournamentRoutes = express.Router();
 memberTournamentRoutes.use(authenticateToken, requireMember);

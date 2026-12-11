@@ -756,8 +756,8 @@ BEGIN
     END
 
     DECLARE @end_time TIME = DATEADD(minute, @duration, @start_time);
-    DECLARE @start_datetime DATETIME2 = CAST(@play_date AS DATETIME2) + CAST(@start_time AS DATETIME2);
-    DECLARE @end_datetime DATETIME2 = CAST(@play_date AS DATETIME2) + CAST(@end_time AS DATETIME2);
+    DECLARE @start_datetime DATETIME2 = CAST(CONCAT(@play_date, ' ', @start_time) AS DATETIME2);
+    DECLARE @end_datetime DATETIME2 = CAST(CONCAT(@play_date, ' ', @end_time) AS DATETIME2);
 
     IF EXISTS (
         SELECT 1 FROM dbo.[court_maintenance]
@@ -1100,7 +1100,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_schedule_maintenance
     @admin_id    INT,
     @start_date  DATETIME2,
     @end_date    DATETIME2,
-    @reason      NVARCHAR(255),
+    @reason      NVARCHAR(255)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -1123,6 +1123,19 @@ BEGIN
 
     BEGIN TRANSACTION;
     BEGIN TRY
+        -- Do not allow two active/scheduled maintenance windows to overlap for one court.
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.[court_maintenance] WITH (UPDLOCK, HOLDLOCK)
+            WHERE court_id = @court_id
+              AND status IN ('scheduled', 'in_progress')
+              AND start_date < @end_date
+              AND end_date > @start_date
+        )
+        BEGIN
+            THROW 55004, 'MAINTENANCE_OVERLAP', 1;
+        END
+
         INSERT INTO dbo.[court_maintenance] (
             court_id, admin_id, start_date, end_date, reason, status, scheduled_at
         )

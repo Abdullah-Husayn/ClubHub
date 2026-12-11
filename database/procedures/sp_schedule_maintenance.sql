@@ -46,6 +46,19 @@ BEGIN
     -- 4. Create maintenance record
     BEGIN TRANSACTION;
     BEGIN TRY
+        -- Do not allow two active/scheduled maintenance windows to overlap for one court.
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.[court_maintenance] WITH (UPDLOCK, HOLDLOCK)
+            WHERE court_id = @court_id
+              AND status IN ('scheduled', 'in_progress')
+              AND start_date < @end_date
+              AND end_date > @start_date
+        )
+        BEGIN
+            THROW 55004, 'MAINTENANCE_OVERLAP', 1;
+        END
+
         INSERT INTO dbo.[court_maintenance] (
             court_id,
             admin_id,

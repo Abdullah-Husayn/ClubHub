@@ -123,3 +123,25 @@ export async function getAdminWalletHistoryFromDb(adminId) {
     const result = await pool.request().input('admin_id', sql.Int, adminId).execute('dbo.sp_admin_wallet_history');
     return result.recordset;
 }
+
+export async function editAdminWalletTransactionInDb({ adminId, transactionId, amount, note }) {
+    const pool = await getDbPool();
+    if (!pool) throw new Error('DATABASE_UNAVAILABLE');
+    const result = await pool.request()
+        .input('admin_id', sql.Int, adminId)
+        .input('transaction_id', sql.Int, transactionId)
+        .input('amount', sql.Decimal(10, 2), amount)
+        .input('note', sql.NVarChar(150), note || null)
+        .execute('dbo.sp_admin_wallet_edit');
+    return result.recordset[0];
+}
+
+export async function deleteAdminWalletTransactionInDb({ adminId, transactionId }) {
+    const pool = await getDbPool();
+    if (!pool) throw new Error('DATABASE_UNAVAILABLE');
+    const result = await pool.request()
+        .input('admin_id', sql.Int, adminId)
+        .input('transaction_id', sql.Int, transactionId)
+        .execute('dbo.sp_admin_wallet_delete');
+    return result.recordset[0];
+}

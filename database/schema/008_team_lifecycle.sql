@@ -28,8 +28,9 @@ IF NOT EXISTS(SELECT 1 FROM sys.foreign_keys WHERE name='FK_Team_Sport')
   ALTER TABLE dbo.team ADD CONSTRAINT FK_Team_Sport FOREIGN KEY(sport_id) REFERENCES dbo.sport(sport_id) ON DELETE NO ACTION;
 IF NOT EXISTS(SELECT 1 FROM sys.check_constraints WHERE name='CK_Team_MaxMembers')
   ALTER TABLE dbo.team ADD CONSTRAINT CK_Team_MaxMembers CHECK(max_members BETWEEN 2 AND 50);
-IF NOT EXISTS(SELECT 1 FROM sys.check_constraints WHERE name='CK_Team_Status')
-  ALTER TABLE dbo.team ADD CONSTRAINT CK_Team_Status CHECK(status IN('pending','active','rejected'));
+IF EXISTS(SELECT 1 FROM sys.check_constraints WHERE name='CK_Team_Status')
+  ALTER TABLE dbo.team DROP CONSTRAINT CK_Team_Status;
+ALTER TABLE dbo.team ADD CONSTRAINT CK_Team_Status CHECK(status IN('pending','active','rejected','archived'));
 IF NOT EXISTS(SELECT 1 FROM sys.default_constraints WHERE name='DF_Team_MaxMembers')
   ALTER TABLE dbo.team ADD CONSTRAINT DF_Team_MaxMembers DEFAULT(5) FOR max_members;
 IF NOT EXISTS(SELECT 1 FROM sys.default_constraints WHERE name='DF_Team_Status')

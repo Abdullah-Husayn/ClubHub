@@ -13,11 +13,12 @@
 - `GET /api/teams` — authenticated; list all teams with member counts and whether current user is a member/leader.
 - `GET /api/teams/mine` — member; list teams the authenticated member belongs to.
 - `GET /api/teams/:teamId` — authenticated; get team details and member roster.
-- `POST /api/teams` — member; create a team; creator becomes its leader and first member (`{ "name": "Team Name" }`).
+- `POST /api/teams` — member; create a sport-specific team; creator becomes its leader and first member (`{ "name": "Team Name", "sportId": 1 }`). A member can belong to only one team per sport.
 - `POST /api/teams/:teamId/members` — member; join a club-seeded team directly or receive `202` while a member-created team’s leader reviews the request.
 - `GET /api/teams/:teamId/join-requests` — team leader; list pending requests.
 - `PATCH /api/teams/:teamId/join-requests/:requestId` — team leader; approve or reject a pending request (`{ "decision": "approved" | "rejected" }`).
-- `DELETE /api/teams/:teamId/members/me` — member; leave a team.
+- `DELETE /api/teams/:teamId/members/:memberId` — team leader; remove a non-leader member. Their membership is removed while the team and tournament history remain.
+- `DELETE /api/teams/:teamId/members/me` — member; leave a team. When its leader leaves, all memberships are removed and the team is archived without a leader; the team and tournament history remain saved.
 
 ## Referees
 - `GET /api/referees?sportId=...&availableOnly=true|false` — authenticated; list referees with sport specialization and assignment counts.

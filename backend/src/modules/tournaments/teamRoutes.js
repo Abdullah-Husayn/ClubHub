@@ -8,6 +8,7 @@ import {
     leaveTeam,
     listTeamJoinRequests,
     myTeams,
+    removeTeamMember,
     teamDetail,
 } from './tournamentController.js';
 
@@ -22,5 +23,6 @@ router.get('/:teamId', teamDetail);
 router.post('/', requireMember, createTeam);
 router.post('/:teamId/members', requireMember, joinTeam);
 router.delete('/:teamId/members/me', requireMember, leaveTeam);
+router.delete('/:teamId/members/:memberId', requireMember, removeTeamMember);
 
 export default router;

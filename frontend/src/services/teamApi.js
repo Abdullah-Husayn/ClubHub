@@ -28,5 +28,6 @@ export async function fetchMemberTeams() {
 }
 export const createMemberTeam = (payload) => request("/teams", { method: "POST", body: JSON.stringify(payload) });
 export const requestTeamMembership = (teamId) => request(`/teams/${teamId}/join`, { method: "POST" });
+export const leaveMemberTeam = (teamId) => request(`/teams/${teamId}/members/me`, { method: "DELETE" });
 export const decideJoinRequest = (requestId, decision) => request(`/teams/join-requests/${requestId}/decision`, { method: "POST", body: JSON.stringify({ decision }) });
 export const registerTeamForTournament = (tournamentId, teamId) => request(`/member/tournaments/${tournamentId}/teams`, { method: "POST", body: JSON.stringify({ teamId }) });

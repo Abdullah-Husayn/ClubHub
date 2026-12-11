@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { useRef } from "react";
 import logo from "../../assets/logo.svg";
 import AnimatedBackground from "../../components/AnimatedBackground";
 import TournamentsSection from "./TournamentsSection";
@@ -7,12 +8,14 @@ import DashboardMetric from "../../components/DashboardMetric";
 import DashboardWelcome from "../../components/DashboardWelcome";
 import DashboardSidebar from "../../components/DashboardSidebar";
 import SharedNotificationCenter from "../../components/SharedNotificationCenter";
+import { useConfirm } from "../../components/ConfirmProvider";
 import { updateMyProfile } from "../../services/authApi";
 import {
     fetchAdminProfile,
     fetchPendingCoaches,
     acceptCoach,
     createAdminAccount,
+    fetchAdminTeam,
     fetchSports,
     createSport,
     deleteSport,
@@ -24,12 +27,16 @@ import {
     deleteOrCloseCourt,
     scheduleMaintenance,
     fetchCourtMaintenance,
+    fetchAdminMaintenance,
+    getCachedAdminMaintenance,
     manageActiveCourtMaintenance,
     cancelBookingAsAdmin,
     fetchMembershipPlans,
     fetchAdminWallet,
     fetchAdminWalletHistory,
     adjustAdminWallet,
+    editAdminWalletTransaction,
+    deleteAdminWalletTransaction,
     fetchAdminNotifications,
     markAdminNotificationsRead,
     createMembershipPlan,
@@ -40,6 +47,12 @@ import "../../styles/dashboard-shell.css";
 
 /* ─── Helpers ─────────────────────────────────────────────────── */
 const t = (lang, en, ar) => (lang === "ar" ? ar : en);
+function AdminPagination({ total, page, onChange, lang }) {
+    const pages = Math.ceil(total / 10);
+    if (pages <= 1) return null;
+    const current = Math.min(page, pages);
+    return <div className="adm-modal-actions" aria-label={t(lang, "List pagination", "صفحات القائمة")}><button className="adm-btn adm-btn--light" type="button" disabled={current <= 1} onClick={() => onChange(current - 1)}>{t(lang, "Previous", "السابق")}</button><span>{t(lang, `Page ${current} of ${pages}`, `صفحة ${current} من ${pages}`)}</span><button className="adm-btn adm-btn--light" type="button" disabled={current >= pages} onClick={() => onChange(current + 1)}>{t(lang, "Next", "التالي")}</button></div>;
+}
 
 const SPORT_AR = {
     Football: "كرة القدم",
@@ -172,7 +185,7 @@ function Modal({ title, onClose, children, className = "", closeDisabled = false
 function AlertBanner({ feedback, onDismiss }) {
     if (!feedback) return null;
     return (
-        <div className={`adm-alert adm-alert--${feedback.type || "info"}`} role="alert">
+        <div className={`adm-alert adm-alert--${feedback.type || "info"} adm-alert--toast`} role={feedback.type === "success" ? "status" : "alert"}>
             <span>{feedback.text}</span>
             {onDismiss && (
                 <button type="button" className="adm-alert-close" onClick={onDismiss} aria-label="Dismiss">
@@ -325,39 +338,6 @@ function OverviewSection({
                 </div>
             </div>
 
-            {profile && (
-                <div className="adm-card" style={{ marginTop: "16px" }}>
-                    <div className="adm-card-head">
-                        <div>
-                            <h3 className="adm-card-title">{t(lang, "Your Administrator Account", "بيانات حساب المشرف")}</h3>
-                            <p className="adm-card-sub">
-                                {t(lang, "Authenticated session details from the database.", "بيانات الجلسة الحالية من قاعدة البيانات.")}
-                            </p>
-                        </div>
-                        <span className="adm-badge adm-badge--green">{t(lang, "Active Admin", "مشرف نشط")}</span>
-                    </div>
-                    <div className="adm-stats-grid" style={{ marginBottom: 0 }}>
-                        <div>
-                            <p className="adm-stat-label">{t(lang, "Username", "اسم المستخدم")}</p>
-                            <p style={{ margin: 0, fontWeight: 600 }}>@{profile.username}</p>
-                        </div>
-                        <div>
-                            <p className="adm-stat-label">{t(lang, "Email", "البريد الإلكتروني")}</p>
-                            <p style={{ margin: 0, fontWeight: 600 }}>{profile.email}</p>
-                        </div>
-                        <div>
-                            <p className="adm-stat-label">{t(lang, "Phone", "رقم الهاتف")}</p>
-                            <p style={{ margin: 0, fontWeight: 600 }} dir="ltr">{profile.phone || "—"}</p>
-                        </div>
-                        <div>
-                            <p className="adm-stat-label">{t(lang, "Hire Date / Salary", "تاريخ التعيين / الراتب")}</p>
-                            <p style={{ margin: 0, fontWeight: 600 }}>
-                                {fmtDate(profile.hireDate, lang)} · {fmtMoney(profile.salary || 0)}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     );
 }
@@ -519,9 +499,11 @@ function CoachesSection({ pendingCoaches, onApproveCoach, approvingCoachId, onRe
    SECTION 3: COURTS & SPORTS MANAGEMENT
    ═══════════════════════════════════════════════════════════════ */
 function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
+    const confirm = useConfirm();
     const [search, setSearch] = useState("");
     const [sportFilter, setSportFilter] = useState("all");
     const [statusFilter, setStatusFilter] = useState("all");
+    const [courtPage, setCourtPage] = useState(1);
     const [courtModal, setCourtModal] = useState(null); // { mode: 'add' | 'edit', court?: ... }
     const [slotsModal, setSlotsModal] = useState(null); // { court, date, loading, slots, error }
     const [maintenanceModalCourt, setMaintenanceModalCourt] = useState(null);
@@ -608,7 +590,7 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
             const conflicts = result.conflictingBookings || [];
             setMaintenanceConflicts(conflicts);
             setMaintenanceCreated(true);
-            await onReloadCourts();
+            await Promise.allSettled([onReloadCourts(), fetchAdminMaintenance(1)]);
             showFeedback(conflicts.length ? "warning" : "success", conflicts.length
                 ? t(lang, `Maintenance started. ${conflicts.length} existing booking(s) need review below.`, `بدأت الصيانة. يوجد ${conflicts.length} حجز متعارض يحتاج مراجعتك بالأسفل.`)
                 : t(lang, "Court is now under maintenance.", "الملعب الآن تحت الصيانة."));
@@ -707,6 +689,8 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
             );
         });
     }, [courts, search, sportFilter, statusFilter]);
+    const courtPageCount = Math.max(1, Math.ceil(filteredCourts.length / 10));
+    const visibleCourts = filteredCourts.slice((Math.min(courtPage, courtPageCount) - 1) * 10, Math.min(courtPage, courtPageCount) * 10);
 
     return (
         <div className="adm-section">
@@ -773,8 +757,9 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
                     </button>
                 </div>
             ) : (
+                <>
                 <div className="adm-court-grid">
-                    {filteredCourts.map((court) => {
+                    {visibleCourts.map((court) => {
                         return (
                             <article key={court.court_id} className="adm-court-card">
                                 <div className="adm-court-card-head">
@@ -822,7 +807,8 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
                                             {t(lang, "Edit", "تعديل")}
                                         </button>
                                         <button type="button" className="adm-btn adm-btn--ghost adm-btn--sm" onClick={async () => {
-                                            if (!window.confirm(t(lang, `Remove ${court.name} from bookings?`, `إزالة ${court.name} من الحجوزات؟`))) return;
+                                            const accepted = await confirm({ title: t(lang, "Remove court?", "إزالة الملعب؟"), message: t(lang, `Remove ${court.name} from bookings?`, `إزالة ${court.name} من الحجوزات؟`), confirmLabel: t(lang, "Remove", "إزالة"), cancelLabel: t(lang, "Cancel", "إلغاء"), danger: true });
+                                            if (!accepted) return;
                                             try { await deleteOrCloseCourt(court.court_id); await onReloadCourts(); showFeedback("success", t(lang, "Court removed from active booking.", "تمت إزالة الملعب من الحجوزات.")); }
                                             catch (err) { showFeedback("error", err.message || t(lang, "Could not remove court.", "تعذر إزالة الملعب.")); }
                                         }}>{t(lang, "Remove", "إزالة")}</button>
@@ -832,6 +818,8 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
                         );
                     })}
                 </div>
+                <AdminPagination total={filteredCourts.length} page={courtPage} onChange={setCourtPage} lang={lang} />
+                </>
             )}
 
             {/* Add / Edit Court Modal */}
@@ -1030,6 +1018,8 @@ function SportsSection({ sports, onReload, showFeedback, lang }) {
     const [choice, setChoice] = useState("");
     const [custom, setCustom] = useState("");
     const [saving, setSaving] = useState(false);
+    const [sportToRemove, setSportToRemove] = useState(null);
+    const [removing, setRemoving] = useState(false);
     const options = [["Football", "⚽"], ["Basketball", "🏀"], ["Tennis", "🎾"], ["Volleyball", "🏐"], ["Badminton", "🏸"], ["Padel", "🎾"], ["Squash", "🏸"], ["Futsal", "⚽"], ["Pickleball", "🏓"], ["Table Tennis", "🏓"], ["Racquetball", "🎾"], ["Handball", "🤾"], ["Rugby", "🏉"], ["Cricket", "🏏"], ["Baseball", "⚾"], ["Softball", "🥎"], ["Hockey", "🏑"], ["Ice Hockey", "🏒"], ["Swimming", "🏊"], ["Athletics", "🏃"], ["Gymnastics", "🤸"], ["Boxing", "🥊"], ["Martial Arts", "🥋"], ["Other", "＋"]];
     const existingSportNames = new Set(sports.map((sport) => sport.name.trim().toLowerCase()));
     const availableOptions = options.filter(([name]) => name === "Other" || !existingSportNames.has(name.toLowerCase()));
@@ -1046,6 +1036,21 @@ function SportsSection({ sports, onReload, showFeedback, lang }) {
         catch (error) { showFeedback("error", error.message); }
         finally { setSaving(false); }
     };
+    const confirmRemoveSport = async () => {
+        if (!sportToRemove || removing) return;
+        setRemoving(true);
+        try {
+            await deleteSport(sportToRemove.sport_id);
+            setSportToRemove(null);
+            await onReload();
+            showFeedback("success", t(lang, "Sport removed.", "تمت إزالة الرياضة."));
+        } catch (error) {
+            setSportToRemove(null);
+            showFeedback("error", error.message);
+        } finally {
+            setRemoving(false);
+        }
+    };
     return <div className="adm-section">
         <div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Sports", "الرياضات")}</h2></div></div>
         <form className="adm-card adm-sports-add" onSubmit={add}>
@@ -1053,39 +1058,72 @@ function SportsSection({ sports, onReload, showFeedback, lang }) {
             {choice === "Other" && <label className="adm-form-group"><span>{t(lang, "Sport name", "اسم الرياضة")}</span><input className="adm-input" value={custom} onChange={(event) => setCustom(event.target.value)} maxLength={50} required /></label>}
             <button className="adm-btn adm-btn--primary" type="submit" disabled={saving}>{saving ? t(lang, "Adding…", "جارٍ الإضافة…") : t(lang, "Add sport", "إضافة الرياضة")}</button>
         </form>
-        <div className="adm-sport-admin-grid">{sports.map((sport) => { const visual = SPORT_VISUAL[sport.name] || { mark: "🏅", tint: "#365cf5" }; return <article key={sport.sport_id} className="adm-card adm-sport-admin-card" style={{ "--sport-accent": visual.tint }}><span className="adm-sport-mark" aria-hidden="true">{visual.mark}</span><strong>{sportLabel(sport.name, lang)}</strong><button className="adm-btn adm-btn--ghost adm-btn--sm" type="button" onClick={async () => { if (!window.confirm(t(lang, `Remove ${sport.name}?`, `إزالة ${sport.name}؟`))) return; try { await deleteSport(sport.sport_id); await onReload(); showFeedback("success", t(lang, "Sport removed.", "تمت إزالة الرياضة.")); } catch (error) { showFeedback("error", error.message); } }}>{t(lang, "Remove", "إزالة")}</button></article>; })}</div>
+        <div className="adm-sport-admin-grid">{sports.map((sport) => { const visual = SPORT_VISUAL[sport.name] || { mark: "🏅", tint: "#365cf5" }; return <article key={sport.sport_id} className="adm-card adm-sport-admin-card" style={{ "--sport-accent": visual.tint }}><span className="adm-sport-mark" aria-hidden="true">{visual.mark}</span><strong>{sportLabel(sport.name, lang)}</strong><button className="adm-btn adm-btn--ghost adm-btn--sm" type="button" onClick={() => setSportToRemove(sport)}>{t(lang, "Remove", "إزالة")}</button></article>; })}</div>
+        {sportToRemove && (
+            <div className="adm-modal-overlay" onClick={() => { if (!removing) setSportToRemove(null); }}>
+                <div className="adm-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+                    <div className="adm-modal-header">
+                        <h3 className="adm-modal-title">{t(lang, "Remove Sport?", "إزالة الرياضة؟")}</h3>
+                        <button type="button" className="adm-modal-close" disabled={removing} onClick={() => setSportToRemove(null)} aria-label={t(lang, "Close", "إغلاق")}>✕</button>
+                    </div>
+                    <div className="adm-modal-body">
+                        <p>{t(lang, `Are you sure you want to remove "${sportToRemove.name}"?`, `هل أنت متأكد من إزالة رياضة "${sportLabel(sportToRemove.name, lang)}"؟`)}</p>
+                    </div>
+                    <div className="adm-modal-actions">
+                        <button type="button" className="adm-btn adm-btn--ghost" disabled={removing} onClick={() => setSportToRemove(null)}>{t(lang, "Cancel", "إلغاء")}</button>
+                        <button type="button" className="adm-btn adm-btn--danger" disabled={removing} onClick={confirmRemoveSport}>{removing ? t(lang, "Removing…", "جارٍ الإزالة…") : t(lang, "Confirm Remove", "تأكيد الإزالة")}</button>
+                    </div>
+                </div>
+            </div>
+        )}
     </div>;
 }
 
 /* ═══════════════════════════════════════════════════════════════
    SECTION 4: MAINTENANCE & CONFLICTING BOOKINGS
    ═══════════════════════════════════════════════════════════════ */
-function MaintenanceSection({ courts, showFeedback, lang, onReloadCourts }) {
-    const [records, setRecords] = useState([]);
-    const [loading, setLoading] = useState(true);
+function MaintenanceSection({ showFeedback, lang, onReloadCourts }) {
+    const mounted = useRef(true);
+    const [page, setPage] = useState(1);
+    const [records, setRecords] = useState(() => getCachedAdminMaintenance(1)?.records || []);
+    const [total, setTotal] = useState(() => getCachedAdminMaintenance(1)?.total || 0);
+    const [loading, setLoading] = useState(() => getCachedAdminMaintenance(1) === null);
     const [error, setError] = useState("");
     const [editor, setEditor] = useState(null);
     const [deadlineError, setDeadlineError] = useState("");
     const [busy, setBusy] = useState(null);
-    const refresh = useCallback(async () => {
+    const refresh = useCallback(async ({ silent = false } = {}) => {
+        if (!silent && !getCachedAdminMaintenance(page)) setLoading(true);
         try {
-            const groups = await Promise.all(courts.map((court) => fetchCourtMaintenance(court.court_id)));
-            setRecords(groups.flat().filter((record) => record.status === "in_progress"));
+            const result = await fetchAdminMaintenance(page);
+            setRecords(result.records.filter((record) => ["scheduled", "in_progress"].includes(record.status)));
+            setTotal(result.total);
             setError("");
-        } catch (err) { setError(err.message || t(lang, "Could not load active maintenance.", "تعذر تحميل الصيانة الحالية.")); }
-        finally { setLoading(false); }
-    }, [courts, lang]);
+            setLoading(false);
+        } catch (err) {
+            const retryable = !err.status || (err.status >= 500 && err.code !== "MAINTENANCE_DB_UPDATE_REQUIRED");
+            if (retryable) {
+                setError("");
+                if (!getCachedAdminMaintenance(page)) setLoading(true);
+                window.setTimeout(() => { if (mounted.current) void refresh({ silent: true }); }, 3000);
+            } else {
+                setError(err.message || t(lang, "Could not load active maintenance.", "تعذر تحميل الصيانة الحالية."));
+                setLoading(false);
+            }
+        }
+    }, [lang, page]);
     useEffect(() => {
-        Promise.resolve().then(refresh);
-        const timer = window.setInterval(() => { refresh(); onReloadCourts(); }, 60000);
-        return () => window.clearInterval(timer);
-    }, [refresh, onReloadCourts]);
+        mounted.current = true;
+        void refresh({ silent: getCachedAdminMaintenance(page) !== null });
+        const timer = window.setInterval(() => { void refresh({ silent: true }); void onReloadCourts().catch(() => {}); }, 60000);
+        return () => { mounted.current = false; window.clearInterval(timer); };
+    }, [refresh, onReloadCourts, page]);
     const applyAction = async (record, action, endDate) => {
         setBusy(record.maintenance_id);
         try {
             await manageActiveCourtMaintenance(record.maintenance_id, action, endDate);
             setEditor(null);
-            await refresh();
+            await refresh({ silent: true });
             await onReloadCourts();
             showFeedback("success", action === "return"
                 ? t(lang, "Court returned from maintenance.", "تمت إعادة الملعب من الصيانة.")
@@ -1106,21 +1144,21 @@ function MaintenanceSection({ courts, showFeedback, lang, onReloadCourts }) {
         <div className="adm-section">
             <div className="adm-page-header">
                 <div><h2 className="adm-page-title">{t(lang, "Maintenance", "الصيانة")}</h2>
-                    <p className="adm-page-sub">{t(lang, "Courts here are unavailable until their return time. They reopen automatically when it passes.", "الملاعب هنا متوقفة حتى موعد العودة، وستفتح تلقائيًا عند حلوله.")}</p></div>
-                <button className="adm-btn adm-btn--ghost" type="button" onClick={() => { setLoading(true); refresh(); }}><DashboardIcon name="refresh" size={15} />{t(lang, "Refresh", "تحديث")}</button>
+                    <p className="adm-page-sub">{t(lang, "Upcoming maintenance and courts currently under repair are shown here. Courts reopen automatically when maintenance ends.", "تظهر هنا مواعيد الصيانة القادمة والملاعب التي تخضع للصيانة حالياً. تعود الملاعب للإتاحة تلقائياً عند انتهاء الصيانة.")}</p></div>
+                <button className="adm-btn adm-btn--ghost" type="button" onClick={() => { void refresh({ silent: records.length > 0 }); }}><DashboardIcon name="refresh" size={15} />{t(lang, "Refresh", "تحديث")}</button>
             </div>
             {loading ? <div className="adm-card"><p className="adm-empty">{t(lang, "Loading…", "جارٍ التحميل…")}</p></div>
-                : error ? <div className="adm-card adm-empty-state"><p>{error}</p><button className="adm-btn adm-btn--primary adm-btn--sm" type="button" onClick={() => { setLoading(true); refresh(); }}>{t(lang, "Try again", "حاول مجددًا")}</button></div>
-                    : records.length === 0 ? <div className="adm-card adm-maintenance-empty"><span className="adm-court-empty-icon"><DashboardIcon name="maintenance" size={24} /></span><h3>{t(lang, "No courts under maintenance", "لا توجد ملاعب تحت الصيانة")}</h3><p>{t(lang, "Start maintenance from the court card in Courts.", "ابدأ الصيانة من كارت الملعب في صفحة الملاعب والرياضات.")}</p></div>
-                        : <div className="adm-maintenance-active-list">{records.map((record) => <article key={record.maintenance_id} className="adm-card adm-maintenance-active-card">
-                            <div className="adm-maintenance-active-head"><div><span className="adm-badge adm-badge--amber">{t(lang, "Under maintenance", "تحت الصيانة")}</span><h3>{record.court_name}</h3><p>{record.reason}</p></div>
-                                <div className="adm-maintenance-return-time"><span>{t(lang, "Expected return", "موعد العودة")}</span><strong>{fmtDateTime(record.end_date, lang)}</strong></div></div>
-                            <div className="adm-maintenance-active-meta"><span>{t(lang, "Started", "بدأت")}: {fmtDateTime(record.start_date, lang)}</span></div>
-                            <div className="adm-row-actions">
+                : error ? <div className="adm-card adm-empty-state"><p>{error}</p><button className="adm-btn adm-btn--primary adm-btn--sm" type="button" onClick={() => { void refresh({ silent: records.length > 0 }); }}>{t(lang, "Try again", "حاول مجددًا")}</button></div>
+                    : records.length === 0 ? <div className="adm-card adm-maintenance-empty"><span className="adm-court-empty-icon"><DashboardIcon name="maintenance" size={24} /></span><h3>{t(lang, "No upcoming or active maintenance", "لا توجد صيانة قادمة أو جارية")}</h3><p>{t(lang, "Start maintenance from the court card in Courts.", "ابدأ الصيانة من كارت الملعب في صفحة الملاعب والرياضات.")}</p></div>
+                        : <><div className="adm-maintenance-active-list">{records.map((record) => <article key={record.maintenance_id} className="adm-card adm-maintenance-active-card">
+                            <div className="adm-maintenance-active-head"><div><span className={`adm-badge ${record.status === "in_progress" ? "adm-badge--amber" : "adm-badge--blue"}`}>{record.status === "in_progress" ? t(lang, "Under maintenance", "تحت الصيانة") : t(lang, "Scheduled", "مجدولة")}</span><h3>{record.court_name}</h3><p>{record.reason}</p></div>
+                                <div className="adm-maintenance-return-time"><span>{record.status === "in_progress" ? t(lang, "Expected return", "موعد العودة") : t(lang, "Scheduled period ends", "نهاية موعد الصيانة")}</span><strong>{fmtDateTime(record.end_date, lang)}</strong></div></div>
+                            <div className="adm-maintenance-active-meta"><span>{record.status === "in_progress" ? t(lang, "Started", "بدأت") : t(lang, "Starts", "تبدأ")}: {fmtDateTime(record.start_date, lang)}</span></div>
+                            {record.status === "in_progress" && <div className="adm-row-actions">
                                 <button className="adm-btn adm-btn--ghost adm-btn--sm" type="button" disabled={busy === record.maintenance_id} onClick={() => { const end = new Date(record.end_date); setDeadlineError(""); setEditor({ id: record.maintenance_id, name: record.court_name, date: localDateInput(end), time: `${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}` }); }}>{t(lang, "Change return time", "تعديل موعد العودة")}</button>
                                 <button className="adm-btn adm-btn--primary adm-btn--sm" type="button" disabled={busy === record.maintenance_id} onClick={() => applyAction(record, "return")}>{busy === record.maintenance_id ? t(lang, "Updating…", "جارٍ التحديث…") : t(lang, "Return from maintenance", "إعادة الملعب")}</button>
-                            </div>
-                        </article>)}</div>}
+                            </div>}
+                        </article>)}</div><AdminPagination total={total} page={page} onChange={setPage} lang={lang} /></>}
             {editor && <Modal title={t(lang, `Change return time · ${editor.name}`, `تعديل موعد العودة · ${editor.name}`)} onClose={() => busy === null && setEditor(null)} closeDisabled={busy !== null}>
                 <form className="adm-form" onSubmit={saveDeadline} noValidate><p className="adm-card-sub">{t(lang, "The court stays unavailable until this time.", "سيظل الملعب غير متاح حتى هذا الموعد.")}</p>
                     <div className="adm-maintenance-datetime"><input aria-label={t(lang, "Return date", "تاريخ العودة")} type="date" min={localDateInput()} className={`adm-input ${deadlineError ? "has-error" : ""}`} value={editor.date} onChange={(e) => { setEditor((v) => ({ ...v, date: e.target.value })); setDeadlineError(""); }} />
@@ -1138,6 +1176,19 @@ function AdminsSection({ showFeedback, lang }) {
     const [password, setPassword] = useState("");
     const [errors, setErrors] = useState({});
     const [saving, setSaving] = useState(false);
+    const [admins, setAdmins] = useState([]);
+    const [loadingAdmins, setLoadingAdmins] = useState(true);
+    const [adminsError, setAdminsError] = useState("");
+    const loadAdmins = useCallback(async () => {
+        setLoadingAdmins(true);
+        try {
+            setAdmins(await fetchAdminTeam());
+            setAdminsError("");
+        } catch (error) {
+            setAdminsError(error.message || t(lang, "Could not load the admin team.", "تعذر تحميل فريق المشرفين."));
+        } finally { setLoadingAdmins(false); }
+    }, [lang]);
+    useEffect(() => { void loadAdmins(); }, [loadAdmins]);
 
     const submit = async (event) => {
         event.preventDefault();
@@ -1152,24 +1203,43 @@ function AdminsSection({ showFeedback, lang }) {
             await createAdminAccount({ email: email.trim().toLowerCase(), password, salary: Number(salary) });
             setEmail(""); setPassword(""); setSalary("");
             showFeedback("success", t(lang, "Admin account created. They will complete their profile at first login.", "تم إنشاء حساب المشرف. سيكمل بياناته عند أول تسجيل دخول."));
+            await loadAdmins();
         } catch (error) {
-            setErrors({ email: error.code === "EMAIL_TAKEN" ? t(lang, "This email is already in use.", "هذا البريد مستخدم بالفعل.") : error.message });
+            const message = error.code === "EMAIL_TAKEN"
+                ? t(lang, "This email is already in use.", "هذا البريد مستخدم بالفعل.")
+                : error.code === "ADMIN_DB_PROCEDURE_MISSING"
+                    ? t(lang, "Admin creation is not installed in the database. Run npm run deploy-admin-db from the backend folder, then retry.", "إنشاء المشرفين غير مفعّل في قاعدة البيانات. شغّل npm run deploy-admin-db من مجلد backend ثم أعد المحاولة.")
+                    : error.message;
+            setErrors({ email: message || t(lang, "Could not create the admin account.", "تعذر إنشاء حساب المشرف.") });
         } finally { setSaving(false); }
     };
 
     return <div className="adm-section">
-        <div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Create Administrator", "إضافة مشرف")}</h2></div></div>
+        <div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Admin Team", "فريق المشرفين")}</h2><p className="adm-page-sub">{t(lang, "View administrators and add a new account.", "استعرض المشرفين وأضف حساباً جديداً.")}</p></div><button className="adm-btn adm-btn--ghost" type="button" onClick={() => void loadAdmins()} disabled={loadingAdmins}>{loadingAdmins ? t(lang, "Loading…", "جارٍ التحميل…") : t(lang, "Refresh", "تحديث")}</button></div>
         <div className="adm-card"><form className="adm-form" onSubmit={submit} noValidate>
+            <h3 className="adm-card-title">{t(lang, "Create Administrator", "إضافة مشرف")}</h3>
             <div className="adm-form-row">
                 <div className="adm-form-group"><label htmlFor="adm-email">{t(lang, "Email address", "البريد الإلكتروني")}</label><input id="adm-email" className={`adm-input ${errors.email ? "has-error" : ""}`} type="email" dir="ltr" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />{errors.email && <p className="adm-field-error">{errors.email}</p>}</div>
-                <div className="adm-form-group"><label htmlFor="adm-salary">{t(lang, "Monthly salary (EGP)", "الراتب الشهري (جنيه)")}</label><input id="adm-salary" className={`adm-input ${errors.salary ? "has-error" : ""}`} type="number" min="0" step="0.01" value={salary} onChange={(event) => setSalary(event.target.value)} required />{errors.salary && <p className="adm-field-error">{errors.salary}</p>}</div>
+                <div className="adm-form-group"><label htmlFor="adm-salary">{t(lang, "Monthly salary (EGP)", "الراتب الشهري (جنيه)")}</label><input id="adm-salary" className={`adm-input ${errors.salary ? "has-error" : ""}`} type="number" min="0" max="99999999.99" step="0.01" value={salary} onChange={(event) => setSalary(event.target.value)} required />{errors.salary && <p className="adm-field-error">{errors.salary}</p>}</div>
             </div>
             <div className="adm-form-row"><div className="adm-form-group"><label htmlFor="adm-password">{t(lang, "Temporary password", "كلمة المرور المؤقتة")}</label><input id="adm-password" className={`adm-input ${errors.password ? "has-error" : ""}`} type="password" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required />{errors.password && <p className="adm-field-error">{errors.password}</p>}</div></div>
             <div className="adm-form-actions"><button type="submit" className="adm-btn adm-btn--primary" disabled={saving}>{saving ? t(lang, "Creating…", "جارٍ الإنشاء…") : t(lang, "Create Admin Account", "إنشاء حساب المشرف")}</button></div>
         </form></div>
+        <section className="adm-card">
+            <h3 className="adm-card-title">{t(lang, "All administrators", "جميع المشرفين")}</h3>
+            {adminsError ? <p className="adm-field-error" role="alert">{adminsError}</p>
+                : loadingAdmins ? <p className="adm-empty">{t(lang, "Loading administrators…", "جارٍ تحميل المشرفين…")}</p>
+                    : admins.length === 0 ? <p className="adm-empty">{t(lang, "No administrators found.", "لم يتم العثور على مشرفين.")}</p>
+                        : <div className="adm-table-wrap"><table className="adm-table"><thead><tr>
+                            <th>{t(lang, "Administrator", "المشرف")}</th><th>{t(lang, "Email", "البريد الإلكتروني")}</th><th>{t(lang, "Monthly salary", "الراتب الشهري")}</th><th>{t(lang, "Hire date", "تاريخ التعيين")}</th><th>{t(lang, "Added by", "أضافه")}</th><th>{t(lang, "Account", "الحساب")}</th>
+                        </tr></thead><tbody>{admins.map((admin) => <tr key={admin.user_id}>
+                            <td>{admin.admin_name || t(lang, "Profile pending", "بانتظار استكمال البيانات")}</td><td dir="ltr">{admin.email}</td><td>{fmtMoney(admin.salary)}</td><td>{fmtDate(admin.hire_date, lang)}</td><td>{admin.hired_by_admin_name || (admin.hired_by_admin_id ? t(lang, "Administrator", "مشرف") : t(lang, "Original administrator", "المشرف الأساسي"))}</td><td>{admin.admin_name ? t(lang, "Active", "نشط") : t(lang, "Needs profile setup", "يحتاج استكمال البيانات")}</td>
+                        </tr>)}</tbody></table></div>}
+        </section>
     </div>;
 }
 function MembershipPlansSection({ plans, onReload, showFeedback, lang }) {
+    const confirm = useConfirm();
     const [form, setForm] = useState({ name: "", price: "", durationMonths: "1", discountPercentage: "0" });
     const [saving, setSaving] = useState(false);
     const submit = async (event) => {
@@ -1184,7 +1254,8 @@ function MembershipPlansSection({ plans, onReload, showFeedback, lang }) {
         finally { setSaving(false); }
     };
     const remove = async (plan) => {
-        if (!window.confirm(t(lang, `Remove ${plan.name}?`, `إزالة ${plan.name}؟`))) return;
+        const accepted = await confirm({ title: t(lang, "Remove membership plan?", "إزالة خطة العضوية؟"), message: t(lang, `Remove ${plan.name}?`, `إزالة ${plan.name}؟`), confirmLabel: t(lang, "Remove", "إزالة"), cancelLabel: t(lang, "Cancel", "إلغاء"), danger: true });
+        if (!accepted) return;
         try { await deleteMembershipPlan(plan.plan_id); await onReload(); showFeedback("success", t(lang, "Plan removed.", "تمت إزالة الخطة.")); }
         catch (error) { showFeedback("error", error.message || t(lang, "Could not remove this plan.", "تعذر إزالة الخطة.")); }
     };
@@ -1232,12 +1303,19 @@ function AdminFirstLoginProfile({ lang, onSaved }) {
 }
 
 function AdminWalletSection({ lang }) {
+    const confirm = useConfirm();
     const [wallet, setWallet] = useState({ loading: true, error: "", balance: 0 });
     const [history, setHistory] = useState([]);
     const [amount, setAmount] = useState("");
     const [action, setAction] = useState("add");
     const [note, setNote] = useState("");
     const [saving, setSaving] = useState(false);
+    const [editingTransaction, setEditingTransaction] = useState(null);
+    const [editAmount, setEditAmount] = useState("");
+    const [editNote, setEditNote] = useState("");
+    const [editError, setEditError] = useState("");
+    const [historyError, setHistoryError] = useState("");
+    const [busyTransactionId, setBusyTransactionId] = useState(null);
     const refresh = useCallback(async () => {
         const [balance, rows] = await Promise.all([fetchAdminWallet(), fetchAdminWalletHistory()]);
         setWallet({ loading: false, error: "", balance: Number(balance.walletBalance || 0) });
@@ -1251,10 +1329,37 @@ function AdminWalletSection({ lang }) {
         catch (error) { setWallet((current) => ({ ...current, error: error.message })); }
         finally { setSaving(false); }
     };
+    const startEdit = (row) => {
+        setEditingTransaction(row);
+        setEditAmount(String(row.amount));
+        setEditNote(row.description || "");
+        setEditError("");
+    };
+    const saveEdit = async (event) => {
+        event.preventDefault();
+        setSaving(true);
+        setEditError("");
+        try {
+            await editAdminWalletTransaction(editingTransaction.transaction_id, { amount: Number(editAmount), note: editNote });
+            setEditingTransaction(null);
+            await refresh();
+        } catch (error) { setEditError(error.message); }
+        finally { setSaving(false); }
+    };
+    const removeTransaction = async (row) => {
+        const accepted = await confirm({ title: t(lang, "Delete wallet adjustment?", "حذف تعديل المحفظة؟"), message: t(lang, "Delete this wallet adjustment? The balance will be updated.", "سيتم حذف هذا التعديل وتحديث الرصيد."), confirmLabel: t(lang, "Delete", "حذف"), cancelLabel: t(lang, "Cancel", "إلغاء"), danger: true });
+        if (!accepted) return;
+        setBusyTransactionId(row.transaction_id);
+        setHistoryError("");
+        try { await deleteAdminWalletTransaction(row.transaction_id); await refresh(); }
+        catch (error) { setHistoryError(error.message); }
+        finally { setBusyTransactionId(null); }
+    };
     return <div className="adm-section"><div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Wallet", "???????")}</h2></div></div>
         <section className="adm-card adm-wallet-balance"><span>{t(lang, "Available balance", "?????? ??????")}</span><strong>{wallet.loading ? "…" : fmtMoney(wallet.balance)}</strong>{wallet.error && <p className="adm-field-error">{wallet.error}</p>}</section>
         <form className="adm-card adm-wallet-adjust" onSubmit={submit}><h3>{t(lang, "Manage balance", "????? ??????")}</h3><div className="adm-wallet-adjust-row"><select className="adm-input adm-select" value={action} onChange={(event) => setAction(event.target.value)}><option value="add">{t(lang, "Add money", "????? ?????")}</option><option value="remove">{t(lang, "Remove money", "??? ?????")}</option></select><input className="adm-input" type="number" min="0.01" step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={t(lang, "Amount (EGP)", "?????? (????)")} /><input className="adm-input" value={note} maxLength={150} onChange={(event) => setNote(event.target.value)} placeholder={t(lang, "Note", "??????")} /><button className="adm-btn adm-btn--primary" disabled={saving}>{t(lang, "Save", "???")}</button></div></form>
-        <section className="adm-card adm-wallet-history"><h3>{t(lang, "Wallet history", "??? ???????")}</h3>{history.length ? <div className="adm-table-wrap"><table className="adm-table"><thead><tr><th>{t(lang, "Activity", "???????")}</th><th>{t(lang, "Details", "????????")}</th><th>{t(lang, "Amount", "??????")}</th><th>{t(lang, "Date", "???????")}</th></tr></thead><tbody>{history.map((row) => <tr key={row.transaction_id}><td>{row.type === "topup" ? t(lang, "Added", "?????") : t(lang, "Removed", "???")}</td><td>{row.description || "—"}</td><td>{fmtMoney(row.amount)}</td><td>{fmtDateTime(row.created_at, lang)}</td></tr>)}</tbody></table></div> : <p className="adm-empty">{t(lang, "No wallet activity yet.", "?? ???? ????? ???.")}</p>}</section>
+        <section className="adm-card adm-wallet-history"><h3>{t(lang, "Wallet history", "??? ???????")}</h3>{historyError && <p className="adm-field-error" role="alert">{historyError}</p>}{history.length ? <div className="adm-table-wrap"><table className="adm-table"><thead><tr><th>{t(lang, "Activity", "???????")}</th><th>{t(lang, "Details", "????????")}</th><th>{t(lang, "Amount", "??????")}</th><th>{t(lang, "Date", "???????")}</th><th>{t(lang, "Actions", "????????")}</th></tr></thead><tbody>{history.map((row) => { const editable = ["topup", "withdrawal"].includes(String(row.type).toLowerCase()); return <tr key={row.transaction_id}><td>{row.type === "topup" ? t(lang, "Added", "?????") : row.type === "withdrawal" ? t(lang, "Removed", "???") : row.type}</td><td>{row.description || "—"}</td><td>{fmtMoney(row.amount)}</td><td>{fmtDateTime(row.created_at, lang)}</td><td>{editable ? <div className="adm-wallet-row-actions"><button type="button" className="adm-btn" onClick={() => startEdit(row)}>{t(lang, "Edit", "????")}</button><button type="button" className="adm-btn adm-btn--danger" disabled={busyTransactionId === row.transaction_id} onClick={() => removeTransaction(row)}>{busyTransactionId === row.transaction_id ? "…" : t(lang, "Delete", "???")}</button></div> : "—"}</td></tr>; })}</tbody></table></div> : <p className="adm-empty">{t(lang, "No wallet activity yet.", "?? ???? ????? ???.")}</p>}</section>
+        {editingTransaction && <Modal title={t(lang, "Edit wallet entry", "????? ????? ?????") } onClose={() => !saving && setEditingTransaction(null)} closeDisabled={saving}><form className="adm-form" onSubmit={saveEdit}><label className="adm-form-group">{t(lang, "Amount (EGP)", "?????? (????)")}<input className="adm-input" type="number" min="0.01" max="99999999.99" step="0.01" required value={editAmount} onChange={(event) => setEditAmount(event.target.value)} /></label><label className="adm-form-group">{t(lang, "Note", "??????")}<input className="adm-input" maxLength={150} value={editNote} onChange={(event) => setEditNote(event.target.value)} /></label>{editError && <p className="adm-field-error" role="alert">{editError}</p>}<button className="adm-btn adm-btn--primary" type="submit" disabled={saving}>{saving ? t(lang, "Saving…", "??????…") : t(lang, "Save changes", "??? ????????")}</button></form></Modal>}
     </div>;
 }
 function AdminNotificationsSection({ notifications, onRead, lang }) {
@@ -1805,6 +1910,12 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
     }, []);
 
     useEffect(() => {
+        if (!feedback) return undefined;
+        const timer = window.setTimeout(() => setFeedback(null), 5000);
+        return () => window.clearTimeout(timer);
+    }, [feedback]);
+
+    useEffect(() => {
         if (user?.role !== "admin") return;
         let active = true;
         Promise.allSettled([
@@ -1897,6 +2008,7 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
         `${user?.firstName || ""} ${user?.lastName || ""}`.trim() ||
         user?.username ||
         "Admin";
+    const isHeadAdmin = String(user?.username || user?.user_name || "").toLowerCase() === "headadmin";
     const navItems = [
         { id: "overview", icon: <DashboardIcon name="overview" />, label: t(lang, "Overview", "نظرة عامة") },
         {
@@ -1914,7 +2026,7 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
         { id: "tournaments", icon: <DashboardIcon name="tournaments" />, label: t(lang, "Tournaments", "\u0627\u0644\u0628\u0637\u0648\u0644\u0627\u062a") },
         { id: "admins", icon: <DashboardIcon name="admins" />, label: t(lang, "Admin Team", "إضافة مشرف") },
         { id: "reports", icon: <DashboardIcon name="reports" />, label: t(lang, "Reports", "التقارير") },
-    ];
+    ].filter((item) => item.id !== "admins" || isHeadAdmin);
 
     const renderSection = () => {
         switch (activeSection) {
@@ -1955,10 +2067,10 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
                     />
                 );
             case "sports":
-                return <SportsSection sports={sports} onReload={async () => setSports(await fetchSports())} showFeedback={showFeedback} lang={lang} />;
+                return <SportsSection sports={sports} onReload={async () => { setSports(await fetchSports()); await handleReloadCourts(); }} showFeedback={showFeedback} lang={lang} />;
             case "maintenance":
                 return (
-                    <MaintenanceSection courts={courts} showFeedback={showFeedback} lang={lang} onReloadCourts={handleReloadCourts} />
+                    <MaintenanceSection showFeedback={showFeedback} lang={lang} onReloadCourts={handleReloadCourts} />
                 );
             case "memberships":
                 return <MembershipPlansSection plans={plans} onReload={handleReloadPlans} showFeedback={showFeedback} lang={lang} />;
@@ -1969,7 +2081,7 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
             case "tournaments":
                 return <TournamentsSection lang={lang} sports={sports} courts={courts} showFeedback={showFeedback} />;
             case "admins":
-                return <AdminsSection showFeedback={showFeedback} lang={lang} />;
+                return isHeadAdmin ? <AdminsSection showFeedback={showFeedback} lang={lang} /> : null;
             case "reports":
                 return <ReportsSection courts={courts} plans={plans} lang={lang} />;
             default:

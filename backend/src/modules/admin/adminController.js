@@ -4,7 +4,7 @@ import {
     acceptCoachInDb,
     createAdminInDb,
 } from '../../data/userDao.js';
-import { getAdminNotificationsFromDb, markAdminNotificationsReadInDb } from '../../data/adminDao.js';
+import { getAdminNotificationsFromDb, getAdminTeamFromDb, markAdminNotificationsReadInDb } from '../../data/adminDao.js';
 
 /**
  * ============================================================================
@@ -70,7 +70,7 @@ export async function createAdmin(req, res) {
         const creatorAdminId = req.user.userId;
         const { email, password, salary } = req.body;
 
-        if (!email || !password || salary === undefined || !Number.isFinite(Number(salary)) || Number(salary) < 0) {
+        if (!email || !password || salary === undefined || !Number.isFinite(Number(salary)) || Number(salary) < 0 || Number(salary) > 99999999.99) {
             return res.status(400).json({
                 code: 'VALIDATION_ERROR',
                 message: 'Enter a valid email, password, and non-negative salary.',
@@ -104,7 +104,31 @@ export async function createAdmin(req, res) {
         if (error.code === 'EMAIL_TAKEN') {
             return res.status(409).json({ code: 'EMAIL_TAKEN', message: 'An account with this email already exists.' });
         }
+        if (error.code === 'USERNAME_TAKEN') {
+            return res.status(409).json({ code: 'USERNAME_TAKEN', message: 'That username is already in use.' });
+        }
+        if (error.code === 'UNAUTHORIZED_ADMIN') {
+            return res.status(403).json({ code: 'HEAD_ADMIN_ONLY', message: 'Only the head administrator can create admin accounts.' });
+        }
+        if (error.code === 'ADMIN_DB_PROCEDURE_MISSING') {
+            return res.status(503).json({ code: error.code, message: 'Admin account creation is not installed in the database. Run npm run deploy-admin-db from the backend folder, then retry.' });
+        }
+        if (error.code === 'ADMIN_DB_SETUP_REQUIRED') return res.status(503).json({ code: error.code, message: 'The admin database schema is outdated. Run the database setup, then retry.' });
+        if (error.code === 'INVALID_SALARY') return res.status(400).json({ code: error.code, message: 'Salary must be no greater than EGP 99,999,999.99.' });
         return res.status(500).json({ code: 'SERVER_ERROR', message: 'Failed to create new admin.' });
+    }
+}
+
+export async function getAdminTeam(req, res) {
+    try {
+        const admins = await getAdminTeamFromDb(req.user.userId);
+        return res.json({ count: admins.length, admins });
+    } catch (error) {
+        console.error('Admin team list failed:', error.message);
+        if (Number(error.number) === 51020) return res.status(403).json({ code: 'HEAD_ADMIN_ONLY', message: 'Only the head administrator can view the admin team.' });
+        if (error.code === 'DB_UNAVAILABLE') return res.status(503).json({ code: error.code, message: 'The database is temporarily unavailable.' });
+        if ([207, 208, 2812].includes(error.number)) return res.status(503).json({ code: 'ADMIN_DB_UPDATE_REQUIRED', message: 'The admin list database procedure is not installed. Run the admin database deployment command, then refresh.' });
+        return res.status(503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not load the admin team.' });
     }
 }
 

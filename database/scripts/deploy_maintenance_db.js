@@ -5,6 +5,7 @@ import { getDbPool } from '../../backend/src/config/db.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const sqlFiles = [
+    path.resolve(here, '../procedures/sp_schedule_maintenance.sql'),
     path.resolve(here, '../procedures/sp_get_courts.sql'),
     path.resolve(here, '../procedures/sp_update_court_maintenance.sql'),
     path.resolve(here, '../procedures/sp_manage_active_court_maintenance.sql'),

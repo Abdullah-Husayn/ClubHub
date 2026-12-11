@@ -80,11 +80,11 @@ export async function fetchTeamDetail(teamId) {
     return data.team;
 }
 
-export async function createTeam(name) {
+export async function createTeam(name, sportId) {
     const res = await fetch(`${API_BASE_URL}/teams`, {
         method: "POST",
         headers: getAuthHeaders(),
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({ name, sportId }),
     });
     const data = await handleResponse(res);
     return data.team;
@@ -119,6 +119,14 @@ export async function reviewTeamJoinRequest(teamId, requestId, decision) {
 
 export async function leaveTeam(teamId) {
     const res = await fetch(`${API_BASE_URL}/teams/${teamId}/members/me`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+    });
+    return handleResponse(res);
+}
+
+export async function removeTeamMember(teamId, memberId) {
+    const res = await fetch(`${API_BASE_URL}/teams/${teamId}/members/${memberId}`, {
         method: "DELETE",
         headers: getAuthHeaders(),
     });

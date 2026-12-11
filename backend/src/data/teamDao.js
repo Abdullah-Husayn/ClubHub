@@ -45,6 +45,12 @@ export async function decideJoinRequest({ headMemberId, requestId, decision }) {
     return result.recordset?.[0];
 }
 
+export async function leaveTeam({ memberId, teamId }) {
+    const result = await (await dbRequest()).input('member_id', sql.Int, memberId).input('team_id', sql.Int, teamId)
+        .execute('dbo.sp_member_leave_team');
+    return result.recordset?.[0];
+}
+
 export async function registerTeamForTournament({ memberId, tournamentId, teamId }) {
     const result = await (await dbRequest()).input('member_id', sql.Int, memberId).input('tournament_id', sql.Int, tournamentId)
         .input('team_id', sql.Int, teamId).execute('dbo.sp_member_register_team_tournament');

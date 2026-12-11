@@ -1,6 +1,7 @@
 import {
     scheduleMaintenanceInDb,
     getCourtMaintenanceFromDb,
+    getAdminMaintenanceFromDb,
     updateMaintenanceInDb,
     manageActiveMaintenanceInDb,
 } from '../../data/maintenanceDao.js';
@@ -20,20 +21,26 @@ import {
 export async function blockCourt(req, res) {
     try {
         const adminId = req.user.userId;
-        const { courtId, startDate, endDate, reason } = req.body;
+        const { courtId, startDate, endDate, reason } = req.body || {};
+        const parsedCourtId = Number(courtId);
+        const start = new Date(startDate);
+        const end = new Date(endDate);
 
-        if (!courtId || !startDate || !endDate || !reason) {
+        if (!Number.isInteger(parsedCourtId) || parsedCourtId <= 0 ||
+            !startDate || !endDate || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) ||
+            typeof reason !== 'string' || reason.trim().length < 3 || reason.trim().length > 255) {
             return res.status(400).json({
                 code: 'VALIDATION_ERROR',
-                message: 'courtId, startDate, endDate, and reason are required.',
+                message: 'Choose a court, valid maintenance dates, and a reason between 3 and 255 characters.',
             });
         }
+        if (end <= start) return res.status(400).json({ code: 'INVALID_DATES', message: 'Maintenance must end after it starts.' });
 
         const result = await scheduleMaintenanceInDb({
-            courtId: parseInt(courtId, 10),
+            courtId: parsedCourtId,
             adminId,
-            startDate: new Date(startDate).toISOString(),
-            endDate: new Date(endDate).toISOString(),
+            startDate: start.toISOString(),
+            endDate: end.toISOString(),
             reason: reason.trim(),
         });
 
@@ -44,7 +51,6 @@ export async function blockCourt(req, res) {
             conflictingBookings: result.conflictingBookings,
         });
     } catch (err) {
-        console.error('Maintenance block error:', err.message);
         if (err.code === 'INVALID_DATES') {
             return res.status(400).json({
                 code: 'INVALID_DATES',
@@ -54,7 +60,11 @@ export async function blockCourt(req, res) {
         if (err.code === 'NOT_FOUND') {
             return res.status(404).json({ code: 'NOT_FOUND', message: 'Court not found.' });
         }
-        return res.status(500).json({ code: 'SERVER_ERROR', message: err.message });
+        if (err.code === 'MAINTENANCE_OVERLAP') return res.status(409).json({ code: err.code, message: 'This court already has a maintenance period that overlaps those dates.' });
+        if (err.code === 'MAINTENANCE_DB_UPDATE_REQUIRED') return res.status(503).json({ code: err.code, message: 'Maintenance database procedures are not installed. Run the maintenance database deployment command, then refresh.' });
+        if (err.code === 'DB_UNAVAILABLE') return res.status(503).json({ code: err.code, message: 'The database is temporarily unavailable.' });
+        console.error('Maintenance block error:', err.message);
+        return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not schedule court maintenance.' });
     }
 }
 
@@ -66,7 +76,23 @@ export async function getCourtMaintenance(req, res) {
         return res.status(200).json({ count: records.length, maintenanceRecords: records });
     } catch (err) {
         console.error('Error fetching maintenance:', err.message);
+        if (err.code === 'DB_UNAVAILABLE') return res.status(503).json({ code: err.code, message: 'The database is temporarily unavailable.' });
+        if (err.number === 207 || err.number === 208 || err.number === 2812) return res.status(503).json({ code: 'MAINTENANCE_DB_UPDATE_REQUIRED', message: 'Maintenance database updates are not installed. Run the maintenance database deployment command, then refresh.' });
         return res.status(500).json({ code: 'SERVER_ERROR', message: 'Failed to fetch maintenance history.' });
+    }
+}
+
+export async function getAdminMaintenance(req, res) {
+    try {
+        const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+        const pageSize = 10;
+        const result = await getAdminMaintenanceFromDb({ page, pageSize });
+        return res.json({ count: result.total, maintenanceRecords: result.records, page, pageSize, totalPages: Math.ceil(result.total / pageSize) });
+    } catch (err) {
+        console.error('Admin maintenance list failed:', err.message);
+        if (err.code === 'DB_UNAVAILABLE') return res.status(503).json({ code: err.code, message: 'The database is temporarily unavailable.' });
+        if ([207, 208].includes(err.number)) return res.status(503).json({ code: 'MAINTENANCE_DB_UPDATE_REQUIRED', message: 'Maintenance database updates are not installed. Run the maintenance database deployment command, then refresh.' });
+        return res.status(500).json({ code: 'SERVER_ERROR', message: 'Failed to fetch maintenance.' });
     }
 }
 
@@ -110,6 +136,8 @@ export async function updateCourtMaintenance(req, res) {
         if (err.code === 'INVALID_DETAILS') {
             return res.status(400).json({ code: err.code, message: 'Provide a valid reason.' });
         }
+        if (err.code === 'MAINTENANCE_DB_UPDATE_REQUIRED') return res.status(503).json({ code: err.code, message: 'Maintenance database procedures are not installed. Run the maintenance database deployment command, then refresh.' });
+        if (err.code === 'DB_UNAVAILABLE') return res.status(503).json({ code: err.code, message: 'The database is temporarily unavailable.' });
         console.error('Maintenance update error:', err.message);
         return res.status(500).json({ code: 'SERVER_ERROR', message: 'Failed to update court maintenance.' });
     }
@@ -141,6 +169,8 @@ export async function manageActiveCourtMaintenance(req, res) {
     } catch (err) {
         if (err.code === 'NOT_ACTIVE') return res.status(409).json({ code: err.code, message: 'This maintenance period is no longer active.' });
         if (err.code === 'INVALID_DEADLINE') return res.status(400).json({ code: err.code, message: 'Choose a deadline in the future.' });
+        if (err.code === 'MAINTENANCE_DB_UPDATE_REQUIRED') return res.status(503).json({ code: err.code, message: 'Maintenance database procedures are not installed. Run the maintenance database deployment command, then refresh.' });
+        if (err.code === 'DB_UNAVAILABLE') return res.status(503).json({ code: err.code, message: 'The database is temporarily unavailable.' });
         console.error('Active maintenance update error:', err.message);
         return res.status(500).json({ code: 'SERVER_ERROR', message: 'Failed to update active maintenance.' });
     }

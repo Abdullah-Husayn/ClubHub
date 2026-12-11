@@ -4,6 +4,8 @@ import {
     withdrawCoachWalletInDb,
     adjustAdminWalletInDb,
     getAdminWalletHistoryFromDb,
+    editAdminWalletTransactionInDb,
+    deleteAdminWalletTransactionInDb,
 } from '../../data/walletDao.js';
 
 /**
@@ -53,6 +55,36 @@ export async function adjustAdminWallet(req, res) {
         if (err.number === 51003) return res.status(400).json({ code: 'INSUFFICIENT_BALANCE', message: 'The wallet does not have enough money.' });
         return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not update wallet.' });
     }
+}
+
+function walletHistoryError(err, res) {
+    if (err.number === 51006) return res.status(404).json({ code: 'TRANSACTION_NOT_FOUND', message: 'Wallet transaction was not found.' });
+    if (err.number === 51007) return res.status(409).json({ code: 'TRANSACTION_NOT_EDITABLE', message: 'Only admin wallet adjustments can be changed.' });
+    if (err.number === 51008) return res.status(409).json({ code: 'INSUFFICIENT_BALANCE', message: 'The wallet balance is too low to reverse this transaction.' });
+    if (err.number === 51005) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a valid positive amount.' });
+    return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not update wallet history.' });
+}
+
+export async function editAdminWalletHistory(req, res) {
+    const transactionId = Number(req.params.transactionId);
+    const amount = Number(req.body?.amount);
+    const note = req.body?.note == null ? '' : req.body.note;
+    if (!Number.isInteger(transactionId) || transactionId <= 0 || !Number.isFinite(amount) || amount <= 0 || amount > 99999999.99 || typeof note !== 'string' || note.length > 150)
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a valid amount and note.' });
+    try {
+        const entry = await editAdminWalletTransactionInDb({ adminId: req.user.userId, transactionId, amount, note });
+        return res.status(200).json({ entry, walletBalance: entry.wallet_balance });
+    } catch (err) { return walletHistoryError(err, res); }
+}
+
+export async function deleteAdminWalletHistory(req, res) {
+    const transactionId = Number(req.params.transactionId);
+    if (!Number.isInteger(transactionId) || transactionId <= 0)
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Invalid transaction.' });
+    try {
+        const result = await deleteAdminWalletTransactionInDb({ adminId: req.user.userId, transactionId });
+        return res.status(200).json(result);
+    } catch (err) { return walletHistoryError(err, res); }
 }
 
 // POST /api/wallet/topup - Add funds to wallet (Member/User)

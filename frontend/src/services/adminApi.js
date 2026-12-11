@@ -15,6 +15,7 @@ const API_BASE_URL =
     import.meta.env.VITE_API_BASE_URL ||
     import.meta.env.VITE_API_URL ||
     "http://localhost:4000/api";
+let adminMaintenanceCache = new Map();
 
 function getAuthHeaders() {
     const token =
@@ -64,6 +65,23 @@ export async function fetchAdminWalletHistory() {
 
 export async function adjustAdminWallet({ amount, action, note }) {
     const res = await fetch(`${API_BASE_URL}/wallet/admin/adjust`, { method: "POST", headers: getAuthHeaders(), body: JSON.stringify({ amount, action, note }) });
+    return handleResponse(res);
+}
+
+export async function editAdminWalletTransaction(transactionId, { amount, note }) {
+    const res = await fetch(`${API_BASE_URL}/wallet/admin/history/${transactionId}`, {
+        method: "PATCH",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ amount, note }),
+    });
+    return handleResponse(res);
+}
+
+export async function deleteAdminWalletTransaction(transactionId) {
+    const res = await fetch(`${API_BASE_URL}/wallet/admin/history/${transactionId}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+    });
     return handleResponse(res);
 }
 
@@ -134,6 +152,12 @@ export async function createAdminAccount(adminData) {
         body: JSON.stringify(adminData),
     });
     return handleResponse(res);
+}
+
+export async function fetchAdminTeam() {
+    const res = await fetch(`${API_BASE_URL}/admin/admins`, { headers: getAuthHeaders() });
+    const data = await handleResponse(res);
+    return data.admins || [];
 }
 
 // 4. Sports & Courts Management
@@ -261,7 +285,9 @@ export async function scheduleMaintenance({ courtId, startDate, endDate, reason 
         headers: getAuthHeaders(),
         body: JSON.stringify({ courtId, startDate, endDate, reason }),
     });
-    return handleResponse(res);
+    const data = await handleResponse(res);
+    adminMaintenanceCache = new Map();
+    return data;
 }
 
 export async function fetchCourtMaintenance(courtId) {
@@ -273,13 +299,30 @@ export async function fetchCourtMaintenance(courtId) {
     return data.maintenanceRecords || [];
 }
 
+export async function fetchAdminMaintenance(page = 1) {
+    const res = await fetch(`${API_BASE_URL}/maintenance/admin?page=${page}`, {
+        method: "GET",
+        headers: getAuthHeaders(),
+    });
+    const data = await handleResponse(res);
+    const result = { records: data.maintenanceRecords || [], total: Number(data.count || 0), totalPages: Number(data.totalPages || 0) };
+    adminMaintenanceCache.set(page, result);
+    return result;
+}
+
+export function getCachedAdminMaintenance(page = 1) {
+    return adminMaintenanceCache.get(page) || null;
+}
+
 export async function updateCourtMaintenance(maintenanceId, updates) {
     const res = await fetch(`${API_BASE_URL}/maintenance/${maintenanceId}`, {
         method: "PUT",
         headers: getAuthHeaders(),
         body: JSON.stringify(updates),
     });
-    return handleResponse(res);
+    const data = await handleResponse(res);
+    adminMaintenanceCache = new Map();
+    return data;
 }
 
 export async function manageActiveCourtMaintenance(maintenanceId, action, endDate) {
@@ -288,7 +331,9 @@ export async function manageActiveCourtMaintenance(maintenanceId, action, endDat
         headers: getAuthHeaders(),
         body: JSON.stringify({ action, endDate }),
     });
-    return handleResponse(res);
+    const data = await handleResponse(res);
+    adminMaintenanceCache = new Map();
+    return data;
 }
 
 export async function cancelBookingAsAdmin(bookingId) {
@@ -389,12 +434,37 @@ export async function decideTeamApproval(teamId, decision) {
 }
 
 export async function createTournament(payload) {
-    const res = await fetch(`${API_BASE_URL}/admin/tournaments`, { method: "POST", headers: getAuthHeaders(), body: JSON.stringify(payload) });
+    const body = {
+        name: payload.name?.trim(),
+        sportId: Number(payload.sportId),
+        startDate: payload.startDate,
+        endDate: payload.endDate,
+        format: payload.format,
+        entryFee: Number(payload.entryFee),
+        maxTeams: Number(payload.maxTeams),
+        prize: Number(payload.prize),
+    };
+    const res = await fetch(`${API_BASE_URL}/admin/tournaments`, { method: "POST", headers: getAuthHeaders(), body: JSON.stringify(body) });
     return handleResponse(res);
 }
 
 export async function updateTournament(tournamentId, payload) {
-    const res = await fetch(`${API_BASE_URL}/admin/tournaments/${tournamentId}`, { method: "PUT", headers: getAuthHeaders(), body: JSON.stringify(payload) });
+    const body = { ...payload };
+    if (Object.hasOwn(payload, "sportId")) body.sportId = Number(payload.sportId);
+    if (Object.hasOwn(payload, "entryFee")) body.entryFee = Number(payload.entryFee);
+    if (Object.hasOwn(payload, "maxTeams")) body.maxTeams = Number(payload.maxTeams);
+    if (Object.hasOwn(payload, "prize")) body.prize = Number(payload.prize);
+    const res = await fetch(`${API_BASE_URL}/admin/tournaments/${tournamentId}`, { method: "PUT", headers: getAuthHeaders(), body: JSON.stringify(body) });
+    return handleResponse(res);
+}
+
+export async function deleteTournament(tournamentId) {
+    const res = await fetch(`${API_BASE_URL}/admin/tournaments/${tournamentId}`, { method: "DELETE", headers: getAuthHeaders() });
+    return handleResponse(res);
+}
+
+export async function restoreTournament(tournamentId) {
+    const res = await fetch(`${API_BASE_URL}/admin/tournaments/${tournamentId}/restore`, { method: "PATCH", headers: getAuthHeaders() });
     return handleResponse(res);
 }
 

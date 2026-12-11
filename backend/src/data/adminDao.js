@@ -1,5 +1,14 @@
 import { getDbPool, sql } from '../config/db.js';
 
+export async function getAdminTeamFromDb(requestingAdminId) {
+    const pool = await getDbPool();
+    if (!pool) throw Object.assign(new Error('Database unavailable.'), { code: 'DB_UNAVAILABLE', status: 503 });
+    const result = await pool.request()
+        .input('requesting_admin_id', sql.Int, requestingAdminId)
+        .execute('dbo.sp_admin_list');
+    return result.recordset || [];
+}
+
 export async function getAdminNotificationsFromDb(adminId) {
     const pool = await getDbPool();
     if (!pool) return [];

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useConfirm } from "../../components/ConfirmProvider";
 import DashboardIcon from "../../components/DashboardIcon";
 import {
     createMemberTeam,
@@ -6,6 +7,7 @@ import {
     fetchMemberTeams,
     registerTeamForTournament,
     requestTeamMembership,
+    leaveMemberTeam,
 } from "../../services/teamApi";
 import "../../styles/member-teams.css";
 
@@ -38,6 +40,7 @@ const copy = {
 };
 
 export default function MemberTeamsSection({ lang = "en" }) {
+    const confirm = useConfirm();
     const t = copy[lang] || copy.en;
     const [data, setData] = useState({ availableTeams: [], myTeams: [], incomingRequests: [], outgoingRequests: [], tournaments: [], sports: [] });
     const [loading, setLoading] = useState(true);
@@ -72,6 +75,14 @@ export default function MemberTeamsSection({ lang = "en" }) {
         }
         const created = await act(() => createMemberTeam({ name: form.name.trim(), sportId: Number(form.sportId), maxMembers: Number(form.maxMembers) }), lang === "ar" ? "تم إرسال طلب الفريق إلى الأدمن." : "Your team has been sent to the admin for approval.");
         if (created) setForm({ name: "", sportId: "", maxMembers: "5" });
+    };
+    const leave = async (team) => {
+        const message = team.is_head
+            ? (lang === "ar" ? `مغادرة ${team.name} ستحذف الفريق وتزيل عضوية جميع أعضائه. هل تريد المتابعة؟` : `Leaving ${team.name} will delete the team and remove all members from it. Continue?`)
+            : (lang === "ar" ? `هل تريد مغادرة ${team.name}؟` : `Leave ${team.name}?`);
+        const accepted = await confirm({ title: lang === "ar" ? "تأكيد مغادرة الفريق" : "Confirm leaving team", message, confirmLabel: lang === "ar" ? "مغادرة" : "Leave", cancelLabel: lang === "ar" ? "إلغاء" : "Cancel", danger: true });
+        if (!accepted) return;
+        await act(() => leaveMemberTeam(team.team_id), lang === "ar" ? "تمت مغادرة الفريق." : "You left the team.");
     };
 
     if (loading && !hasLoaded) return <div className="mt-state" role="status">{t.loading}</div>;
@@ -108,7 +119,7 @@ export default function MemberTeamsSection({ lang = "en" }) {
         </article>}
 
         <article className="mt-card"><div className="mt-section-title"><div><h3>{t.myTeams}</h3><p>{lang === "ar" ? "حالة الاعتماد وعدد اللاعبين في كل فريق." : "Approval status and player count for every team you belong to."}</p></div></div>
-            <div className="mt-team-grid">{data.myTeams.map((team) => <div className="mt-team-card" key={team.team_id}><div className="mt-team-top"><span className="mt-team-mark"><DashboardIcon name="teams" /></span><span className={`mt-status mt-status--${team.status}`}>{team.status === "pending" ? t.adminPending : team.status}</span></div><h4>{team.name}</h4><p>{team.sport_name} · {t.head}: {team.head_name}</p><div className="mt-progress-label"><span>{t.roster}</span><strong>{team.member_count}/{team.max_members}</strong></div><div className="mt-progress"><i style={{ width: `${Math.min(100, team.member_count / team.max_members * 100)}%` }} /></div></div>)}
+            <div className="mt-team-grid">{data.myTeams.map((team) => <div className="mt-team-card" key={team.team_id}><div className="mt-team-top"><span className="mt-team-mark"><DashboardIcon name="teams" /></span><span className={`mt-status mt-status--${team.status}`}>{team.status === "pending" ? t.adminPending : team.status}</span></div><h4>{team.name}</h4><p>{team.sport_name} · {t.head}: {team.head_name}</p><div className="mt-progress-label"><span>{t.roster}</span><strong>{team.member_count}/{team.max_members}</strong></div><div className="mt-progress"><i style={{ width: `${Math.min(100, team.member_count / team.max_members * 100)}%` }} /></div><button className="mt-quiet" type="button" disabled={saving} onClick={() => void leave(team)}>{lang === "ar" ? "مغادرة الفريق" : "Leave team"}</button></div>)}
                 {!data.myTeams.length && <p className="mt-empty">{lang === "ar" ? "لم تنضم إلى فريق بعد." : "You are not on a team yet."}</p>}</div>
         </article>
 

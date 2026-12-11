@@ -9,8 +9,11 @@
     "test": "node tests/test_book_court_feature.js",
     "test:auth": "node tests/test_auth_flow.js",
     "setup-db": "node ../database/scripts/setup_db.js",
+    "deploy-feature-db": "node ../database/scripts/deploy_feature_db.js",
     "deploy-tournament-db": "node ../database/scripts/deploy_tournament_db.js",
-    "deploy-maintenance-db": "node ../database/scripts/deploy_maintenance_db.js"
+    "deploy-maintenance-db": "node ../database/scripts/deploy_maintenance_db.js",
+    "deploy-admin-db": "node ../database/scripts/deploy_admin_db.js",
+    "deploy-all-db": "npm run setup-db && npm run deploy-feature-db && npm run deploy-admin-db && npm run deploy-maintenance-db && npm run deploy-tournament-db"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

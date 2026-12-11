@@ -38,7 +38,12 @@ export async function createPlan(req, res) {
         const plan = await createMembershipPlanInDb({ name: name.trim(), price: amount, durationMonths: months, discountPercentage: discount });
         return res.status(201).json({ plan });
     } catch (err) {
-        return res.status(400).json({ code: 'INVALID_PLAN', message: 'Could not create this plan.' });
+        const msg = String(err.message || '');
+        if (err.number === 2627 || err.number === 2601 || msg.includes('UNIQUE KEY') || msg.includes('duplicate key')) {
+            return res.status(409).json({ code: 'DUPLICATE_PLAN', message: 'A membership plan with this name already exists.' });
+        }
+        console.error('Create plan error:', err.message);
+        return res.status(400).json({ code: 'INVALID_PLAN', message: err.message || 'Could not create this plan.' });
     }
 }
 

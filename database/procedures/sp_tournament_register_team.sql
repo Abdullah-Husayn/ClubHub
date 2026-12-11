@@ -47,6 +47,14 @@ BEGIN
         IF @team_name IS NULL
             THROW 51106, 'TEAM_NOT_FOUND', 1;
 
+        IF NOT EXISTS (
+            SELECT 1
+            FROM dbo.[team] tm
+            JOIN dbo.[tournament] tr ON tr.sport_id = tm.sport_id
+            WHERE tm.team_id = @team_id AND tr.tournament_id = @tournament_id
+        )
+            THROW 51108, 'TEAM_SPORT_MISMATCH', 1;
+
         -- Team leader registers their team; for pre-seeded teams (creator NULL), any member of the team may register it
         IF (@team_creator IS NOT NULL AND @team_creator <> @member_id)
            OR (@team_creator IS NULL AND NOT EXISTS (

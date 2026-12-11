@@ -1,6 +1,17 @@
 import express from 'express';
-import { getPendingCoaches, acceptCoach, createAdmin, getAdminNotifications, markAdminNotificationsRead } from './adminController.js';
+import { getPendingCoaches, acceptCoach, createAdmin, getAdminNotifications, getAdminTeam, markAdminNotificationsRead } from './adminController.js';
 import { authenticateToken, requireAdmin } from '../../middleware/authMiddleware.js';
+import { adminTeamRoutes } from '../teams/teamRoutes.js';
+import {
+    addAdminReferee,
+    createTournamentMatch,
+    deleteTournament,
+    getTournamentWorkspace,
+    recordTournamentMatchResult,
+    saveTournament,
+    restoreTournament,
+    updateAdminRefereeAvailability,
+} from './adminTournamentController.js';
 
 const router = express.Router();
 
@@ -23,7 +34,21 @@ router.post('/accept-coach', acceptCoach);
 
 // Add a new Admin through the app
 router.post('/create-admin', createAdmin);
+router.get('/admins', getAdminTeam);
 router.get('/notifications', getAdminNotifications);
 router.patch('/notifications/read', markAdminNotificationsRead);
+
+// Admin tournament workspace. The matching procedures are deployed by
+// `npm run deploy-tournament-db`.
+router.get('/tournaments', getTournamentWorkspace);
+router.post('/tournaments', saveTournament);
+router.put('/tournaments/:tournamentId', saveTournament);
+router.delete('/tournaments/:tournamentId', deleteTournament);
+router.patch('/tournaments/:tournamentId/restore', restoreTournament);
+router.post('/tournaments/:tournamentId/matches', createTournamentMatch);
+router.patch('/tournaments/matches/:matchId/result', recordTournamentMatchResult);
+router.post('/referees', addAdminReferee);
+router.patch('/referees/:refereeId/availability', updateAdminRefereeAvailability);
+router.use('/teams', adminTeamRoutes);
 
 export default router;

@@ -27,8 +27,8 @@ BEGIN
     COUNT(DISTINCT tm.member_id) AS member_count,
     CAST(CASE WHEN t.head_member_id=@member_id THEN 1 ELSE 0 END AS bit) AS is_head
   FROM dbo.team_member mine JOIN dbo.team t ON t.team_id=mine.team_id
-  JOIN dbo.sport s ON s.sport_id=t.sport_id JOIN dbo.member hm ON hm.user_id=t.head_member_id
-  JOIN dbo.[user] h ON h.user_id=hm.user_id LEFT JOIN dbo.team_member tm ON tm.team_id=t.team_id
+  JOIN dbo.sport s ON s.sport_id=t.sport_id LEFT JOIN dbo.member hm ON hm.user_id=t.head_member_id
+  LEFT JOIN dbo.[user] h ON h.user_id=hm.user_id LEFT JOIN dbo.team_member tm ON tm.team_id=t.team_id
   WHERE mine.member_id=@member_id
   GROUP BY t.team_id,t.name,t.sport_id,s.name,t.head_member_id,h.first_name,h.last_name,t.max_members,t.status
   ORDER BY t.name;
@@ -65,6 +65,8 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM dbo.member WHERE user_id=@member_id) THROW 51102,'Only members can create a team.',1;
   IF NOT EXISTS(SELECT 1 FROM dbo.sport WHERE sport_id=@sport_id) THROW 51103,'Choose a valid sport.',1;
   BEGIN TRANSACTION;
+  IF EXISTS(SELECT 1 FROM dbo.team_member tm WITH(UPDLOCK,HOLDLOCK) JOIN dbo.team t ON t.team_id=tm.team_id WHERE tm.member_id=@member_id AND t.sport_id=@sport_id)
+    THROW 51124,'SPORT_TEAM_MEMBERSHIP_EXISTS',1;
   INSERT dbo.team(name,sport_id,head_member_id,max_members,status)
     VALUES(@name,@sport_id,@member_id,@max_members,'pending');
   DECLARE @team_id int=CONVERT(int,SCOPE_IDENTITY());
@@ -72,6 +74,41 @@ BEGIN
   COMMIT;
   SELECT @team_id AS team_id,@name AS name,@sport_id AS sport_id,@member_id AS head_member_id,
     @max_members AS max_members,'pending' AS status,1 AS member_count;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_member_leave_team @member_id int,@team_id int AS
+BEGIN
+  SET NOCOUNT ON; SET XACT_ABORT ON;
+  BEGIN TRANSACTION;
+  BEGIN TRY
+    DECLARE @head_member_id int;
+    DECLARE @team_exists bit=0;
+    -- Older teams created through the tournament workspace use
+    -- created_by_member_id; newer team rows use head_member_id.
+    SELECT @team_exists=1,@head_member_id=COALESCE(head_member_id,created_by_member_id)
+    FROM dbo.team WITH(UPDLOCK,HOLDLOCK) WHERE team_id=@team_id;
+    IF @team_exists=0 THROW 51120,'TEAM_NOT_FOUND',1;
+    IF NOT EXISTS(SELECT 1 FROM dbo.team_member WITH(UPDLOCK,HOLDLOCK) WHERE team_id=@team_id AND member_id=@member_id)
+      THROW 51121,'NOT_TEAM_MEMBER',1;
+
+    IF @head_member_id=@member_id
+    BEGIN
+      DELETE FROM dbo.team_member WHERE team_id=@team_id;
+      UPDATE dbo.team SET head_member_id=NULL,created_by_member_id=NULL,status='archived'
+      WHERE team_id=@team_id;
+    END
+    ELSE
+    BEGIN
+      DELETE FROM dbo.team_member WHERE team_id=@team_id AND member_id=@member_id;
+    END;
+    COMMIT;
+    SELECT @team_id AS team_id,'left' AS status;
+  END TRY
+  BEGIN CATCH
+    IF @@TRANCOUNT>0 ROLLBACK;
+    THROW;
+  END CATCH;
 END;
 GO
 
@@ -103,6 +140,8 @@ BEGIN SET NOCOUNT ON; SET XACT_ABORT ON; BEGIN TRANSACTION;
   IF NOT EXISTS(SELECT 1 FROM dbo.member WHERE user_id=@member_id) THROW 51106,'Only members can request to join a team.',1;
   IF NOT EXISTS(SELECT 1 FROM dbo.team WITH(UPDLOCK,HOLDLOCK) WHERE team_id=@team_id AND status='active') THROW 51107,'Team is not accepting requests.',1;
   IF EXISTS(SELECT 1 FROM dbo.team_member WHERE team_id=@team_id AND member_id=@member_id) THROW 51108,'You are already on this team.',1;
+  IF EXISTS(SELECT 1 FROM dbo.team_member tm JOIN dbo.team current_team ON current_team.team_id=tm.team_id JOIN dbo.team target_team ON target_team.team_id=@team_id WHERE tm.member_id=@member_id AND current_team.sport_id=target_team.sport_id)
+    THROW 51124,'SPORT_TEAM_MEMBERSHIP_EXISTS',1;
   IF (SELECT COUNT(*) FROM dbo.team_member WHERE team_id=@team_id)>=(SELECT max_members FROM dbo.team WHERE team_id=@team_id) THROW 51109,'This team is full.',1;
   IF EXISTS(SELECT 1 FROM dbo.team_join_request WHERE team_id=@team_id AND member_id=@member_id AND status='pending') THROW 51110,'Your request is already waiting for approval.',1;
   INSERT dbo.team_join_request(team_id,member_id) VALUES(@team_id,@member_id);
@@ -125,6 +164,8 @@ BEGIN
   IF @decision='approved'
   BEGIN
     IF (SELECT COUNT(*) FROM dbo.team_member WHERE team_id=@team_id)>=@max_members THROW 51113,'The team is full. The request cannot be approved.',1;
+    IF EXISTS(SELECT 1 FROM dbo.team_member tm JOIN dbo.team current_team ON current_team.team_id=tm.team_id JOIN dbo.team target_team ON target_team.team_id=@team_id WHERE tm.member_id=@request_member_id AND current_team.sport_id=target_team.sport_id)
+      THROW 51124,'SPORT_TEAM_MEMBERSHIP_EXISTS',1;
     INSERT dbo.team_member(team_id,member_id) VALUES(@team_id,@request_member_id);
   END;
   UPDATE dbo.team_join_request SET status=@decision,decided_at=SYSUTCDATETIME(),reviewed_by_member_id=@head_member_id

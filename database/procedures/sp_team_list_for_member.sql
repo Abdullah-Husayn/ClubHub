@@ -14,14 +14,19 @@ BEGIN
         t.team_id,
         t.name,
         t.created_by_member_id,
+        t.sport_id,
+        s.name AS sport_name,
         t.created_at,
-        ISNULL(LTRIM(RTRIM(CONCAT(u.first_name, N' ', u.last_name))), N'Club Seeded') AS leader_name,
+        CASE WHEN t.status = 'archived' AND COALESCE(t.head_member_id, t.created_by_member_id) IS NULL
+             THEN N'No leader'
+             ELSE ISNULL(LTRIM(RTRIM(CONCAT(u.first_name, N' ', u.last_name))), N'Club Seeded') END AS leader_name,
         CONVERT(BIT, CASE WHEN t.created_by_member_id = @member_id THEN 1 ELSE 0 END) AS is_leader,
         CONVERT(BIT, 1) AS is_member,
         (SELECT COUNT(*) FROM dbo.[team_member] tm2 WHERE tm2.team_id = t.team_id) AS member_count
     FROM dbo.[team] t
     JOIN dbo.[team_member] tm ON tm.team_id = t.team_id
     LEFT JOIN dbo.[user] u ON u.user_id = t.created_by_member_id
+    LEFT JOIN dbo.sport s ON s.sport_id = t.sport_id
     WHERE tm.member_id = @member_id
     ORDER BY t.name ASC;
 END;
@@ -37,6 +42,8 @@ BEGIN
         t.team_id,
         t.name,
         t.created_by_member_id,
+        t.sport_id,
+        s.name AS sport_name,
         t.created_at,
         ISNULL(LTRIM(RTRIM(CONCAT(u.first_name, N' ', u.last_name))), N'Club Seeded') AS leader_name,
         CONVERT(BIT, CASE WHEN @member_id IS NOT NULL AND t.created_by_member_id = @member_id THEN 1 ELSE 0 END) AS is_leader,
@@ -50,6 +57,9 @@ BEGIN
         (SELECT COUNT(*) FROM dbo.[team_member] tm2 WHERE tm2.team_id = t.team_id) AS member_count
     FROM dbo.[team] t
     LEFT JOIN dbo.[user] u ON u.user_id = t.created_by_member_id
+    LEFT JOIN dbo.sport s ON s.sport_id = t.sport_id
+    WHERE t.status <> 'archived'
+      AND COALESCE(t.head_member_id, t.created_by_member_id) IS NOT NULL
     ORDER BY t.name ASC;
 END;
 GO
@@ -64,11 +74,16 @@ BEGIN
         t.team_id,
         t.name,
         t.created_by_member_id,
+        t.sport_id,
+        s.name AS sport_name,
         t.created_at,
-        ISNULL(LTRIM(RTRIM(CONCAT(u.first_name, N' ', u.last_name))), N'Club Seeded') AS leader_name,
+        CASE WHEN t.status = 'archived' AND COALESCE(t.head_member_id, t.created_by_member_id) IS NULL
+             THEN N'No leader'
+             ELSE ISNULL(LTRIM(RTRIM(CONCAT(u.first_name, N' ', u.last_name))), N'Club Seeded') END AS leader_name,
         (SELECT COUNT(*) FROM dbo.[team_member] tm2 WHERE tm2.team_id = t.team_id) AS member_count
     FROM dbo.[team] t
     LEFT JOIN dbo.[user] u ON u.user_id = t.created_by_member_id
+    LEFT JOIN dbo.sport s ON s.sport_id = t.sport_id
     WHERE t.team_id = @team_id;
 
     SELECT

@@ -7,7 +7,11 @@ CREATE OR ALTER PROCEDURE dbo.sp_admin_get_tournament_data AS
 BEGIN
   SET NOCOUNT ON;
   SELECT t.tournament_id,t.name,t.sport_id,s.name AS sport_name,t.start_date,t.end_date,t.format,
-    t.entry_fee,t.max_teams,t.prize,t.winner_team_id,w.name AS winner_team_name,t.status,
+    t.entry_fee,t.max_teams,t.prize,t.winner_team_id,w.name AS winner_team_name,
+    CASE WHEN t.status='cancelled' THEN 'cancelled'
+      WHEN CAST(SYSDATETIME() AS date)<t.start_date THEN 'upcoming'
+      WHEN CAST(SYSDATETIME() AS date)>t.end_date THEN 'completed'
+      ELSE 'in_progress' END AS status,
     COALESCE(STRING_AGG(CONVERT(varchar(20),tt.team_id), ','), '') AS registered_team_ids_csv
   FROM dbo.tournament t JOIN dbo.sport s ON s.sport_id=t.sport_id
   LEFT JOIN dbo.team w ON w.team_id=t.winner_team_id
@@ -39,6 +43,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_admin_save_tournament
   @entry_fee decimal(10,2)=NULL,@max_teams int=NULL,@prize decimal(10,2)=NULL,@status varchar(20)=NULL,
   @winner_team_id int=NULL,@set_winner bit=0
 AS BEGIN SET NOCOUNT ON;
+  IF @status IS NOT NULL AND @status<>'cancelled'
+    THROW 51001,'Tournament status is automatic; only cancellation can be set manually.',1;
   IF @tournament_id IS NULL
   BEGIN
     IF @name IS NULL OR @sport_id IS NULL OR @start_date IS NULL OR @end_date IS NULL OR @format IS NULL OR @entry_fee IS NULL OR @max_teams IS NULL OR @prize IS NULL
@@ -64,6 +70,33 @@ AS BEGIN SET NOCOUNT ON;
       THROW 51001,'Team limit cannot be lower than teams already registered.',1;
   END;
   SELECT * FROM dbo.tournament WHERE tournament_id=COALESCE(@tournament_id,SCOPE_IDENTITY());
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_admin_delete_tournament @tournament_id int AS
+BEGIN
+  SET NOCOUNT ON;
+  DELETE FROM dbo.tournament WHERE tournament_id=@tournament_id;
+  IF @@ROWCOUNT=0 THROW 51014,'Tournament not found.',1;
+  SELECT @tournament_id AS tournament_id,CAST(1 AS bit) AS deleted;
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_admin_restore_tournament @tournament_id int AS
+BEGIN
+  SET NOCOUNT ON;
+  UPDATE dbo.tournament
+  SET status=CASE WHEN CAST(SYSDATETIME() AS date)<start_date THEN 'upcoming'
+                  WHEN CAST(SYSDATETIME() AS date)>end_date THEN 'completed'
+                  ELSE 'in_progress' END
+  WHERE tournament_id=@tournament_id AND status='cancelled';
+  IF @@ROWCOUNT=0
+  BEGIN
+    IF NOT EXISTS(SELECT 1 FROM dbo.tournament WHERE tournament_id=@tournament_id)
+      THROW 51014,'Tournament not found.',1;
+    THROW 51016,'Tournament is not cancelled.',1;
+  END;
+  SELECT tournament_id,name,status FROM dbo.tournament WHERE tournament_id=@tournament_id;
 END;
 GO
 

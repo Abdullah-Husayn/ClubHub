@@ -18,14 +18,25 @@ BEGIN
         IF NOT EXISTS (SELECT 1 FROM dbo.[member] WHERE user_id = @member_id)
             THROW 51210, 'MEMBER_NOT_FOUND', 1;
 
-        IF NOT EXISTS (SELECT 1 FROM dbo.[team] WITH (UPDLOCK, HOLDLOCK) WHERE team_id = @team_id)
+        IF NOT EXISTS (SELECT 1 FROM dbo.[team] WITH (UPDLOCK, HOLDLOCK) WHERE team_id = @team_id AND status = 'active')
             THROW 51211, 'TEAM_NOT_FOUND', 1;
 
         IF EXISTS (SELECT 1 FROM dbo.[team_member] WITH (UPDLOCK, HOLDLOCK) WHERE team_id = @team_id AND member_id = @member_id)
             THROW 51212, 'ALREADY_TEAM_MEMBER', 1;
 
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.team_member tm WITH (UPDLOCK, HOLDLOCK)
+            JOIN dbo.[team] current_team ON current_team.team_id = tm.team_id
+            JOIN dbo.[team] target_team ON target_team.team_id = @team_id
+            WHERE tm.member_id = @member_id
+              AND target_team.sport_id IS NOT NULL
+              AND current_team.sport_id = target_team.sport_id
+        )
+            THROW 51220, 'SPORT_TEAM_MEMBERSHIP_EXISTS', 1;
+
         DECLARE @leader_id INT;
-        SELECT @leader_id = created_by_member_id
+        SELECT @leader_id = COALESCE(head_member_id, created_by_member_id)
         FROM dbo.[team] WITH (UPDLOCK, HOLDLOCK)
         WHERE team_id = @team_id;
 
@@ -85,24 +96,73 @@ CREATE OR ALTER PROCEDURE dbo.sp_team_leave
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.[team] WHERE team_id = @team_id)
-        THROW 51211, 'TEAM_NOT_FOUND', 1;
+    BEGIN TRANSACTION;
+    BEGIN TRY
+    DECLARE @creator_id INT;
+    SELECT @creator_id = COALESCE(head_member_id, created_by_member_id)
+    FROM dbo.[team] WITH (UPDLOCK, HOLDLOCK)
+    WHERE team_id = @team_id;
+    IF @@ROWCOUNT = 0 THROW 51211, 'TEAM_NOT_FOUND', 1;
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.[team_member] WHERE team_id = @team_id AND member_id = @member_id)
+    IF NOT EXISTS (SELECT 1 FROM dbo.[team_member] WITH (UPDLOCK, HOLDLOCK) WHERE team_id = @team_id AND member_id = @member_id)
         THROW 51213, 'NOT_TEAM_MEMBER', 1;
 
-    DECLARE @creator_id INT;
-    SELECT @creator_id = created_by_member_id FROM dbo.[team] WHERE team_id = @team_id;
+    IF @creator_id = @member_id
+    BEGIN
+        DELETE FROM dbo.[team_member] WHERE team_id = @team_id;
+        UPDATE dbo.[team]
+        SET created_by_member_id = NULL,
+            head_member_id = NULL,
+            status = 'archived'
+        WHERE team_id = @team_id;
+    END
+    ELSE
+    BEGIN
+        DELETE FROM dbo.[team_member]
+        WHERE team_id = @team_id AND member_id = @member_id;
+    END
 
-    IF @creator_id = @member_id AND EXISTS (
-        SELECT 1 FROM dbo.[team_member] WHERE team_id = @team_id AND member_id <> @member_id
-    )
-        THROW 51214, 'LEADER_CANNOT_LEAVE_WITH_MEMBERS', 1;
-
-    DELETE FROM dbo.[team_member]
-    WHERE team_id = @team_id AND member_id = @member_id;
-
+    COMMIT TRANSACTION;
     SELECT @team_id AS team_id, @member_id AS member_id, 'left' AS status;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
+GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_team_remove_member
+    @team_id INT,
+    @leader_member_id INT,
+    @member_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    BEGIN TRY
+        DECLARE @current_leader_id INT;
+        SELECT @current_leader_id = COALESCE(head_member_id, created_by_member_id)
+        FROM dbo.[team] WITH (UPDLOCK, HOLDLOCK)
+        WHERE team_id = @team_id AND status = 'active';
+        IF @@ROWCOUNT = 0 THROW 51211, 'TEAM_NOT_FOUND', 1;
+        IF @current_leader_id IS NULL OR @current_leader_id <> @leader_member_id
+            THROW 51216, 'TEAM_LEADER_REQUIRED', 1;
+        IF @member_id = @leader_member_id THROW 51222, 'LEADER_CANNOT_BE_REMOVED', 1;
+
+        DELETE FROM dbo.team_member
+        WHERE team_id = @team_id AND member_id = @member_id;
+        IF @@ROWCOUNT = 0 THROW 51213, 'NOT_TEAM_MEMBER', 1;
+
+        COMMIT TRANSACTION;
+        SELECT @team_id AS team_id, @member_id AS member_id, 'removed' AS status;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
 END;
 GO

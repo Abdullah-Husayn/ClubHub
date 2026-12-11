@@ -43,6 +43,10 @@ BEGIN
                       AND m.status = 'scheduled'
                       AND m.start_date > SYSUTCDATETIME()
                 ) THEN 'scheduled'
+                -- Older admin screens persisted this temporary state directly
+                -- on court.status. Treat it as available once its maintenance
+                -- window is no longer active.
+                WHEN c.status = 'maintenance' THEN 'available'
                 ELSE c.status
             END AS status
         FROM dbo.[court] c

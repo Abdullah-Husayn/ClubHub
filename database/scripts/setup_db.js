@@ -77,7 +77,7 @@ async function setupDatabase() {
                 await pool.request().batch(batch);
                 console.log(`  [Batch ${i + 1}/${executableBatches.length}] Executed.`);
             } catch (batchErr) {
-                console.warn(`  [Batch ${i + 1}/${executableBatches.length}] Notice:`, batchErr.message);
+                throw new Error(`Core database batch ${i + 1}/${executableBatches.length} failed: ${batchErr.message}`, { cause: batchErr });
             }
         }
 
@@ -99,6 +99,12 @@ async function setupDatabase() {
             'utf8',
         ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of adminOnboardingMigration) await pool.request().batch(batch);
+
+        for (const sqlFile of ['sp_create_admin.sql', 'sp_admin_list.sql']) {
+            const adminProcedure = fs.readFileSync(path.join(__dirname, '..', 'procedures', sqlFile), 'utf8')
+                .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+            for (const batch of adminProcedure) await pool.request().batch(batch);
+        }
 
         const walletMigration = fs.readFileSync(path.join(__dirname, '..', 'schema', '011_wallet_transactions.sql'), 'utf8')
             .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);

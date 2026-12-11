@@ -15,9 +15,6 @@
 -- Caller: Admin Module (POST /api/admin/create-admin)
 -- ============================================================================
 
-USE clubhub;
-GO
-
 CREATE OR ALTER PROCEDURE dbo.sp_create_admin
     @creator_admin_id  INT,
     @user_name         VARCHAR(50) = NULL,
@@ -32,10 +29,10 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    -- 1. Verify creator is a valid Admin
-    IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @creator_admin_id)
+    -- Only the original head administrator can create additional admins.
+    IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @creator_admin_id AND hired_by_admin_id IS NULL)
     BEGIN
-        THROW 50003, 'UNAUTHORIZED_ADMIN', 1;
+        THROW 50003, 'UNAUTHORIZED_HEAD_ADMIN', 1;
     END
 
     -- 2. Check uniqueness

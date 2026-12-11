@@ -3,6 +3,13 @@ import * as dao from '../../data/teamDao.js';
 const idIsValid = (id) => Number.isInteger(Number(id)) && Number(id) > 0;
 const errorMessage = (error) => {
     const number = Number(error.number);
+    const teamRuleMessages = {
+        51120: [404, 'TEAM_NOT_FOUND', 'Team not found.'],
+        51121: [404, 'NOT_TEAM_MEMBER', 'You are not a member of this team.'],
+        51122: [409, 'LEADER_CANNOT_LEAVE_WITH_MEMBERS', 'The team leader cannot leave while other members remain.'],
+        51123: [409, 'TEAM_HAS_MATCH_HISTORY', 'This team cannot be deleted because it has tournament match history.'],
+    };
+    if (teamRuleMessages[number]) { const [status, code, message] = teamRuleMessages[number]; return { status, code, message }; }
     if (number >= 51101 && number <= 51119) return { status: 409, code: 'TEAM_RULE', message: error.message };
     if (error.code === 'DB_UNAVAILABLE') return { status: 503, code: 'DB_UNAVAILABLE', message: 'The database is temporarily unavailable.' };
     if ([207, 208, 2812].includes(number)) {
@@ -45,6 +52,13 @@ export async function decideTeamJoin(req, res) {
     try {
         const request = await dao.decideJoinRequest({ headMemberId: req.user.userId, requestId: Number(req.params.requestId), decision });
         return res.json({ request });
+    } catch (error) { return sendError(res, error); }
+}
+export async function leaveMemberTeam(req, res) {
+    if (!idIsValid(req.params.teamId)) return badInput(res, 'Choose a valid team.');
+    try {
+        const result = await dao.leaveTeam({ memberId: req.user.userId, teamId: Number(req.params.teamId) });
+        return res.json({ result });
     } catch (error) { return sendError(res, error); }
 }
 export async function getPendingTeams(req, res) {
