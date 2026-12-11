@@ -104,3 +104,22 @@ export async function withdrawCoachWalletInDb({ coachId, amount }) {
 
     return { user_id: coachId, wallet_balance: 200.00 };
 }
+
+export async function adjustAdminWalletInDb({ adminId, amount, action, note }) {
+    const pool = await getDbPool();
+    if (!pool) throw new Error('DATABASE_UNAVAILABLE');
+    const result = await pool.request()
+        .input('admin_id', sql.Int, adminId)
+        .input('amount', sql.Decimal(10, 2), amount)
+        .input('action', sql.VarChar(10), action)
+        .input('note', sql.NVarChar(150), note || null)
+        .execute('dbo.sp_admin_wallet_adjust');
+    return result.recordset[0];
+}
+
+export async function getAdminWalletHistoryFromDb(adminId) {
+    const pool = await getDbPool();
+    if (!pool) return [];
+    const result = await pool.request().input('admin_id', sql.Int, adminId).execute('dbo.sp_admin_wallet_history');
+    return result.recordset;
+}

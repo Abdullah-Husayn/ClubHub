@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 import { useState, useEffect, useCallback } from "react";
+=======
+import { useState } from "react";
+>>>>>>> feature/admin-tournament-management
 import logo from "../../assets/logo.svg";
 import AnimatedBackground from "../../components/AnimatedBackground";
 import MemberTeamsTournaments from "./MemberTeamsTournaments";
@@ -15,6 +19,14 @@ import {
     markMemberNotificationRead,
 } from "../../services/memberApi";
 import "../../styles/member.css";
+import "../../styles/dashboard-shell.css";
+import DashboardIcon from "../../components/DashboardIcon";
+import DashboardMetric from "../../components/DashboardMetric";
+import DashboardWelcome from "../../components/DashboardWelcome";
+import DashboardSidebar from "../../components/DashboardSidebar";
+import SharedNotificationCenter from "../../components/SharedNotificationCenter";
+import MemberTeamsSection from "./MemberTeamsSection";
+import RatingStars from "../../components/RatingStars";
 
 const labels = {
     en: {
@@ -29,8 +41,12 @@ const labels = {
         wallet: "Wallet",
         membership: "Membership",
         training: "Training",
+<<<<<<< HEAD
         teams: "Teams",
         tournaments: "Tournaments",
+=======
+        teams: "Teams & tournaments",
+>>>>>>> feature/admin-tournament-management
         welcome: "Your club at a glance",
         upcoming: "Your next games",
         viewBookings: "View all bookings",
@@ -56,6 +72,7 @@ const labels = {
         walletSub: "Your ClubHub wallet activity.",
         membershipSub: "Your current membership benefits.",
         trainingSub: "Programs picked for your interests.",
+        teamsSub: "Build a squad and compete together.",
         searchSub: "Choose a sport, date, court and available time.",
         allSports: "All sports",
         date: "Play date",
@@ -92,7 +109,11 @@ const labels = {
         programsEmpty: "You are all caught up. Check back for new programs.",
         cancelBooking: "Cancel booking",
         cancelBookingTitle: "Cancel this booking?",
+<<<<<<< HEAD
         cancelBookingPrompt: "You will receive a full refund of",
+=======
+        cancelBookingPrompt: "Refund to your wallet",
+>>>>>>> feature/admin-tournament-management
         confirmCancellation: "Confirm cancellation",
         keepBooking: "Keep booking",
         cancelledStatus: "Cancelled",
@@ -166,7 +187,7 @@ const labels = {
         programsEmpty: "لا توجد برامج جديدة حالياً. تحقق لاحقاً.",
         cancelBooking: "إلغاء الحجز",
         cancelBookingTitle: "هل تريد إلغاء هذا الحجز؟",
-        cancelBookingPrompt: "سيتم إرجاع 50٪ من المبلغ المدفوع إلى محفظتك:",
+        cancelBookingPrompt: "استرداد المبلغ المدفوع إلى المحفظة:",
         confirmCancellation: "تأكيد الإلغاء",
         keepBooking: "الاحتفاظ بالحجز",
         cancelledStatus: "ملغي",
@@ -204,8 +225,12 @@ const labels = {
         wallet: "المحفظة",
         membership: "العضوية",
         training: "التدريب",
+<<<<<<< HEAD
         teams: "الفرق",
         tournaments: "البطولات",
+=======
+        teams: "الفرق والبطولات",
+>>>>>>> feature/admin-tournament-management
         welcome: "جاهز لماتشك الجاي ",
         upcoming: "مبارياتك القادمة",
         viewBookings: "عرض الحجوزات",
@@ -230,6 +255,7 @@ const labels = {
         walletSub: "حركة محفظة ClubHub.",
         membershipSub: "مزايا عضويتك الحالية.",
         trainingSub: "برامج تناسب اهتماماتك.",
+        teamsSub: "كوّن فريقاً وشاركوا في البطولات معاً.",
     },
 };
 
@@ -299,6 +325,7 @@ const allDaySlots = Array.from({ length: 24 }, (_, hour) =>
 const prependMemberNotification = (current, notification) => [
     {
         id: `notice-${Date.now()}-${current.notifications?.length || 0}`,
+        createdAt: new Date().toISOString(),
         ...notification,
         unread: true,
     },
@@ -331,6 +358,7 @@ const canBookDuration = (court, date, startTime, durationHours, bookings) => {
 };
 
 function Icon({ name }) {
+<<<<<<< HEAD
     const paths = {
         overview: (
             <>
@@ -410,6 +438,9 @@ function Icon({ name }) {
             {paths[name]}
         </svg>
     );
+=======
+    return <DashboardIcon name={name} />;
+>>>>>>> feature/admin-tournament-management
 }
 
 function BookingRow({
@@ -512,6 +543,7 @@ export default function MemberDashboard({
     onToggleLang,
     darkMode,
     onToggleDark,
+    onUserUpdated,
 }) {
     const [section, setSection] = useState("overview");
     const [menuOpen, setMenuOpen] = useState(false);
@@ -559,7 +591,10 @@ export default function MemberDashboard({
         "membership",
         "training",
         "teams",
+<<<<<<< HEAD
         "tournaments",
+=======
+>>>>>>> feature/admin-tournament-management
         "ratings",
         "notifications",
     ];
@@ -571,6 +606,7 @@ export default function MemberDashboard({
         wallet: t.walletSub,
         membership: t.membershipSub,
         training: t.trainingSub,
+<<<<<<< HEAD
         teams: say(
             "Create a team or join teammates for tournaments.",
             "أنشئ فريقاً أو انضم لزملائك للمشاركة في البطولات.",
@@ -579,6 +615,9 @@ export default function MemberDashboard({
             "Explore club tournaments, register your team, and view match schedules.",
             "استكشف بطولات النادي وسجل فريقك وشاهد جداول المباريات.",
         ),
+=======
+        teams: t.teamsSub,
+>>>>>>> feature/admin-tournament-management
         ratings: say(
             "Rate the coaches who helped you improve.",
             "قيّم المدربين الذين ساعدوك على التطور.",
@@ -662,7 +701,42 @@ export default function MemberDashboard({
             setBusyAction(false);
         }
     };
+<<<<<<< HEAD
 
+=======
+    const cancelBooking = (booking) => {
+        if (booking.status !== "confirmed") return;
+        const refundAmount = Math.round(Number(booking.amountPaid) * 100) / 100;
+        saveMemberData((current) => ({
+            ...current,
+            walletBalance: current.walletBalance + refundAmount,
+            upcomingBookings: current.upcomingBookings.map((item) =>
+                item.id === booking.id
+                    ? { ...item, status: "cancelled", refundAmount }
+                    : item,
+            ),
+            transactions: [
+                {
+                    id: `tx-${data.transactions.length + 1}`,
+                    type: "booking-refund",
+                    amount: refundAmount,
+                    date: localDateValue(),
+                    description: `${say("Booking refund", "استرداد 50٪ من الحجز")} · ${booking.courtName}`,
+                },
+                ...current.transactions,
+            ],
+            notifications: prependMemberNotification(current, {
+                title: "Booking cancelled",
+                titleAr: "تم إلغاء الحجز",
+                detail: `${booking.courtName} · EGP ${refundAmount.toFixed(2)} refund added to your wallet.`,
+                detailAr: `تم إلغاء حجز ${booking.courtName} وإضافة استرداد بقيمة ${money(refundAmount)} إلى محفظتك.`,
+            }),
+        }));
+        setBookingToCancel(null);
+        showFeedback("success", t.cancellationSuccess);
+    };
+    const showFeedback = (type, text) => setFeedback({ type, text });
+>>>>>>> feature/admin-tournament-management
     const activeMembership = data.activeMembership;
     const enrolledPrograms = data.trainingPrograms.filter((program) =>
         data.enrolledPrograms.includes(program.id),
@@ -922,6 +996,7 @@ export default function MemberDashboard({
     };
 
     const renderContent = () => {
+<<<<<<< HEAD
         if (section === "teams" || section === "tournaments") {
             return <MemberTeamsTournaments mode={section} lang={lang} />;
         }
@@ -1019,6 +1094,15 @@ export default function MemberDashboard({
                 </section>
             );
         if (section === "courtSearch")
+=======
+        if (section === "teams") return <MemberTeamsSection lang={lang} />;
+        if (section === "notifications") {
+            const items = (data.notifications || []).map((item) => ({ id: item.id, title: lang === "ar" ? item.titleAr || item.title : item.title, body: lang === "ar" ? item.detailAr || item.detail : item.detail, date: item.createdAt || item.sentAt, read: !item.unread }));
+            const markOne = (id) => saveMemberData((current) => ({ ...current, notifications: (current.notifications || []).map((item) => item.id === id ? { ...item, unread: false } : item) }));
+            const markAll = () => saveMemberData((current) => ({ ...current, notifications: (current.notifications || []).map((item) => ({ ...item, unread: false })) }));
+            return <SharedNotificationCenter lang={lang} items={items} onRead={markOne} onReadAll={markAll} />;
+        }        if (section === "courtSearch")
+>>>>>>> feature/admin-tournament-management
             return (
                 <section className="member-panel member-feature-panel">
                     <div className="member-panel-heading">
@@ -1703,12 +1787,10 @@ export default function MemberDashboard({
                                         </div>
                                         {existing && editingRatingCoachId !== coach.id ? (
                                             <div className="member-rating-submitted">
-                                                <strong>
-                                                    {"★".repeat(existing.score)}
-                                                    {"☆".repeat(
-                                                        5 - existing.score,
-                                                    )}
-                                                </strong>
+                                                <RatingStars
+                                                    value={existing.score}
+                                                    label={say(`${existing.score} out of 5`, `${existing.score} \u0645\u0646 \u0665`)}
+                                                />
                                                 <p>“{existing.comment}”</p>
                                                 <small>{t.alreadyRated}</small>
                                                 <button
@@ -1737,39 +1819,18 @@ export default function MemberDashboard({
                                             >
                                                 <label>
                                                     {t.rating}
-                                                    <select
-                                                        value={value.score}
-                                                        onChange={(event) =>
-                                                            setRatingValues(
-                                                                (current) => ({
-                                                                    ...current,
-                                                                    [coach.id]:
-                                                                        {
-                                                                            ...value,
-                                                                            score: event
-                                                                                .target
-                                                                                .value,
-                                                                        },
-                                                                }),
-                                                            )
+                                                    <RatingStars
+                                                        interactive
+                                                        value={Number(value.score)}
+                                                        label={t.rating}
+                                                        getStarLabel={(star) => say(`${star} out of 5`, `${star} \u0645\u0646 \u0665`)}
+                                                        onChange={(score) =>
+                                                            setRatingValues((current) => ({
+                                                                ...current,
+                                                                [coach.id]: { ...value, score: String(score) },
+                                                            }))
                                                         }
-                                                    >
-                                                        {[5, 4, 3, 2, 1].map(
-                                                            (score) => (
-                                                                <option
-                                                                    key={score}
-                                                                    value={
-                                                                        score
-                                                                    }
-                                                                >
-                                                                    {score}{" "}
-                                                                    {"★".repeat(
-                                                                        score,
-                                                                    )}
-                                                                </option>
-                                                            ),
-                                                        )}
-                                                    </select>
+                                                    />
                                                 </label>
                                                 <label>
                                                     {t.comment}
@@ -1832,80 +1893,40 @@ export default function MemberDashboard({
             );
         return (
             <>
-                <section className="member-welcome">
-                    <div>
-                        <span className="member-eyebrow">{t.overview}</span>
-                        <h1>
-                            {lang === "ar" ? (
-                                <>اهلا بيك يا {firstName}</>
-                            ) : (
-                                <>Welcome back, {firstName}</>
-                            )}
-                        </h1>
-                        <p>{t.overviewSub}</p>
-                        <button
-                            className="member-button member-button--light"
-                            onClick={() => setSection("bookings")}
-                        >
-                            {t.book}
-                            <span aria-hidden="true"> ↗</span>
-                        </button>
-                    </div>
-                    <div className="member-welcome-art" aria-hidden="true">
-                        <span>🏸</span>
-                        <i />
-                        <b />
-                    </div>
-                </section>
+                <DashboardWelcome
+                    eyebrow={t.overview}
+                    title={say(`Welcome back, ${firstName}`, `\u0645\u0631\u062d\u0628\u0627\u064b \u0628\u0639\u0648\u062f\u062a\u0643 \u064a\u0627 ${firstName}`)}
+                    description={t.overviewSub}
+                    actions={[{ label: t.book, onClick: () => setSection("bookings") }]}
+                />
                 <FeedbackMessage
                     feedback={feedback}
                     onClose={() => setFeedback(null)}
                     lang={lang}
                 />
                 <section className="member-stat-grid" aria-label={t.overview}>
-                    <article className="member-stat-card">
-                        <span className="member-stat-icon member-stat-icon--green">
-                            <Icon name="wallet" />
-                        </span>
-                        <span className="member-eyebrow">{t.balance}</span>
-                        <strong>{money(data.walletBalance)}</strong>
-                        <button onClick={() => setSection("wallet")}>
-                            {lang === "ar"
-                                ? "تفاصيل المحفظة"
-                                : "Wallet details"}{" "}
-                            →
-                        </button>
-                    </article>
-                    <article className="member-stat-card">
-                        <span className="member-stat-icon member-stat-icon--amber">
-                            <Icon name="membership" />
-                        </span>
-                        <span className="member-eyebrow">{t.activePlan}</span>
-                        <strong className="member-stat-plan">
-                            {activeMembership?.name || t.noActivePlan}
-                        </strong>
-                        <button onClick={() => setSection("membership")}>
-                            {activeMembership?.discountPercent || 0}%{" "}
-                            {t.discount} →
-                        </button>
-                    </article>
-                    <article className="member-stat-card">
-                        <span className="member-stat-icon member-stat-icon--blue">
-                            <Icon name="bookings" />
-                        </span>
-                        <span className="member-eyebrow">{t.upcoming}</span>
-                        <strong>
-                            {data.upcomingBookings
-                                .filter(
-                                    (booking) => booking.status === "confirmed",
-                                )
-                                .length.toString()
-                                .padStart(2, "0")}
-                        </strong>
-                        <button onClick={() => setSection("bookings")}>
-                            {t.viewBookings} →
-                        </button>
-                    </article>
+                    <DashboardMetric
+                        icon="wallet"
+                        label={t.balance}
+                        value={money(data.walletBalance)}
+                        actionLabel={say("Wallet details", "\u062a\u0641\u0627\u0635\u064a\u0644 \u0627\u0644\u0645\u062d\u0641\u0638\u0629")}
+                        onClick={() => setSection("wallet")}
+                    />
+                    <DashboardMetric
+                        icon="membership"
+                        label={t.activePlan}
+                        value={activeMembership?.name || t.noActivePlan}
+                        sub={`${activeMembership?.discountPercent || 0}% ${t.discount}`}
+                        actionLabel={say("View membership", "\u0639\u0631\u0636 \u0627\u0644\u0639\u0636\u0648\u064a\u0629")}
+                        onClick={() => setSection("membership")}
+                    />
+                    <DashboardMetric
+                        icon="bookings"
+                        label={t.upcoming}
+                        value={data.upcomingBookings.filter((booking) => booking.status === "confirmed").length.toString().padStart(2, "0")}
+                        actionLabel={t.viewBookings}
+                        onClick={() => setSection("bookings")}
+                    />
                 </section>
                 <div className="member-content-grid">
                     <section className="member-panel">
@@ -2011,115 +2032,29 @@ export default function MemberDashboard({
     };
 
     return (
-        <div className="member-app" dir={isRtl ? "rtl" : "ltr"}>
+        <div className="member-app dashboard-shell" dir={isRtl ? "rtl" : "ltr"}>
             <AnimatedBackground />
-            {menuOpen && (
-                <button
-                    className="member-sidebar-scrim"
-                    aria-label="Close navigation"
-                    onClick={() => setMenuOpen(false)}
-                />
-            )}
-            <aside
-                className={`member-sidebar ${menuOpen ? "member-sidebar--open" : ""}`}
-            >
-                <div className="member-brand">
-                    <img src={logo} alt="" />
-                    <strong>ClubHub</strong>
-                </div>
-                <div className="member-user">
-                    <span className="member-avatar">
-                        {displayName
-                            .split(" ")
-                            .map((part) => part[0])
-                            .slice(0, 2)
-                            .join("")
-                            .toUpperCase()}
-                    </span>
-                    <span>
-                        <strong>{displayName}</strong>
-                        <small>{t.member}</small>
-                    </span>
-                </div>
-                <span className="member-nav-label">
-                    {lang === "ar" ? "القائمة" : "MENU"}
-                </span>
-                <nav
-                    className="member-nav"
-                    aria-label={
-                        lang === "ar" ? "تنقل العضو" : "Member navigation"
-                    }
-                >
-                    {nav.map((item) => (
-                        <button
-                            key={item}
-                            className={`member-nav-item ${section === item ? "member-nav-item--active" : ""}`}
-                            onClick={() => {
-                                setSection(item);
-                                setMenuOpen(false);
-                            }}
-                        >
-                            <Icon name={item} />
-                            <span>{t[item]}</span>
-                            {item === "notifications" &&
-                                unreadNotificationCount > 0 && (
-                                    <span className="member-nav-badge">
-                                        {unreadNotificationCount}
-                                    </span>
-                                )}
-                        </button>
-                    ))}
-                </nav>
-                <div className="member-sidebar-bottom">
-                    <div className="member-utility-controls">
-                        <button onClick={onToggleLang}>
-                            <span>◎</span>
-                            {lang === "en" ? "العربية" : "English"}
-                        </button>
-                        <button onClick={onToggleDark}>
-                            <span>{darkMode ? "☼" : "☾"}</span>
-                            {darkMode
-                                ? lang === "ar"
-                                    ? "الوضع الفاتح"
-                                    : "Light mode"
-                                : lang === "ar"
-                                  ? "الوضع الداكن"
-                                  : "Dark mode"}
-                        </button>
-                    </div>
-                    <button className="member-logout" onClick={onLogout}>
-                        <span>↪</span>
-                        {t.signOut}
-                    </button>
-                </div>
-            </aside>
+            <DashboardSidebar
+                role="member" roleLabel={t.member} displayName={displayName}
+                items={nav.map((id) => ({ id, label: t[id], icon: <Icon name={id} />, badge: id === "notifications" ? unreadNotificationCount : 0 }))}
+                activeId={section} open={menuOpen} lang={lang}
+                onNavigate={setSection} onToggleLang={onToggleLang} darkMode={darkMode}
+                onToggleDark={onToggleDark} onLogout={onLogout} onClose={() => setMenuOpen(false)}
+                onUserUpdated={onUserUpdated}
+            />
             <div className="member-main-wrap">
                 <header className="member-topbar">
-                    <button
-                        className="member-menu-toggle"
-                        onClick={() => setMenuOpen(true)}
-                        aria-label="Open navigation"
-                    >
-                        ☰
-                    </button>
-                    <div className="member-breadcrumb">
-                        <span>ClubHub</span>
-                        <b>/</b>
-                        <strong>{t[section]}</strong>
+                    <button className="member-menu-toggle" onClick={() => setMenuOpen(true)} aria-label={lang === "ar" ? "\u0641\u062a\u062d \u0627\u0644\u0642\u0627\u0626\u0645\u0629" : "Open navigation"}><DashboardIcon name="menu" /></button>
+                    <div className="member-brand member-topbar-brand">
+                        <img src={logo} alt="" />
+                        <strong>ClubHub</strong>
                     </div>
                     <div className="member-topbar-actions">
-                        <button
-                            className="member-notification-button"
-                            aria-label={t.notifications}
-                            onClick={() => {
-                                setSection("notifications");
-                                setMenuOpen(false);
-                            }}
-                        >
+                        <button className="member-header-control" onClick={onToggleLang} aria-label={lang === "en" ? "Change language to Arabic" : "Change language to English"}>{lang === "en" ? "AR" : "EN"}</button>
+                        <button className="member-header-control" onClick={onToggleDark} aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}>{darkMode ? "\u263C" : "\u263E"}</button>
+                        <button className="member-notification-button" aria-label={t.notifications} onClick={() => { setSection("notifications"); setMenuOpen(false); }}>
                             <Icon name="notifications" />
-                            {unreadNotificationCount > 0 && (
-                                <i aria-label={`${unreadNotificationCount} ${t.unread}`} />
-                            )}
+                            {unreadNotificationCount > 0 && <i aria-label={`${unreadNotificationCount} ${t.unread}`} />}
                         </button>
                     </div>
                 </header>

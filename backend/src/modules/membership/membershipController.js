@@ -3,6 +3,8 @@ import {
     subscribeMembershipInDb,
     getActiveMembershipFromDb,
     cancelMembershipInDb,
+    createMembershipPlanInDb,
+    removeMembershipPlanFromDb,
 } from '../../data/membershipDao.js';
 
 /**
@@ -23,6 +25,33 @@ export async function getPlans(req, res) {
     } catch (err) {
         console.error('Error fetching plans:', err.message);
         return res.status(500).json({ code: 'SERVER_ERROR', message: 'Failed to fetch membership plans.' });
+    }
+}
+
+export async function createPlan(req, res) {
+    const { name, price, durationMonths, discountPercentage } = req.body;
+    const amount = Number(price), months = Number(durationMonths), discount = Number(discountPercentage);
+    if (!name?.trim() || name.trim().length > 100 || !Number.isFinite(amount) || amount < 0 || !Number.isInteger(months) || months < 1 || !Number.isFinite(discount) || discount < 0 || discount > 100) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a plan name, price, duration, and discount.' });
+    }
+    try {
+        const plan = await createMembershipPlanInDb({ name: name.trim(), price: amount, durationMonths: months, discountPercentage: discount });
+        return res.status(201).json({ plan });
+    } catch (err) {
+        return res.status(400).json({ code: 'INVALID_PLAN', message: 'Could not create this plan.' });
+    }
+}
+
+export async function removePlan(req, res) {
+    const planId = Number(req.params.planId);
+    if (!Number.isInteger(planId) || planId <= 0) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid plan.' });
+    try {
+        const removed = await removeMembershipPlanFromDb(planId);
+        if (!removed) return res.status(404).json({ code: 'NOT_FOUND', message: 'Membership plan not found.' });
+        return res.status(200).json({ removed: true });
+    } catch (err) {
+        if (err.message.includes('PLAN_IN_USE')) return res.status(409).json({ code: 'PLAN_IN_USE', message: 'This plan has subscriptions and cannot be removed.' });
+        return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not remove this plan.' });
     }
 }
 

@@ -1,6 +1,7 @@
 import express from 'express';
 import { getBalance, topUp, withdraw } from './walletController.js';
-import { authenticateToken, requireCoach } from '../../middleware/authMiddleware.js';
+import { authenticateToken, requireCoach, requireAdmin, requireMember } from '../../middleware/authMiddleware.js';
+import { adjustAdminWallet, getAdminWalletHistory } from './walletController.js';
 
 const router = express.Router();
 
@@ -16,9 +17,11 @@ router.use(authenticateToken);
 
 // View balance (Any authenticated user)
 router.get('/balance', getBalance);
+router.get('/admin/history', requireAdmin, getAdminWalletHistory);
+router.post('/admin/adjust', requireAdmin, adjustAdminWallet);
 
 // Top up balance (Any authenticated user / member)
-router.post('/topup', topUp);
+router.post('/topup', requireMember, topUp);
 
 // Withdraw funds (Coach only)
 router.post('/withdraw', requireCoach, withdraw);

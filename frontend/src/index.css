@@ -3,28 +3,30 @@
 /* ── Light mode (default) ───────────────────────────────────────── */
 :root {
   /* Page & Card Surfaces */
-  --bg-page: #f4f7f5;
+  --bg-page: #f3f6fc;
   --bg-card: #ffffff;
-  --bg-input: #ffffff;
-  --bg-input-disabled: #f9fafb;
+  --bg-input: #f8faff;
+  --bg-input-disabled: #e8edf7;
 
   /* Brand & Action Colors */
-  --color-primary: #15803d;
-  --color-primary-hover: #166534;
-  --color-primary-disabled: #86efac;
+  --color-primary: #365cf5;
+  --color-primary-hover: #2448d8;
+  --color-primary-disabled: #a9b8f5;
   --color-primary-text: #ffffff;
+  --color-accent: #c7f464;
+  --color-accent-ink: #17221a;
 
   /* Text Colors */
-  --text-primary: #111827;
-  --text-secondary: #6b7280;
-  --text-placeholder: #9ca3af;
-  --text-link: #15803d;
+  --text-primary: #151b2b;
+  --text-secondary: #5d667b;
+  --text-placeholder: #8c95a8;
+  --text-link: #365cf5;
 
   /* Borders & Focus Rings */
-  --border-default: #d1d5db;
-  --border-card: #e5e7eb;
-  --border-focus: #15803d;
-  --ring-focus: rgba(21, 128, 61, 0.16);
+  --border-default: #d9e0ef;
+  --border-card: #e3e8f2;
+  --border-focus: #365cf5;
+  --ring-focus: rgba(54, 92, 245, 0.18);
 
   /* Error State Colors */
   --color-error: #dc2626;
@@ -32,16 +34,16 @@
   --ring-error: rgba(220, 38, 38, 0.14);
 
   /* Radii & Shadows */
-  --radius-card: 16px;
-  --radius-input: 8px;
-  --radius-button: 8px;
+  --radius-card: 20px;
+  --radius-input: 12px;
+  --radius-button: 12px;
   --radius-pill: 8px;
   --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.05);
   --shadow-lang: 0 1px 3px rgba(0, 0, 0, 0.06);
 
   /* Typography */
   --font-en: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-ar: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+  --font-ar: 'Cairo', 'Noto Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
 
   /* Dark mode toggle icon */
   --dm-icon: "🌙";
@@ -50,28 +52,30 @@
 /* ── Dark mode ──────────────────────────────────────────────────── */
 html.dark {
   /* Page & Card Surfaces */
-  --bg-page: #080908;
-  --bg-card: #111210;
-  --bg-input: #080908;
-  --bg-input-disabled: #1b1c1a;
+  --bg-page: #0b1020;
+  --bg-card: #131b2e;
+  --bg-input: #0e1729;
+  --bg-input-disabled: #202b42;
 
   /* Brand colors stay green but lighter */
-  --color-primary: #43b77b;
-  --color-primary-hover: #23633e;
-  --color-primary-disabled: #23633e;
-  --color-primary-text: #080908;
+  --color-primary: #8199ff;
+  --color-primary-hover: #9aafff;
+  --color-primary-disabled: #3b4e91;
+  --color-primary-text: #091126;
+  --color-accent: #c7f464;
+  --color-accent-ink: #17221a;
 
   /* Text */
-  --text-primary: #f1f2f0;
-  --text-secondary: #a0a39f;
-  --text-placeholder: #737671;
-  --text-link: #43b77b;
+  --text-primary: #f2f5ff;
+  --text-secondary: #aab5cb;
+  --text-placeholder: #7886a1;
+  --text-link: #9aafff;
 
   /* Borders & Focus */
-  --border-default: #30312f;
-  --border-card: #30312f;
-  --border-focus: #43b77b;
-  --ring-focus: rgba(67, 183, 123, 0.18);
+  --border-default: #34415d;
+  --border-card: #26334e;
+  --border-focus: #8199ff;
+  --ring-focus: rgba(129, 153, 255, 0.23);
 
   /* Error */
   --color-error: #f87171;
@@ -79,7 +83,7 @@ html.dark {
   --ring-error: rgba(248, 113, 113, 0.18);
 
   /* Shadows */
-  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.25);
   --shadow-lang: 0 1px 4px rgba(0, 0, 0, 0.3);
 
   --dm-icon: "☀️";
@@ -103,4 +107,8 @@ body,
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   transition: background-color 0.25s ease, color 0.2s ease;
+}
+
+html[lang="ar"] body {
+  font-family: var(--font-ar);
 }

@@ -7,6 +7,9 @@ import {
     addCourt,
     updateCourt,
     setCourtStatus,
+    deleteCourt,
+    createSport,
+    deleteSport,
 } from './courtController.js';
 import { authenticateToken, requireAdmin, optionalAuthenticateToken } from '../../middleware/authMiddleware.js';
 
@@ -21,6 +24,8 @@ const router = express.Router();
 
 // Public / Authenticated read routes
 router.get('/sports', getSports);
+router.post('/sports', authenticateToken, requireAdmin, createSport);
+router.delete('/sports/:sportId', authenticateToken, requireAdmin, deleteSport);
 router.get('/', getCourts);
 router.get('/:courtId', getCourtById);
 router.get('/:courtId/slots', optionalAuthenticateToken, getCourtSlots);
@@ -29,5 +34,6 @@ router.get('/:courtId/slots', optionalAuthenticateToken, getCourtSlots);
 router.post('/', authenticateToken, requireAdmin, addCourt);
 router.put('/:courtId', authenticateToken, requireAdmin, updateCourt);
 router.patch('/:courtId/status', authenticateToken, requireAdmin, setCourtStatus);
+router.delete('/:courtId', authenticateToken, requireAdmin, deleteCourt);
 
 export default router;

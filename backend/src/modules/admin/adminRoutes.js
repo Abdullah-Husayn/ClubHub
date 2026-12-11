@@ -1,5 +1,5 @@
 import express from 'express';
-import { getPendingCoaches, acceptCoach, createAdmin } from './adminController.js';
+import { getPendingCoaches, acceptCoach, createAdmin, getAdminNotifications, markAdminNotificationsRead } from './adminController.js';
 import { authenticateToken, requireAdmin } from '../../middleware/authMiddleware.js';
 
 const router = express.Router();
@@ -23,5 +23,7 @@ router.post('/accept-coach', acceptCoach);
 
 // Add a new Admin through the app
 router.post('/create-admin', createAdmin);
+router.get('/notifications', getAdminNotifications);
+router.patch('/notifications/read', markAdminNotificationsRead);
 
 export default router;

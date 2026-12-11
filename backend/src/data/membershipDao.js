@@ -28,6 +28,55 @@ export async function getMembershipPlansFromDb() {
     return devPlans;
 }
 
+export async function createMembershipPlanInDb(plan) {
+    const pool = await getDbPool();
+    if (!pool) {
+        const next = Math.max(0, ...devPlans.map((item) => item.plan_id)) + 1;
+        const created = {
+            plan_id: next,
+            name: plan.name,
+            price: plan.price,
+            duration_months: plan.durationMonths,
+            discount_percentage: plan.discountPercentage,
+        };
+        devPlans.push(created);
+        return created;
+    }
+    const result = await pool.request()
+        .input('action', sql.VarChar(10), 'add')
+        .input('plan_id', sql.Int, null)
+        .input('name', sql.NVarChar(100), plan.name)
+        .input('price', sql.Decimal(10, 2), plan.price)
+        .input('duration_months', sql.Int, plan.durationMonths)
+        .input('discount_percentage', sql.Decimal(5, 2), plan.discountPercentage)
+        .execute('dbo.sp_manage_membership_plan');
+    return result.recordset[0];
+}
+
+export async function removeMembershipPlanFromDb(planId) {
+    const pool = await getDbPool();
+    if (!pool) {
+        if (devSubscriptions.some((subscription) => subscription.plan_id === Number(planId))) {
+            const error = new Error('PLAN_IN_USE');
+            error.code = 'PLAN_IN_USE';
+            throw error;
+        }
+        const index = devPlans.findIndex((plan) => plan.plan_id === Number(planId));
+        if (index < 0) return false;
+        devPlans.splice(index, 1);
+        return true;
+    }
+    const result = await pool.request()
+        .input('action', sql.VarChar(10), 'remove')
+        .input('plan_id', sql.Int, planId)
+        .input('name', sql.NVarChar(100), null)
+        .input('price', sql.Decimal(10, 2), null)
+        .input('duration_months', sql.Int, null)
+        .input('discount_percentage', sql.Decimal(5, 2), null)
+        .execute('dbo.sp_manage_membership_plan');
+    return result.recordset[0]?.removed === 1;
+}
+
 export async function subscribeMembershipInDb({ memberId, planId }) {
     const pool = await getDbPool();
     if (pool) {
