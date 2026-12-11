@@ -107,6 +107,7 @@ export default function AdminDashboard({
         isAvailable: true,
     });
     const [editingReferee, setEditingReferee] = useState(null);
+    const [confirmCancelTournament, setConfirmCancelTournament] = useState(null);
 
     const loadAll = useCallback(async () => {
         setLoading(true);
@@ -203,16 +204,40 @@ export default function AdminDashboard({
         setFeedback(null);
         try {
             await updateTournamentStatus(selectedTournament.tournament_id, {
-                status: statusForm.status,
+                status: selectedTournament.status,
                 winnerTeamId: statusForm.winnerTeamId ? Number(statusForm.winnerTeamId) : null,
             });
             setFeedback({
                 type: "success",
-                text: say("Tournament status updated.", "تم تحديث حالة البطولة."),
+                text: say("Tournament winner updated.", "تم تحديث الفريق الفائز."),
             });
             await loadAll();
             await openTournament(selectedTournament.tournament_id);
         } catch (err) {
+            setFeedback({ type: "error", text: err.message });
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleConfirmCancelTournament = async () => {
+        if (!confirmCancelTournament || busy) return;
+        setBusy(true);
+        setFeedback(null);
+        try {
+            await updateTournamentStatus(confirmCancelTournament.tournament_id, {
+                status: "cancelled",
+                winnerTeamId: null,
+            });
+            setConfirmCancelTournament(null);
+            setFeedback({
+                type: "success",
+                text: say("Tournament cancelled.", "تم إلغاء البطولة."),
+            });
+            await loadAll();
+            await openTournament(confirmCancelTournament.tournament_id);
+        } catch (err) {
+            setConfirmCancelTournament(null);
             setFeedback({ type: "error", text: err.message });
         } finally {
             setBusy(false);
@@ -614,25 +639,22 @@ export default function AdminDashboard({
                                         </button>
                                     </div>
 
-                                    {/* Update Status & Winner */}
+                                    {/* Automatic Status, Winner & Cancel */}
                                     <form onSubmit={handleUpdateTournamentStatus} className="ch-form-grid" style={{ marginBottom: "24px", paddingBottom: "16px", borderBottom: "1px solid var(--border-card)" }}>
                                         <div className="ch-form-group">
-                                            <label>{say("Tournament Status", "حالة البطولة")}</label>
-                                            <select
-                                                value={statusForm.status}
-                                                onChange={(e) => setStatusForm({ ...statusForm, status: e.target.value })}
-                                            >
-                                                <option value="upcoming">upcoming</option>
-                                                <option value="in_progress">in_progress</option>
-                                                <option value="completed">completed</option>
-                                                <option value="cancelled">cancelled</option>
-                                            </select>
+                                            <label>{say("Tournament Status (Automatic)", "حالة البطولة (تلقائية)")}</label>
+                                            <div style={{ paddingTop: "8px" }}>
+                                                <span className={`ch-badge ${badgeClass(selectedTournament.status)}`}>
+                                                    {selectedTournament.status}
+                                                </span>
+                                            </div>
                                         </div>
                                         <div className="ch-form-group">
                                             <label>{say("Winner Team (optional)", "الفريق الفائز (اختياري)")}</label>
                                             <select
                                                 value={statusForm.winnerTeamId}
                                                 onChange={(e) => setStatusForm({ ...statusForm, winnerTeamId: e.target.value })}
+                                                disabled={selectedTournament.status === "cancelled"}
                                             >
                                                 <option value="">{say("— None yet —", "— لا يوجد بعد —")}</option>
                                                 {(selectedTournament.teams || []).map((tm) => (
@@ -640,10 +662,24 @@ export default function AdminDashboard({
                                                 ))}
                                             </select>
                                         </div>
-                                        <div className="ch-form-group" style={{ display: "flex", alignItems: "flex-end" }}>
-                                            <button type="submit" className="ch-btn ch-btn--primary" disabled={busy}>
-                                                {say("Update Status", "تحديث الحالة")}
+                                        <div className="ch-form-group" style={{ display: "flex", alignItems: "flex-end", gap: "10px", flexWrap: "wrap" }}>
+                                            <button
+                                                type="submit"
+                                                className="ch-btn ch-btn--primary"
+                                                disabled={busy || selectedTournament.status === "cancelled"}
+                                            >
+                                                {say("Save Winner", "حفظ الفائز")}
                                             </button>
+                                            {selectedTournament.status !== "cancelled" && (
+                                                <button
+                                                    type="button"
+                                                    className="ch-btn ch-btn--danger"
+                                                    disabled={busy}
+                                                    onClick={() => setConfirmCancelTournament(selectedTournament)}
+                                                >
+                                                    {say("Cancel Tournament", "إلغاء البطولة")}
+                                                </button>
+                                            )}
                                         </div>
                                     </form>
 
@@ -962,12 +998,15 @@ export default function AdminDashboard({
 
             {/* Record Match Result Modal */}
             {editingMatch && (
-                <div className="ch-modal-backdrop" onClick={() => setEditingMatch(null)}>
+                <div className="ch-modal-overlay" onClick={() => setEditingMatch(null)}>
                     <div className="ch-modal" onClick={(e) => e.stopPropagation()}>
-                        <h3 style={{ marginBottom: "12px" }}>
-                            {say("Record Match Result", "تسجيل نتيجة المباراة")}: {editingMatch.team1_name} vs {editingMatch.team2_name}
-                        </h3>
-                        <form onSubmit={handleRecordResult}>
+                        <div className="ch-modal-header">
+                            <h3 className="ch-modal-title">
+                                {say("Record Match Result", "تسجيل نتيجة المباراة")}: {editingMatch.team1_name} vs {editingMatch.team2_name}
+                            </h3>
+                            <button type="button" className="ch-modal-close" onClick={() => setEditingMatch(null)} aria-label="Close">✕</button>
+                        </div>
+                        <form onSubmit={handleRecordResult} className="ch-form">
                             <div className="ch-form-group" style={{ marginBottom: "12px" }}>
                                 <label>{say("Score / Result", "النتيجة")}</label>
                                 <input
@@ -1015,10 +1054,13 @@ export default function AdminDashboard({
 
             {/* Edit Referee Modal */}
             {editingReferee && (
-                <div className="ch-modal-backdrop" onClick={() => setEditingReferee(null)}>
+                <div className="ch-modal-overlay" onClick={() => setEditingReferee(null)}>
                     <div className="ch-modal" onClick={(e) => e.stopPropagation()}>
-                        <h3 style={{ marginBottom: "12px" }}>{say("Edit Referee", "تعديل بيانات الحكم")}</h3>
-                        <form onSubmit={handleSaveRefereeEdit}>
+                        <div className="ch-modal-header">
+                            <h3 className="ch-modal-title">{say("Edit Referee", "تعديل بيانات الحكم")}</h3>
+                            <button type="button" className="ch-modal-close" onClick={() => setEditingReferee(null)} aria-label="Close">✕</button>
+                        </div>
+                        <form onSubmit={handleSaveRefereeEdit} className="ch-form">
                             <div className="ch-form-group" style={{ marginBottom: "10px" }}>
                                 <label>{say("First Name", "الاسم الأول")}</label>
                                 <input
@@ -1086,6 +1128,44 @@ export default function AdminDashboard({
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Confirm Cancel Tournament Modal */}
+            {confirmCancelTournament && (
+                <div className="ch-modal-overlay" onClick={() => { if (!busy) setConfirmCancelTournament(null); }}>
+                    <div className="ch-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="ch-modal-header">
+                            <h3 className="ch-modal-title">{say("Cancel Tournament?", "إلغاء البطولة؟")}</h3>
+                            <button type="button" className="ch-modal-close" onClick={() => { if (!busy) setConfirmCancelTournament(null); }} aria-label="Close">✕</button>
+                        </div>
+                        <div className="ch-form">
+                            <p style={{ marginBottom: "18px", lineHeight: 1.5 }}>
+                                {say(
+                                    `Are you sure you want to cancel "${confirmCancelTournament.name}"? This action cannot be undone.`,
+                                    `هل أنت متأكد من إلغاء بطولة "${confirmCancelTournament.name}"؟ لا يمكن التراجع عن هذا الإجراء.`,
+                                )}
+                            </p>
+                            <div className="ch-modal-actions">
+                                <button
+                                    type="button"
+                                    className="ch-btn ch-btn--secondary"
+                                    disabled={busy}
+                                    onClick={() => setConfirmCancelTournament(null)}
+                                >
+                                    {say("Keep Tournament", "الاحتفاظ بالبطولة")}
+                                </button>
+                                <button
+                                    type="button"
+                                    className="ch-btn ch-btn--danger"
+                                    disabled={busy}
+                                    onClick={handleConfirmCancelTournament}
+                                >
+                                    {busy ? say("Cancelling...", "جاري الإلغاء...") : say("Confirm Cancel", "تأكيد الإلغاء")}
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             )}

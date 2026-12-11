@@ -37,11 +37,18 @@ BEGIN
     IF @max_teams < 2 OR @entry_fee < 0 OR @prize < 0
         THROW 51305, 'INVALID_TOURNAMENT_PARAMS', 1;
 
+    DECLARE @today DATE = CAST(SYSDATETIME() AS DATE);
+    DECLARE @initial_status VARCHAR(20) = CASE
+        WHEN @today < @start_date THEN 'upcoming'
+        WHEN @today <= @end_date THEN 'in_progress'
+        ELSE 'completed'
+    END;
+
     INSERT INTO dbo.[tournament] (
         sport_id, name, start_date, end_date, format, entry_fee, max_teams, prize, status
     )
     VALUES (
-        @sport_id, @name, @start_date, @end_date, @format, @entry_fee, @max_teams, @prize, 'upcoming'
+        @sport_id, @name, @start_date, @end_date, @format, @entry_fee, @max_teams, @prize, @initial_status
     );
 
     DECLARE @tournament_id INT = CONVERT(INT, SCOPE_IDENTITY());
