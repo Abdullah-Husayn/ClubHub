@@ -26,7 +26,8 @@ const COPY = {
             passwordRequired: "Enter your password",
             invalidCredentials: "Invalid email/username or password",
             accountPending: "Your coach account is pending admin approval. You'll receive access once activated.",
-            serverError: "Unable to connect to the server. Please try again.",
+            networkError: "Can't reach ClubHub. Start the backend server and try again.",
+            serverError: "ClubHub couldn't complete the login. Please try again.",
         },
         loggedInBadge: "Authenticated",
         loggedInWelcome: "Welcome back to ClubHub",
@@ -55,7 +56,8 @@ const COPY = {
             invalidCredentials:
                 "البريد الإلكتروني أو اسم المستخدم أو كلمة المرور غير صحيحة",
             accountPending: "حسابك كمدرب في انتظار موافقة المشرف. ستتمكن من الدخول بعد التفعيل.",
-            serverError: "تعذر الاتصال بالخادم. يرجى المحاولة مرة أخرى.",
+            networkError: "تعذر الوصول إلى ClubHub. شغّل الخادم الخلفي ثم حاول مرة أخرى.",
+            serverError: "تعذر إكمال تسجيل الدخول في ClubHub. يرجى المحاولة مرة أخرى.",
         },
         loggedInBadge: "تم تسجيل الدخول",
         loggedInWelcome: "مرحباً بك في ClubHub",
@@ -138,13 +140,14 @@ export default function LoginPage({ onNavigateSignUp, onLoginSuccess, lang, onTo
             // Route to the correct dashboard via App
             if (onLoginSuccess) onLoginSuccess({ ...result.user, token: result.token });
         } catch (err) {
-            setAuthError(
-                err.code === "SERVER_ERROR"
-                    ? "serverError"
-                    : err.code === "ACCOUNT_PENDING"
+            const errorKey = err.code === "NETWORK_ERROR"
+                ? "networkError"
+                : err.code === "ACCOUNT_PENDING"
                     ? "accountPending"
-                    : "invalidCredentials",
-            );
+                    : err.status === 401
+                        ? "invalidCredentials"
+                        : "serverError";
+            setAuthError(errorKey);
         } finally {
             setIsLoading(false);
         }
