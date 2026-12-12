@@ -56,6 +56,16 @@ BEGIN
         DECLARE @team_id INT = CONVERT(INT, SCOPE_IDENTITY());
         INSERT INTO dbo.team_member (team_id, member_id) VALUES (@team_id, @member_id);
 
+        DECLARE @notification_id INT;
+        INSERT INTO dbo.notification (message, type)
+        SELECT CONCAT(N'Team "', LTRIM(RTRIM(@name)), N'" was created for ', name,
+                      N'. No entry fee was charged; the team leader pays once when registering the full team.'),
+               'tournament_team'
+        FROM dbo.tournament WHERE tournament_id = @tournament_id;
+        SET @notification_id = CONVERT(INT, SCOPE_IDENTITY());
+        INSERT INTO dbo.user_notification (notification_id, user_id, is_read)
+        VALUES (@notification_id, @member_id, 0);
+
         COMMIT TRANSACTION;
 
         SELECT t.team_id, t.name, t.tournament_id, t.sport_id, t.head_member_id,
@@ -81,7 +91,9 @@ BEGIN
     BEGIN TRANSACTION;
     BEGIN TRY
         DECLARE @tournament_status VARCHAR(20), @team_status VARCHAR(20),
-                @team_tournament_id INT, @max_members INT, @registered BIT = 0;
+                @team_tournament_id INT, @max_members INT, @registered BIT = 0,
+                @team_name NVARCHAR(100), @leader_id INT, @requester_name NVARCHAR(200),
+                @tournament_name NVARCHAR(150), @notification_id INT;
 
         SELECT @tournament_status = status
         FROM dbo.tournament WITH (UPDLOCK, HOLDLOCK)
@@ -92,7 +104,8 @@ BEGIN
             THROW 51405, 'TOURNAMENT_CLOSED', 1;
 
         SELECT @team_status = t.status, @team_tournament_id = t.tournament_id,
-               @max_members = t.max_members
+               @max_members = t.max_members, @team_name = t.name,
+               @leader_id = COALESCE(t.head_member_id, t.created_by_member_id)
         FROM dbo.team t WITH (UPDLOCK, HOLDLOCK)
         WHERE t.team_id = @team_id;
         IF @team_status IS NULL OR @team_tournament_id IS NULL OR @team_tournament_id <> @tournament_id
@@ -126,6 +139,10 @@ BEGIN
         IF NOT EXISTS (SELECT 1 FROM dbo.member WHERE user_id = @member_id)
             THROW 51403, 'MEMBER_NOT_FOUND', 1;
 
+        SELECT @requester_name = LTRIM(RTRIM(CONCAT(first_name, N' ', last_name)))
+        FROM dbo.[user] WHERE user_id = @member_id;
+        SELECT @tournament_name = name FROM dbo.tournament WHERE tournament_id = @tournament_id;
+
         DECLARE @request_id INT;
         SELECT @request_id = team_join_request_id
         FROM dbo.team_join_request WITH (UPDLOCK, HOLDLOCK)
@@ -144,6 +161,21 @@ BEGIN
             INSERT INTO dbo.team_join_request (team_id, member_id) VALUES (@team_id, @member_id);
             SET @request_id = CONVERT(INT, SCOPE_IDENTITY());
         END;
+
+        INSERT INTO dbo.notification (message, type)
+        VALUES (CONCAT(@requester_name, N' requested to join ', @team_name, N' in ', @tournament_name, N'.'),
+               'team_join_request');
+        SET @notification_id = CONVERT(INT, SCOPE_IDENTITY());
+        INSERT INTO dbo.user_notification (notification_id, user_id, is_read)
+        VALUES (@notification_id, @leader_id, 0);
+
+        INSERT INTO dbo.notification (message, type)
+        VALUES (CONCAT(N'Your request to join ', @team_name, N' in ', @tournament_name,
+                       N' was sent. No entry fee is charged for a join request.'),
+               'team_join_request');
+        SET @notification_id = CONVERT(INT, SCOPE_IDENTITY());
+        INSERT INTO dbo.user_notification (notification_id, user_id, is_read)
+        VALUES (@notification_id, @member_id, 0);
 
         COMMIT TRANSACTION;
         SELECT @request_id AS join_request_id, @team_id AS team_id, 'pending' AS status;

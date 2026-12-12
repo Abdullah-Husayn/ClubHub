@@ -270,7 +270,7 @@ export async function getMemberDashboardFromDb(memberId) {
 
     // 8. Wallet transactions
     const transactions = txRes.recordset.map((tx) => {
-        const isDebit = ['booking_fee', 'membership_fee', 'withdrawal'].includes(tx.type);
+        const isDebit = ['booking_fee', 'membership_fee', 'tournament_fee', 'withdrawal'].includes(tx.type);
         const signedAmount = isDebit ? -Math.abs(parseFloat(tx.amount)) : Math.abs(parseFloat(tx.amount));
         return {
             id: `tx-${tx.transaction_id}`,
@@ -285,8 +285,8 @@ export async function getMemberDashboardFromDb(memberId) {
     const notifications = notifRes.recordset.map((n) => ({
         id: `notice-${n.notification_id}`,
         rawId: n.notification_id,
-        title: n.type === 'booking' ? 'Court booking' : n.type === 'membership' ? 'Membership' : n.type === 'wallet' ? 'Wallet' : n.type === 'training' ? 'Training' : 'Notification',
-        titleAr: n.type === 'booking' ? 'حجز الملعب' : n.type === 'membership' ? 'العضوية' : n.type === 'wallet' ? 'المحفظة' : n.type === 'training' ? 'التدريب' : 'إشعار',
+        title: n.type === 'booking' ? 'Court booking' : n.type === 'membership' ? 'Membership' : n.type === 'wallet' ? 'Wallet' : n.type === 'training' ? 'Training' : n.type.startsWith('team_') ? 'Team update' : n.type === 'tournament_registration' ? 'Tournament registration' : 'Notification',
+        titleAr: n.type === 'booking' ? 'حجز الملعب' : n.type === 'membership' ? 'العضوية' : n.type === 'wallet' ? 'المحفظة' : n.type === 'training' ? 'التدريب' : n.type.startsWith('team_') ? 'تحديث الفريق' : n.type === 'tournament_registration' ? 'التسجيل في البطولة' : 'إشعار',
         detail: n.message,
         detailAr: n.message,
         unread: !n.is_read,

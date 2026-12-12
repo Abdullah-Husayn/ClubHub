@@ -7,8 +7,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const files = [
     '../schema/008_team_lifecycle.sql',
     '../schema/009_team_join_requests.sql',
+    '../schema/011_wallet_transactions.sql',
     '../schema/012_tournament_scoped_teams.sql',
     '../schema/013_tournament_team_size.sql',
+    '../schema/014_tournament_wallet_fee.sql',
     '../procedures/sp_team_lifecycle.sql',
     '../procedures/sp_team_list_for_member.sql',
     '../procedures/sp_team_join_requests.sql',

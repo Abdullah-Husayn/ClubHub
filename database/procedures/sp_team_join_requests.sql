@@ -113,6 +113,28 @@ BEGIN
             reviewed_by_member_id = @leader_member_id
         WHERE team_join_request_id = @request_id;
 
+        DECLARE @team_name NVARCHAR(100), @tournament_name NVARCHAR(150), @notification_id INT;
+        SELECT @team_name = t.name, @tournament_name = tr.name
+        FROM dbo.[team] t
+        LEFT JOIN dbo.tournament tr ON tr.tournament_id = t.tournament_id
+        WHERE t.team_id = @team_id;
+
+        INSERT INTO dbo.notification (message, type)
+        VALUES (
+            CASE WHEN @decision = 'approved'
+                THEN CONCAT(N'Your request to join ', @team_name,
+                            CASE WHEN @tournament_name IS NULL THEN N'' ELSE CONCAT(N' in ', @tournament_name) END,
+                            N' was accepted.')
+                ELSE CONCAT(N'Your request to join ', @team_name,
+                            CASE WHEN @tournament_name IS NULL THEN N'' ELSE CONCAT(N' in ', @tournament_name) END,
+                            N' was declined.')
+            END,
+            'team_join_decision'
+        );
+        SET @notification_id = CONVERT(INT, SCOPE_IDENTITY());
+        INSERT INTO dbo.user_notification (notification_id, user_id, is_read)
+        VALUES (@notification_id, @member_id, 0);
+
         COMMIT TRANSACTION;
 
         SELECT

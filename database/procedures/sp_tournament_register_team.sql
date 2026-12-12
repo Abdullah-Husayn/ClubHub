@@ -109,6 +109,31 @@ BEGIN
         INSERT INTO dbo.[tournament_team] (tournament_id, team_id, amount_paid)
         VALUES (@tournament_id, @team_id, @entry_fee);
 
+        IF @entry_fee > 0
+        BEGIN
+            INSERT INTO dbo.wallet_transaction
+                (user_id, amount, type, status, description, description_ar)
+            VALUES
+                (@member_id, @entry_fee, 'tournament_fee', 'completed',
+                 CONCAT(N'Tournament entry fee for ', @team_name),
+                 CONCAT(N'رسوم اشتراك البطولة للفريق ', @team_name));
+        END;
+
+        DECLARE @tournament_name NVARCHAR(150), @notification_id INT;
+        SELECT @tournament_name = name FROM dbo.[tournament] WHERE tournament_id = @tournament_id;
+        INSERT INTO dbo.notification (message, type)
+        VALUES (
+            CONCAT(N'Team "', @team_name, N'" registered for ', @tournament_name,
+                   N'. Entry fee: ', CONVERT(NVARCHAR(30), @entry_fee),
+                   N' EGP, charged once to the team leader.'),
+            'tournament_registration'
+        );
+        SET @notification_id = CONVERT(INT, SCOPE_IDENTITY());
+        INSERT INTO dbo.user_notification (notification_id, user_id, is_read)
+        SELECT @notification_id, tm.member_id, 0
+        FROM dbo.team_member tm
+        WHERE tm.team_id = @team_id;
+
         COMMIT TRANSACTION;
 
         SELECT

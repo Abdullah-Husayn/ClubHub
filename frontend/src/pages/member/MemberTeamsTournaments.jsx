@@ -34,7 +34,7 @@ const fmtDate = (value, lang) => {
     );
 };
 
-export default function MemberTeamsTournaments({ mode, lang }) {
+export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
     const say = (en, ar) => (lang === "ar" ? ar : en);
     const confirm = useConfirm();
 
@@ -233,6 +233,7 @@ export default function MemberTeamsTournaments({ mode, lang }) {
                     ? say(`${request.full_name} is now on the team.`, `انضم ${request.full_name} إلى الفريق.`)
                     : say(`Declined ${request.full_name}'s request.`, `تم رفض طلب ${request.full_name}.`),
             });
+            void onDataChanged?.();
             if (selectedTeam?.team_id === team.team_id && decision === "approved") {
                 setSelectedTeam(await fetchTeamDetail(team.team_id));
             }
@@ -369,6 +370,7 @@ export default function MemberTeamsTournaments({ mode, lang }) {
             setMyTeams(mine);
             setAvailableTeams(all);
             setFeedback({ type: "success", text: say(`Team "${team.name}" created. You are its leader.`, `تم إنشاء فريق "${team.name}" وأصبحت قائده.`) });
+            void onDataChanged?.();
         } catch (err) {
             setFeedback({ type: "error", text: err.message });
         } finally {
@@ -389,6 +391,7 @@ export default function MemberTeamsTournaments({ mode, lang }) {
             setSelectedTournament(detail);
             setAvailableTeams(all);
             setFeedback({ type: "success", text: say(`Join request sent to ${team.leader_name}.`, `تم إرسال طلب الانضمام إلى ${team.leader_name}.`) });
+            void onDataChanged?.();
         } catch (err) {
             setFeedback({ type: "error", text: err.message });
         } finally {
@@ -437,6 +440,7 @@ export default function MemberTeamsTournaments({ mode, lang }) {
             setSelectedTournament(detail);
             setTournaments(list);
             setRegisterTeamId("");
+            void onDataChanged?.();
         } catch (err) {
             setFeedback({ type: "error", text: err.message });
         } finally {
@@ -879,6 +883,13 @@ export default function MemberTeamsTournaments({ mode, lang }) {
                             {say("Close", "إغلاق")}
                         </button>
                     </div>
+
+                    <p className="member-empty">
+                        {say(
+                            "Creating a team and requesting to join are free. The team leader pays the entry fee once from their wallet when registering the full team.",
+                            "إنشاء الفريق وطلب الانضمام مجانيان. يدفع قائد الفريق رسوم الاشتراك مرة واحدة من محفظته عند تسجيل الفريق المكتمل.",
+                        )}
+                    </p>
 
                     {selectedTournament.status === "upcoming" && (
                         <>
