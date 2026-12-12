@@ -18,13 +18,26 @@ BEGIN
   LEFT JOIN dbo.tournament_team tt ON tt.tournament_id=t.tournament_id
   GROUP BY t.tournament_id,t.name,t.sport_id,s.name,t.start_date,t.end_date,t.format,t.entry_fee,t.max_teams,t.team_size,t.prize,t.winner_team_id,w.name,t.status
   ORDER BY t.start_date DESC;
-  SELECT tm.team_id,tm.name,tm.sport_id,s.name AS sport_name,tm.head_member_id,
+  SELECT tm.team_id,tm.name,team_tournaments.tournament_id,tr.name AS tournament_name,
+    tm.sport_id,s.name AS sport_name,tm.head_member_id,
     CONCAT(u.first_name,' ',u.last_name) AS head_name,tm.max_members,tm.status,
+    CONVERT(bit,CASE WHEN registered.team_id IS NULL THEN 0 ELSE 1 END) AS is_registered,
     COUNT(DISTINCT ttm.member_id) AS member_count
-  FROM dbo.team tm LEFT JOIN dbo.sport s ON s.sport_id=tm.sport_id
+  FROM (
+    SELECT tournament_id,team_id FROM dbo.tournament_team
+    UNION
+    SELECT tournament_id,team_id FROM dbo.team WHERE tournament_id IS NOT NULL
+  ) team_tournaments
+  JOIN dbo.team tm ON tm.team_id=team_tournaments.team_id
+  JOIN dbo.tournament tr ON tr.tournament_id=team_tournaments.tournament_id
+  LEFT JOIN dbo.tournament_team registered
+    ON registered.team_id=team_tournaments.team_id AND registered.tournament_id=team_tournaments.tournament_id
+  LEFT JOIN dbo.sport s ON s.sport_id=tm.sport_id
   LEFT JOIN dbo.member hm ON hm.user_id=tm.head_member_id LEFT JOIN dbo.[user] u ON u.user_id=hm.user_id
   LEFT JOIN dbo.team_member ttm ON ttm.team_id=tm.team_id
-  GROUP BY tm.team_id,tm.name,tm.sport_id,s.name,tm.head_member_id,u.first_name,u.last_name,tm.max_members,tm.status ORDER BY tm.name;
+  GROUP BY tm.team_id,tm.name,team_tournaments.tournament_id,tr.name,tm.sport_id,s.name,
+    tm.head_member_id,u.first_name,u.last_name,tm.max_members,tm.status,registered.team_id
+  ORDER BY tr.name,tm.name;
   SELECT m.match_id,m.tournament_id,m.court_id,c.name AS court_name,m.referee_id,
     CONCAT(r.first_name,' ',r.last_name) AS referee_name,m.team1_id,t1.name AS team1_name,
     m.team2_id,t2.name AS team2_name,m.winner_team_id,tw.name AS winner_team_name,

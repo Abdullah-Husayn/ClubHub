@@ -9,8 +9,6 @@ import {
     recordMatchResult,
     createReferee,
     toggleRefereeAvailability,
-    fetchPendingTeamApprovals,
-    decideTeamApproval,
     deleteTournament,
     restoreTournament,
 } from "../../services/adminApi";
@@ -20,7 +18,6 @@ const blankTournament = { name: "", sportId: "", startDate: "", endDate: "", for
 const blankMatch = { tournamentId: "", team1Id: "", team2Id: "", courtId: "", refereeId: "", round: "", matchDate: "", startTime: "18:00", endTime: "19:00" };
 let tournamentSectionCache = null;
 const isRetryableLoadError = (error) => !error.status || (error.status >= 500 && error.code !== "TOURNAMENT_DB_UPDATE_REQUIRED");
-const waitBeforeRetry = (attempt) => new Promise((resolve) => window.setTimeout(resolve, Math.min(2000 + attempt * 1500, 12000)));
 
 export default function TournamentsSection({ lang, sports, courts, showFeedback }) {
     const confirm = useConfirm();
@@ -34,42 +31,47 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
     const [editingId, setEditingId] = useState(null);
     const [cancelTarget, setCancelTarget] = useState(null);
     const [tournamentPage, setTournamentPage] = useState(1);
-    const [teamPage, setTeamPage] = useState(1);
     const [matchPage, setMatchPage] = useState(1);
     const [refereePage, setRefereePage] = useState(1);
-    const [pendingPage, setPendingPage] = useState(1);
-    const [pendingTeams, setPendingTeams] = useState(() => tournamentSectionCache?.pendingTeams || []);
     const [matchForm, setMatchForm] = useState(blankMatch);
     const [refForm, setRefForm] = useState({ firstName: "", lastName: "", phone: "", salary: "", sportId: "" });
+    const reloadRef = useRef(null);
 
     const reload = useCallback(async ({ silent = false } = {}) => {
         setError("");
         if (!silent) setLoading(true);
         try {
-            const [workspace, pending] = await Promise.all([fetchTournamentsData(), fetchPendingTeamApprovals()]);
-            tournamentSectionCache = { workspace, pendingTeams: pending };
+            const workspace = await fetchTournamentsData();
+            tournamentSectionCache = { workspace };
             setData(workspace);
-            setPendingTeams(pending);
             setLoading(false);
         }
         catch (err) {
             if (isRetryableLoadError(err)) {
                 setError("");
                 setLoading(!tournamentSectionCache);
-                window.setTimeout(() => { if (mounted.current) void reload({ silent: true }); }, 3000);
+                window.setTimeout(() => { if (mounted.current) void reloadRef.current?.({ silent: true }); }, 3000);
             } else {
                 setError(err.message || t(lang, "Could not load tournament data.", "\u062a\u0639\u0630\u0631 \u062a\u062d\u0645\u064a\u0644 \u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0628\u0637\u0648\u0644\u0627\u062a."));
                 setLoading(false);
             }
         }
     }, [lang]);
-    useEffect(() => { mounted.current = true; void reload({ silent: Boolean(tournamentSectionCache) }); return () => { mounted.current = false; }; }, [reload]);
+    useEffect(() => {
+        mounted.current = true;
+        reloadRef.current = reload;
+        queueMicrotask(() => {
+            if (mounted.current) void reload({ silent: Boolean(tournamentSectionCache) });
+        });
+        return () => { mounted.current = false; };
+    }, [reload]);
 
     const selectedTournament = data.tournaments.find((x) => Number(x.tournament_id) === Number(matchForm.tournamentId));
     const registeredIds = selectedTournament?.registered_team_ids || [];
     // The tournament registration table is authoritative for this list. The
     // match scheduling procedure still checks that each team is active/full.
-    const registeredTeams = data.teams.filter((x) => registeredIds.map(Number).includes(Number(x.team_id)));
+    const registeredTeams = data.teams.filter((x) => Number(x.tournament_id) === Number(selectedTournament?.tournament_id)
+        && registeredIds.map(Number).includes(Number(x.team_id)));
     const tournamentStartDate = selectedTournament?.start_date ? String(selectedTournament.start_date).slice(0, 10) : "";
     const tournamentEndDate = selectedTournament?.end_date ? String(selectedTournament.end_date).slice(0, 10) : "";
     const matchDateInRange = Boolean(matchForm.matchDate && tournamentStartDate && tournamentEndDate
@@ -79,10 +81,8 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
     const eligibleReferees = data.referees.filter((x) => x.is_available && Number(x.sport_id) === selectedSportId);
     const matches = useMemo(() => data.matches.slice().sort((a, b) => `${a.match_date}${a.start_time}`.localeCompare(`${b.match_date}${b.start_time}`)), [data.matches]);
     const visibleTournaments = pageSlice(data.tournaments, tournamentPage);
-    const visibleTeams = pageSlice(data.teams, teamPage);
     const visibleMatches = pageSlice(matches, matchPage);
     const visibleReferees = pageSlice(data.referees, refereePage);
-    const visiblePendingTeams = pageSlice(pendingTeams, pendingPage);
 
     const run = async (action, success) => {
         setSaving(true);
@@ -166,7 +166,7 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
             <button className="adm-btn adm-btn--light" type="button" onClick={reload} disabled={loading}>{t(lang, "Refresh", "\u062a\u062d\u062f\u064a\u062b")}</button></div>
         {loading && <div className="adm-loading-banner">{t(lang, "Loading tournament data…", "\u062c\u0627\u0631\u064d \u062a\u062d\u0645\u064a\u0644 \u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0628\u0637\u0648\u0644\u0627\u062a…")}</div>}
         {error && <div className="adm-alert adm-alert--error" role="alert">{error}</div>}
-        <div className="adm-toolbar" role="tablist">{[["tournaments", "Tournaments", "\u0627\u0644\u0628\u0637\u0648\u0644\u0627\u062a"], ["teams", "Teams", "\u0627\u0644\u0641\u0631\u0642"], ["matches", "Matches", "\u0627\u0644\u0645\u0628\u0627\u0631\u064a\u0627\u062a"], ["referees", "Referees", "\u0627\u0644\u062d\u0643\u0627\u0645"]].map(([id, en, ar]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`adm-btn ${tab === id ? "adm-btn--primary" : "adm-btn--light"}`} onClick={() => { setTab(id); if (id === "matches") void reload(); }}>{t(lang, en, ar)}</button>)}</div>
+        <div className="adm-toolbar" role="tablist">{[["tournaments", "Tournaments", "\u0627\u0644\u0628\u0637\u0648\u0644\u0627\u062a"], ["matches", "Matches", "\u0627\u0644\u0645\u0628\u0627\u0631\u064a\u0627\u062a"], ["referees", "Referees", "\u0627\u0644\u062d\u0643\u0627\u0645"]].map(([id, en, ar]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`adm-btn ${tab === id ? "adm-btn--primary" : "adm-btn--light"}`} onClick={() => { setTab(id); if (id === "matches") void reload(); }}>{t(lang, en, ar)}</button>)}</div>
 
         {tab === "tournaments" && <>
             <div className="adm-card"><div className="adm-card-head"><h2 className="adm-card-title">{t(lang, editingId ? "Edit tournament" : "Create a tournament", editingId ? "\u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u0628\u0637\u0648\u0644\u0629" : "\u0625\u0646\u0634\u0627\u0621 \u0628\u0637\u0648\u0644\u0629")}</h2></div>
@@ -182,45 +182,57 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
                     <Field label={t(lang, "Prize (EGP)", "\u0627\u0644\u062c\u0627\u0626\u0632\u0629 (\u062c\u0646\u064a\u0647)")}><input className="adm-input" type="number" min="0" step="0.01" value={form.prize} onChange={field(setForm, "prize")} /></Field>
                 </div><div className="adm-modal-actions"><button className="adm-btn adm-btn--primary" disabled={saving}>{t(lang, editingId ? "Save changes" : "Create tournament", editingId ? "\u062d\u0641\u0638 \u0627\u0644\u062a\u0639\u062f\u064a\u0644\u0627\u062a" : "\u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u0628\u0637\u0648\u0644\u0629")}</button>{editingId && <button type="button" className="adm-btn adm-btn--light" onClick={() => { setEditingId(null); setForm(blankTournament); }}>{t(lang, "Cancel", "\u0625\u0644\u063a\u0627\u0621")}</button>}</div></form>
             </div>
-            <div className="adm-plan-grid">{visibleTournaments.map((tour) => { const count = tour.registered_team_ids?.length || 0; return <article className="adm-plan-card" key={tour.tournament_id}><div className="adm-card-head"><h3 className="adm-card-title">{tour.name}</h3><span className="adm-badge adm-badge--blue">{tour.status}</span></div><p className="adm-card-sub">{tour.sport_name} · {tour.format}</p><p>{String(tour.start_date).slice(0, 10)} – {String(tour.end_date).slice(0, 10)}</p><p>{t(lang, "Teams", "\u0627\u0644\u0641\u0631\u0642")}: {count}/{tour.max_teams} · {t(lang, "Members per team", "\u0627\u0644\u0623\u0639\u0636\u0627\u0621 \u0644\u0643\u0644 \u0641\u0631\u064a\u0642")}: {tour.team_size} · {t(lang, "Entry", "\u0627\u0644\u0627\u0634\u062a\u0631\u0627\u0643")}: EGP {Number(tour.entry_fee).toFixed(2)} · {t(lang, "Prize", "\u0627\u0644\u062c\u0627\u0626\u0632\u0629")}: EGP {Number(tour.prize).toFixed(2)}</p>
+            <div className="adm-plan-grid">
+                {visibleTournaments.map((tour) => {
+                    const count = tour.registered_team_ids?.length || 0;
+                    const tournamentTeams = data.teams.filter((team) => Number(team.tournament_id) === Number(tour.tournament_id));
+                    return <article className="adm-plan-card" key={tour.tournament_id}>
+                        <div className="adm-card-head"><h3 className="adm-card-title">{tour.name}</h3><span className="adm-badge adm-badge--blue">{tour.status}</span></div>
+                        <p className="adm-card-sub">{tour.sport_name} · {tour.format}</p>
+                        <p>{String(tour.start_date).slice(0, 10)} – {String(tour.end_date).slice(0, 10)}</p>
+                        <p>{t(lang, "Registered teams", "الفرق المسجلة")}: {count}/{tour.max_teams} · {t(lang, "Members per team", "الأعضاء لكل فريق")}: {tour.team_size} · {t(lang, "Entry", "الاشتراك")}: EGP {Number(tour.entry_fee).toFixed(2)} · {t(lang, "Prize", "الجائزة")}: EGP {Number(tour.prize).toFixed(2)}</p>
 
-                    <div className="adm-tournament-actions">{tour.status !== "cancelled" ? <button className="adm-btn adm-btn--danger" type="button" disabled={saving} onClick={() => setCancelTarget(tour)}>{t(lang, "Cancel tournament", "إلغاء البطولة")}</button> : <button className="adm-btn adm-btn--primary" type="button" disabled={saving} onClick={() => restoreCancelledTournament(tour)}>{t(lang, "Uncancel tournament", "التراجع عن الإلغاء")}</button>}<button className="adm-btn adm-btn--danger" type="button" disabled={saving} onClick={() => removeTournament(tour)}>{t(lang, "Delete tournament", "حذف البطولة")}</button></div>
-                    <Field label={t(lang, "Tournament winner", "\u0627\u0644\u0641\u0631\u064a\u0642 \u0627\u0644\u0641\u0627\u0626\u0632")}><select className="adm-input adm-select" value={tour.winner_team_id || ""} disabled={saving} onChange={(e) => run(() => updateTournament(tour.tournament_id, { winnerTeamId: e.target.value || null }, sports), t(lang, "Tournament winner updated.", "\u062a\u0645 \u062a\u062d\u062f\u064a\u062b \u0627\u0644\u0641\u0627\u0626\u0632 \u0628\u0627\u0644\u0628\u0637\u0648\u0644\u0629."))}><option value="">{t(lang, "Not decided", "\u0644\u0645 \u064a\u062d\u062f\u062f \u0628\u0639\u062f")}</option>{data.teams.filter((x) => tour.registered_team_ids?.map(Number).includes(Number(x.team_id))).map((x) => <option key={x.team_id} value={x.team_id}>{x.name}</option>)}</select></Field>
+                        <div className="adm-tournament-team-list">
+                            <strong>{t(lang, "Teams in this tournament", "الفرق في هذه البطولة")} ({tournamentTeams.length})</strong>
+                            {tournamentTeams.length === 0 ? (
+                                <p className="adm-card-sub">{t(lang, "No teams have joined or registered for this tournament yet.", "لم تنضم أو تسجل فرق في هذه البطولة بعد.")}</p>
+                            ) : tournamentTeams.map((team) => (
+                                <div className="adm-match-card" key={`${tour.tournament_id}-${team.team_id}`}>
+                                    <div className="adm-match-head">
+                                        <strong>{team.name}</strong>
+                                        <span className={`adm-badge ${team.is_registered ? "adm-badge--green" : "adm-badge--gray"}`}>
+                                            {team.is_registered ? t(lang, "Registered", "مسجل") : t(lang, "Forming team", "قيد تكوين الفريق")}
+                                        </span>
+                                    </div>
+                                    <div className="adm-match-meta">
+                                        <span>{t(lang, "Leader", "القائد")}: {team.head_name || "—"}</span>
+                                        <span>{team.member_count}/{team.max_members} {t(lang, "members", "أعضاء")}</span>
+                                        <span>{team.sport_name}</span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
 
-                    <button className="adm-btn adm-btn--light" type="button" onClick={() => editTournament(tour)}>{t(lang, "Edit details", "\u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644")}</button></article>; })}</div><Pagination total={data.tournaments.length} page={tournamentPage} onChange={setTournamentPage} lang={lang} />
+                        <div className="adm-tournament-actions">
+                            {tour.status !== "cancelled" ? <button className="adm-btn adm-btn--danger" type="button" disabled={saving} onClick={() => setCancelTarget(tour)}>{t(lang, "Cancel tournament", "إلغاء البطولة")}</button> : <button className="adm-btn adm-btn--primary" type="button" disabled={saving} onClick={() => restoreCancelledTournament(tour)}>{t(lang, "Uncancel tournament", "التراجع عن الإلغاء")}</button>}
+                            <button className="adm-btn adm-btn--danger" type="button" disabled={saving} onClick={() => removeTournament(tour)}>{t(lang, "Delete tournament", "حذف البطولة")}</button>
+                        </div>
+                        <Field label={t(lang, "Tournament winner", "الفريق الفائز")}>
+                            <select className="adm-input adm-select" value={tour.winner_team_id || ""} disabled={saving} onChange={(e) => run(() => updateTournament(tour.tournament_id, { winnerTeamId: e.target.value || null }, sports), t(lang, "Tournament winner updated.", "تم تحديث الفائز بالبطولة."))}>
+                                <option value="">{t(lang, "Not decided", "لم يحدد بعد")}</option>
+                                {data.teams.filter((team) => Number(team.tournament_id) === Number(tour.tournament_id) && team.is_registered).map((team) => <option key={team.team_id} value={team.team_id}>{team.name}</option>)}
+                            </select>
+                        </Field>
+                        <button className="adm-btn adm-btn--light" type="button" onClick={() => editTournament(tour)}>{t(lang, "Edit details", "تعديل التفاصيل")}</button>
+                    </article>;
+                })}
+            </div>
+            <Pagination total={data.tournaments.length} page={tournamentPage} onChange={setTournamentPage} lang={lang} />
             {data.tournaments.length === 0 && !loading && <p className="adm-empty">{t(lang, "No tournaments yet. Create one above.", "\u0644\u0627 \u062a\u0648\u062c\u062f \u0628\u0637\u0648\u0644\u0627\u062a \u062d\u062a\u0649 \u0627\u0644\u0622\u0646. \u0623\u0646\u0634\u0626 \u0628\u0637\u0648\u0644\u0629 \u0645\u0646 \u0627\u0644\u0623\u0639\u0644\u0649.")}</p>}
         </>}
 
         {cancelTarget && <div className="adm-modal-overlay" role="presentation" onClick={() => !saving && setCancelTarget(null)}><div className="adm-modal" role="dialog" aria-modal="true" aria-labelledby="cancel-tournament-title" onClick={(event) => event.stopPropagation()}><div className="adm-modal-header"><h3 id="cancel-tournament-title" className="adm-modal-title">{t(lang, "Confirm tournament cancellation", "تأكيد إلغاء البطولة")}</h3><button className="adm-modal-close" type="button" disabled={saving} onClick={() => setCancelTarget(null)} aria-label={t(lang, "Close", "إغلاق")}>×</button></div><div className="adm-modal-body"><p>{t(lang, `Are you sure you want to cancel “${cancelTarget.name}”?`, `هل أنت متأكد من إلغاء بطولة «${cancelTarget.name}»؟`)}</p><div className="adm-modal-actions"><button className="adm-btn adm-btn--light" type="button" disabled={saving} onClick={() => setCancelTarget(null)}>{t(lang, "Keep tournament", "العودة")}</button><button className="adm-btn adm-btn--danger" type="button" disabled={saving} onClick={confirmTournamentCancellation}>{saving ? t(lang, "Cancelling…", "جارٍ الإلغاء…") : t(lang, "Confirm cancellation", "تأكيد الإلغاء")}</button></div></div></div></div>}
 
-        {tab === "teams" && <>
-            <div className="adm-card">
-                <div className="adm-card-head">
-                    <h2 className="adm-card-title">{t(lang, "Team approval requests", "\u0637\u0644\u0628\u0627\u062a \u0627\u0639\u062a\u0645\u0627\u062f \u0627\u0644\u0641\u0631\u0642")}</h2>
-                    <span className="adm-badge adm-badge--blue">{pendingTeams.length}</span>
-                </div>
-                {visiblePendingTeams.map((team) => <article className="adm-match-card" key={team.team_id}>
-                    <div className="adm-match-head"><strong>{team.name}</strong><span>{team.sport_name}</span></div>
-                    <div className="adm-match-meta"><span>{t(lang, "Team head", "\u0631\u0626\u064a\u0633 \u0627\u0644\u0641\u0631\u064a\u0642")}: {team.head_name}</span><span>{team.member_count}/{team.max_members} {t(lang, "members", "\u0623\u0639\u0636\u0627\u0621")}</span><span>{team.email}</span></div>
-                    <div className="adm-modal-actions">
-                        <button className="adm-btn adm-btn--primary" type="button" disabled={saving} onClick={() => run(() => decideTeamApproval(team.team_id, "active"), t(lang, "Team approved.", "\u062a\u0645 \u0627\u0639\u062a\u0645\u0627\u062f \u0627\u0644\u0641\u0631\u064a\u0642."))}>{t(lang, "Approve team", "\u0627\u0639\u062a\u0645\u0627\u062f \u0627\u0644\u0641\u0631\u064a\u0642")}</button>
-                        <button className="adm-btn adm-btn--light" type="button" disabled={saving} onClick={() => run(() => decideTeamApproval(team.team_id, "rejected"), t(lang, "Team request rejected.", "\u062a\u0645 \u0631\u0641\u0636 \u0637\u0644\u0628 \u0627\u0644\u0641\u0631\u064a\u0642."))}>{t(lang, "Reject", "\u0631\u0641\u0636")}</button>
-                    </div>
-                </article>)}
-                <Pagination total={pendingTeams.length} page={pendingPage} onChange={setPendingPage} lang={lang} />
-                {pendingTeams.length === 0 && <p className="adm-empty">{t(lang, "No team approvals waiting.", "\u0644\u0627 \u062a\u0648\u062c\u062f \u0641\u0631\u0642 \u0628\u0627\u0646\u062a\u0638\u0627\u0631 \u0627\u0644\u0627\u0639\u062a\u0645\u0627\u062f.")}</p>}
-            </div>
-            <div className="adm-card">
-                <h2 className="adm-card-title">{t(lang, "Team directory", "\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0641\u0631\u0642")}</h2>
-                <div className="adm-plan-grid">{visibleTeams.map((team) => <article className="adm-plan-card" key={team.team_id}>
-                    <div className="adm-card-head"><h3 className="adm-card-title">{team.name}</h3><span className={`adm-badge ${team.status === "active" ? "adm-badge--green" : "adm-badge--gray"}`}>{team.status}</span></div>
-                    <p className="adm-card-sub">{team.sport_name || t(lang, "Sport not set", "\u0644\u0645 \u062a\u062d\u062f\u062f \u0627\u0644\u0631\u064a\u0627\u0636\u0629")}</p>
-                    <p>{t(lang, "Team head", "\u0631\u0626\u064a\u0633 \u0627\u0644\u0641\u0631\u064a\u0642")}: {team.head_name || "—"}</p>
-                    <p>{t(lang, "Roster", "\u0627\u0644\u0623\u0639\u0636\u0627\u0621")}: {team.member_count ?? 0}/{team.max_members ?? 0} {t(lang, "members", "\u0623\u0639\u0636\u0627\u0621")}</p>
-                </article>)}</div><Pagination total={data.teams.length} page={teamPage} onChange={setTeamPage} lang={lang} />
-                {data.teams.length === 0 && <p className="adm-empty">{t(lang, "No teams have been created yet.", "\u0644\u0645 \u064a\u062a\u0645 \u0625\u0646\u0634\u0627\u0621 \u0641\u0631\u0642 \u0628\u0639\u062f.")}</p>}
-            </div>
-        </>}
         {tab === "matches" && <>
             <div className="adm-card">
                 <h2 className="adm-card-title">{t(lang, "Schedule a tournament match", "\u062c\u062f\u0648\u0644\u0629 \u0645\u0628\u0627\u0631\u0627\u0629 \u0641\u064a \u0627\u0644\u0628\u0637\u0648\u0644\u0629")}</h2>

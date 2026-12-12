@@ -1519,6 +1519,16 @@ html.dark .adm-table-group-row td {
   width: 100%;
   margin: 4px 0;
 }
+.adm-tournament-team-list {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0;
+}
+.adm-tournament-team-list > strong {
+  color: var(--text-primary);
+  font-size: 14px;
+}
 .adm-plan-card .adm-tournament-actions .adm-btn {
   position: static;
   flex: 1 1 140px;
