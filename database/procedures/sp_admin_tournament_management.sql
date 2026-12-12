@@ -75,10 +75,38 @@ GO
 
 CREATE OR ALTER PROCEDURE dbo.sp_admin_delete_tournament @tournament_id int AS
 BEGIN
-  SET NOCOUNT ON;
-  DELETE FROM dbo.tournament WHERE tournament_id=@tournament_id;
-  IF @@ROWCOUNT=0 THROW 51014,'Tournament not found.',1;
-  SELECT @tournament_id AS tournament_id,CAST(1 AS bit) AS deleted;
+  SET NOCOUNT ON; SET XACT_ABORT ON;
+  IF NOT EXISTS (SELECT 1 FROM dbo.tournament WHERE tournament_id=@tournament_id)
+    THROW 51014,'Tournament not found.',1;
+
+  BEGIN TRANSACTION;
+  BEGIN TRY
+    -- A tournament-scoped team should only be referenced by this tournament.
+    -- Protect unrelated registrations/matches if old or manual data violates that rule.
+    IF EXISTS (
+      SELECT 1 FROM dbo.team scoped
+      WHERE scoped.tournament_id=@tournament_id
+        AND (
+          EXISTS (SELECT 1 FROM dbo.tournament_team tt WHERE tt.team_id=scoped.team_id AND tt.tournament_id<>@tournament_id)
+          OR EXISTS (SELECT 1 FROM dbo.[match] m WHERE m.tournament_id<>@tournament_id AND (m.team1_id=scoped.team_id OR m.team2_id=scoped.team_id))
+        )
+    )
+      THROW 51021,'A tournament team is also referenced by another tournament. Remove those other references first.',1;
+
+    -- Remove dependent rows before the scoped teams: the team-to-tournament FK
+    -- intentionally preserves tournament teams unless this procedure deletes them.
+    DELETE FROM dbo.[match] WHERE tournament_id=@tournament_id;
+    DELETE FROM dbo.tournament_team WHERE tournament_id=@tournament_id;
+    DELETE FROM dbo.team WHERE tournament_id=@tournament_id;
+    DELETE FROM dbo.tournament WHERE tournament_id=@tournament_id;
+
+    COMMIT TRANSACTION;
+    SELECT @tournament_id AS tournament_id,CAST(1 AS bit) AS deleted;
+  END TRY
+  BEGIN CATCH
+    IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
+    THROW;
+  END CATCH
 END;
 GO
 
