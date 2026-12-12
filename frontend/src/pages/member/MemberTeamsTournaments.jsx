@@ -58,7 +58,6 @@ export default function MemberTeamsTournaments({ mode, lang }) {
     const [selectedTournament, setSelectedTournament] = useState(null);
     const [availableTeams, setAvailableTeams] = useState([]);
     const [newTournamentTeamName, setNewTournamentTeamName] = useState("");
-    const [newTournamentTeamSize, setNewTournamentTeamSize] = useState("5");
     const [registerTeamId, setRegisterTeamId] = useState("");
     const [realBalance, setRealBalance] = useState(null);
 
@@ -359,7 +358,6 @@ export default function MemberTeamsTournaments({ mode, lang }) {
         try {
             const team = await createTournamentTeam(selectedTournament.tournament_id, {
                 name: newTournamentTeamName.trim(),
-                maxMembers: Number(newTournamentTeamSize),
             });
             setNewTournamentTeamName("");
             const [detail, mine, all] = await Promise.all([
@@ -868,6 +866,7 @@ export default function MemberTeamsTournaments({ mode, lang }) {
                                 {selectedTournament.sport_name} · {selectedTournament.format} ·{" "}
                                 {fmtDate(selectedTournament.start_date, lang)} –{" "}
                                 {fmtDate(selectedTournament.end_date, lang)} ·{" "}
+                                {say("Team size", "حجم الفريق")}: {selectedTournament.team_size} ·{" "}
                                 {say("Entry fee", "رسوم الاشتراك")}: {money(selectedTournament.entry_fee)} ·{" "}
                                 {say("Prize", "الجائزة")}: {money(selectedTournament.prize)}
                             </p>
@@ -885,16 +884,12 @@ export default function MemberTeamsTournaments({ mode, lang }) {
                         <>
                             <h3>{say("Create a team for this tournament", "أنشئ فريقًا لهذه البطولة")}</h3>
                             <p className="member-empty">
-                                {say("You become the team leader. Choose the maximum roster size; team members request to join and you approve them below.", "ستصبح قائد الفريق. اختر الحد الأقصى للأعضاء؛ يرسل الأعضاء طلبات الانضمام وتوافق عليها أدناه.")}
+                                {say(`The admin set each team to ${selectedTournament.team_size} members. You become the leader and approve join requests.`, `حدد المشرف حجم الفريق بـ ${selectedTournament.team_size} أعضاء. ستصبح القائد وتوافق على طلبات الانضمام.`)}
                             </p>
                             <form className="member-inline-form" onSubmit={handleCreateTournamentTeam} noValidate style={{ marginBottom: "20px" }}>
                                 <label>
                                     {say("Team name", "اسم الفريق")}
                                     <input type="text" maxLength={100} value={newTournamentTeamName} onChange={(e) => setNewTournamentTeamName(e.target.value)} disabled={busy} />
-                                </label>
-                                <label>
-                                    {say("Maximum team members", "الحد الأقصى لأعضاء الفريق")}
-                                    <input type="number" min="2" max="50" value={newTournamentTeamSize} onChange={(e) => setNewTournamentTeamSize(e.target.value)} disabled={busy} />
                                 </label>
                                 <button className="member-button member-button--primary" type="submit" disabled={busy || tournamentTeams.length >= Number(selectedTournament.max_teams)}>
                                     {say("Create tournament team", "إنشاء فريق البطولة")}

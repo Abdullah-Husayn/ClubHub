@@ -442,6 +442,7 @@ export async function createTournament(payload) {
         format: payload.format,
         entryFee: Number(payload.entryFee),
         maxTeams: Number(payload.maxTeams),
+        teamSize: Number(payload.teamSize),
         prize: Number(payload.prize),
     };
     const res = await fetch(`${API_BASE_URL}/admin/tournaments`, { method: "POST", headers: getAuthHeaders(), body: JSON.stringify(body) });
@@ -453,6 +454,7 @@ export async function updateTournament(tournamentId, payload) {
     if (Object.hasOwn(payload, "sportId")) body.sportId = Number(payload.sportId);
     if (Object.hasOwn(payload, "entryFee")) body.entryFee = Number(payload.entryFee);
     if (Object.hasOwn(payload, "maxTeams")) body.maxTeams = Number(payload.maxTeams);
+    if (Object.hasOwn(payload, "teamSize")) body.teamSize = Number(payload.teamSize);
     if (Object.hasOwn(payload, "prize")) body.prize = Number(payload.prize);
     const res = await fetch(`${API_BASE_URL}/admin/tournaments/${tournamentId}`, { method: "PUT", headers: getAuthHeaders(), body: JSON.stringify(body) });
     return handleResponse(res);

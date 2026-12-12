@@ -13,7 +13,7 @@ const positiveId = value => /^\d+$/.test(String(value)) && Number(value) > 0;
 const numberOrNull = value => value === '' || value === undefined || value === null ? null : Number(value);
 const sendFailure = (res, error, message) => {
     const dbNumber = Number(error.number);
-    const knownRule = (dbNumber >= 51001 && dbNumber <= 51019) || dbNumber === 51021;
+    const knownRule = (dbNumber >= 51001 && dbNumber <= 51019) || [51021, 51022].includes(dbNumber);
     if ([51014, 51008, 51010].includes(dbNumber)) return res.status(404).json({ code: 'NOT_FOUND', message: error.message });
     if (knownRule) return res.status(400).json({ code: 'BUSINESS_RULE', message: error.message });
     if ([207, 208, 2812].includes(dbNumber)) return res.status(503).json({ code: 'TOURNAMENT_DB_UPDATE_REQUIRED', message: 'Tournament database procedures are not installed. Run the tournament database deployment command, then refresh.' });
@@ -35,6 +35,7 @@ export async function saveTournament(req, res) {
     const prize = numberOrNull(body.prize);
     const winnerProvided = Object.hasOwn(body, 'winnerTeamId');
     const winnerTeamId = winnerProvided ? numberOrNull(body.winnerTeamId) : null;
+    const teamSize = body.teamSize === undefined ? null : numberOrNull(body.teamSize);
 
     if (tournamentId && !positiveId(tournamentId)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid tournament.' });
     if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.trim().length > 150)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a tournament name of up to 150 characters.' });
@@ -44,12 +45,13 @@ export async function saveTournament(req, res) {
     if (winnerProvided && winnerTeamId !== null && !positiveId(winnerTeamId)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid winner.' });
     for (const [label, value] of [['entry fee', entryFee], ['prize', prize]]) if (value !== null && (!Number.isFinite(value) || value < 0)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: `Enter a valid ${label}.` });
     if (maxTeams !== null && (!Number.isInteger(maxTeams) || maxTeams < 2)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Team limit must be at least two.' });
+    if (teamSize !== null && (!Number.isInteger(teamSize) || teamSize < 2 || teamSize > 50)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Team size must be between 2 and 50 members.' });
 
     try {
         const tournament = await saveAdminTournament({
             tournamentId, name: typeof name === 'string' ? name.trim() : null,
             sportId: numberOrNull(sportId), startDate: startDate || null, endDate: endDate || null,
-            format: format || null, entryFee, maxTeams, prize, status: status || null,
+            format: format || null, entryFee, maxTeams, teamSize, prize, status: status || null,
             winnerTeamId, setWinner: winnerProvided,
         });
         return res.status(tournamentId ? 200 : 201).json({ tournament });

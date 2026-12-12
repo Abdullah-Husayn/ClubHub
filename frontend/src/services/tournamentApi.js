@@ -90,11 +90,11 @@ export async function createTeam(name, sportId) {
     return data.team;
 }
 
-export async function createTournamentTeam(tournamentId, { name, maxMembers }) {
+export async function createTournamentTeam(tournamentId, { name }) {
     const res = await fetch(`${API_BASE_URL}/teams/tournaments/${tournamentId}/teams`, {
         method: "POST",
         headers: getAuthHeaders(),
-        body: JSON.stringify({ name, maxMembers }),
+        body: JSON.stringify({ name }),
     });
     const data = await handleResponse(res);
     return data.team;

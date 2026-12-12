@@ -13,10 +13,13 @@ CREATE OR ALTER PROCEDURE dbo.sp_tournament_create
     @format        VARCHAR(50),
     @entry_fee     DECIMAL(10,2),
     @max_teams     INT,
-    @prize         DECIMAL(10,2) = 0.00
+    @prize         DECIMAL(10,2) = 0.00,
+    @team_size     INT = 5
 AS
 BEGIN
     SET NOCOUNT ON;
+
+    SET @team_size = COALESCE(@team_size, 5);
 
     IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @admin_user_id)
         THROW 51300, 'UNAUTHORIZED_ADMIN', 1;
@@ -34,7 +37,7 @@ BEGIN
     IF @end_date < @start_date
         THROW 51304, 'INVALID_DATE_RANGE', 1;
 
-    IF @max_teams < 2 OR @entry_fee < 0 OR @prize < 0
+    IF @max_teams < 2 OR @team_size NOT BETWEEN 2 AND 50 OR @entry_fee < 0 OR @prize < 0
         THROW 51305, 'INVALID_TOURNAMENT_PARAMS', 1;
 
     DECLARE @today DATE = CAST(SYSDATETIME() AS DATE);
@@ -45,10 +48,10 @@ BEGIN
     END;
 
     INSERT INTO dbo.[tournament] (
-        sport_id, name, start_date, end_date, format, entry_fee, max_teams, prize, status
+        sport_id, name, start_date, end_date, format, entry_fee, max_teams, team_size, prize, status
     )
     VALUES (
-        @sport_id, @name, @start_date, @end_date, @format, @entry_fee, @max_teams, @prize, @initial_status
+        @sport_id, @name, @start_date, @end_date, @format, @entry_fee, @max_teams, @team_size, @prize, @initial_status
     );
 
     DECLARE @tournament_id INT = CONVERT(INT, SCOPE_IDENTITY());
@@ -63,6 +66,7 @@ BEGIN
         t.format,
         t.entry_fee,
         t.max_teams,
+        t.team_size,
         t.prize,
         t.winner_team_id,
         t.status,

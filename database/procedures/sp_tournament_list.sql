@@ -35,6 +35,7 @@ BEGIN
         t.format,
         t.entry_fee,
         t.max_teams,
+        t.team_size,
         t.prize,
         t.winner_team_id,
         w.name AS winner_team_name,

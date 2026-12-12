@@ -1,15 +1,12 @@
 CREATE OR ALTER PROCEDURE dbo.sp_member_create_tournament_team
     @tournament_id INT,
     @member_id INT,
-    @name NVARCHAR(100),
-    @max_members INT
+    @name NVARCHAR(100)
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    IF @max_members NOT BETWEEN 2 AND 50
-        THROW 51401, 'INVALID_TEAM_SIZE', 1;
     IF NULLIF(LTRIM(RTRIM(@name)), N'') IS NULL
         THROW 51402, 'TEAM_NAME_REQUIRED', 1;
     IF NOT EXISTS (SELECT 1 FROM dbo.[member] WHERE user_id = @member_id)
@@ -17,8 +14,9 @@ BEGIN
 
     BEGIN TRANSACTION;
     BEGIN TRY
-        DECLARE @sport_id INT, @max_teams INT, @tournament_status VARCHAR(20), @start_date DATE;
-        SELECT @sport_id = sport_id, @max_teams = max_teams,
+        DECLARE @sport_id INT, @max_teams INT, @team_size INT,
+                @tournament_status VARCHAR(20), @start_date DATE;
+        SELECT @sport_id = sport_id, @max_teams = max_teams, @team_size = team_size,
                @tournament_status = status, @start_date = start_date
         FROM dbo.tournament WITH (UPDLOCK, HOLDLOCK)
         WHERE tournament_id = @tournament_id;
@@ -53,7 +51,7 @@ BEGIN
         INSERT INTO dbo.team (name, created_by_member_id, sport_id, head_member_id,
                               max_members, status, tournament_id)
         VALUES (LTRIM(RTRIM(@name)), @member_id, @sport_id, @member_id,
-                @max_members, 'active', @tournament_id);
+                @team_size, 'active', @tournament_id);
 
         DECLARE @team_id INT = CONVERT(INT, SCOPE_IDENTITY());
         INSERT INTO dbo.team_member (team_id, member_id) VALUES (@team_id, @member_id);

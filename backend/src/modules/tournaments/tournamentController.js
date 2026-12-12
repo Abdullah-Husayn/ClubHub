@@ -75,7 +75,7 @@ export async function detail(req, res) {
 
 export async function createTournament(req, res) {
     const body = req.body || {};
-    const { sportId, name, startDate, endDate, format, entryFee = 0, maxTeams, prize = 0 } = body;
+    const { sportId, name, startDate, endDate, format, entryFee = 0, maxTeams, teamSize = 5, prize = 0 } = body;
     const normalizedFormat = formatsMap[format];
 
     if (
@@ -91,6 +91,8 @@ export async function createTournament(req, res) {
         Number(entryFee) < 0 ||
         !Number.isInteger(Number(maxTeams)) ||
         Number(maxTeams) < 2 ||
+        !Number.isInteger(Number(teamSize)) ||
+        Number(teamSize) < 2 || Number(teamSize) > 50 ||
         !Number.isFinite(Number(prize)) ||
         Number(prize) < 0
     ) {
@@ -110,6 +112,7 @@ export async function createTournament(req, res) {
             format: normalizedFormat,
             entryFee: Number(entryFee),
             maxTeams: Number(maxTeams),
+            teamSize: Number(teamSize),
             prize: Number(prize),
         });
         return res.status(201).json({ tournament });
@@ -119,6 +122,7 @@ export async function createTournament(req, res) {
             TOURNAMENT_NAME_TAKEN: [409, 'TOURNAMENT_NAME_TAKEN', 'That tournament name is already in use.'],
             SPORT_NOT_FOUND: [404, 'SPORT_NOT_FOUND', 'Sport not found.'],
             INVALID_DATE_RANGE: [400, 'VALIDATION_ERROR', 'End date must be on or after start date.'],
+            INVALID_TOURNAMENT_PARAMS: [400, 'VALIDATION_ERROR', 'Team limit, team size, entry fee, or prize is outside the allowed range.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         console.error('Tournament creation failed:', error.message);
@@ -354,16 +358,14 @@ export async function createTeam(req, res) {
 export async function createTournamentScopedTeam(req, res) {
     const tournamentId = Number(req.params.tournamentId);
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-    const maxMembers = Number(req.body?.maxMembers);
-    if (!positiveId(tournamentId) || !name || name.length > 100 || !Number.isInteger(maxMembers) || maxMembers < 2 || maxMembers > 50) {
-        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a team name and choose a roster size between 2 and 50.' });
+    if (!positiveId(tournamentId) || !name || name.length > 100) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a team name of up to 100 characters.' });
     }
     try {
-        const team = await createTournamentTeamInDb({ tournamentId, memberId: req.user.userId, name, maxMembers });
+        const team = await createTournamentTeamInDb({ tournamentId, memberId: req.user.userId, name });
         return res.status(201).json({ team });
     } catch (error) {
         const mapped = mapDomainError(error, {
-            INVALID_TEAM_SIZE: [400, 'INVALID_TEAM_SIZE', 'Team size must be between 2 and 50.'],
             MEMBER_NOT_FOUND: [403, 'MEMBER_NOT_FOUND', 'Only member accounts can create a team.'],
             TOURNAMENT_NOT_FOUND: [404, 'TOURNAMENT_NOT_FOUND', 'Tournament not found.'],
             TOURNAMENT_CLOSED: [409, 'TOURNAMENT_CLOSED', 'Teams can only be created for an upcoming tournament.'],
@@ -372,6 +374,12 @@ export async function createTournamentScopedTeam(req, res) {
             TOURNAMENT_TEAM_LIMIT_REACHED: [409, 'TOURNAMENT_TEAM_LIMIT_REACHED', 'This tournament has reached its team limit.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
+        if ([2601, 2627].includes(Number(error.number))) {
+            return res.status(409).json({ code: 'TEAM_NAME_TAKEN', message: 'A team with this name already exists in this tournament. Choose another name.' });
+        }
+        if ([207, 208, 2812].includes(Number(error.number))) {
+            return res.status(503).json({ code: 'TOURNAMENT_DB_UPDATE_REQUIRED', message: 'Tournament database updates are missing. Run the tournament database deployment command and retry.' });
+        }
         console.error('Tournament team creation failed:', error.message);
         return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not create a team for this tournament.' });
     }

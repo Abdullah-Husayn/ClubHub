@@ -20,7 +20,7 @@ export async function getAdminTournamentWorkspace() {
     return { tournaments, teams, matches, referees };
 }
 
-export async function saveAdminTournament({ tournamentId = null, name = null, sportId = null, startDate = null, endDate = null, format = null, entryFee = null, maxTeams = null, prize = null, status = null, winnerTeamId = null, setWinner = false }) {
+export async function saveAdminTournament({ tournamentId = null, name = null, sportId = null, startDate = null, endDate = null, format = null, entryFee = null, maxTeams = null, teamSize = null, prize = null, status = null, winnerTeamId = null, setWinner = false }) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
         .input('tournament_id', sql.Int, tournamentId)
@@ -31,6 +31,7 @@ export async function saveAdminTournament({ tournamentId = null, name = null, sp
         .input('format', sql.VarChar(50), format)
         .input('entry_fee', sql.Decimal(10, 2), entryFee)
         .input('max_teams', sql.Int, maxTeams)
+        .input('team_size', sql.Int, teamSize)
         .input('prize', sql.Decimal(10, 2), prize)
         .input('status', sql.VarChar(20), status)
         .input('winner_team_id', sql.Int, winnerTeamId)
@@ -137,6 +138,7 @@ export async function createTournament({
     format,
     entryFee,
     maxTeams,
+    teamSize = 5,
     prize = 0,
 }) {
     const pool = requirePool(await getDbPool());
@@ -149,6 +151,7 @@ export async function createTournament({
         .input('format', sql.VarChar(50), format)
         .input('entry_fee', sql.Decimal(10, 2), entryFee)
         .input('max_teams', sql.Int, maxTeams)
+        .input('team_size', sql.Int, teamSize)
         .input('prize', sql.Decimal(10, 2), prize)
         .execute('dbo.sp_tournament_create');
     return result.recordset[0];
@@ -175,13 +178,12 @@ export async function registerTeam({ tournamentId, teamId, memberId }) {
     return result.recordset[0];
 }
 
-export async function createTournamentTeam({ tournamentId, memberId, name, maxMembers }) {
+export async function createTournamentTeam({ tournamentId, memberId, name }) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
         .input('tournament_id', sql.Int, tournamentId)
         .input('member_id', sql.Int, memberId)
         .input('name', sql.NVarChar(100), name)
-        .input('max_members', sql.Int, maxMembers)
         .execute('dbo.sp_member_create_tournament_team');
     return result.recordset?.[0] || null;
 }

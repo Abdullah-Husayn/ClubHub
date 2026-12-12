@@ -10,7 +10,7 @@
 - `PATCH /api/tournaments/matches/:matchId` — admin; record match result, `winnerTeamId`, and `status` (`completed` / `cancelled`).
 
 ## Teams
-- `POST /api/teams/tournaments/:tournamentId/teams` — member; create a team for one upcoming tournament and become its leader/first member (`{ "name": "Team Name", "maxMembers": 5 }`).
+- `POST /api/teams/tournaments/:tournamentId/teams` — member; create a team for one upcoming tournament and become its leader/first member (`{ "name": "Team Name" }`). The tournament's admin-configured team size is applied automatically.
 - `POST /api/teams/tournaments/:tournamentId/teams/:teamId/join` — member; request to join a team created for that upcoming tournament.
 - `GET /api/teams` — authenticated; list all teams with member counts and whether current user is a member/leader.
 - `GET /api/teams/mine` — member; list teams the authenticated member belongs to.

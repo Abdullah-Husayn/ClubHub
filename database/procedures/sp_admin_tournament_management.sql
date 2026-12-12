@@ -7,7 +7,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_admin_get_tournament_data AS
 BEGIN
   SET NOCOUNT ON;
   SELECT t.tournament_id,t.name,t.sport_id,s.name AS sport_name,t.start_date,t.end_date,t.format,
-    t.entry_fee,t.max_teams,t.prize,t.winner_team_id,w.name AS winner_team_name,
+    t.entry_fee,t.max_teams,t.team_size,t.prize,t.winner_team_id,w.name AS winner_team_name,
     CASE WHEN t.status='cancelled' THEN 'cancelled'
       WHEN CAST(SYSDATETIME() AS date)<t.start_date THEN 'upcoming'
       WHEN CAST(SYSDATETIME() AS date)>t.end_date THEN 'completed'
@@ -16,7 +16,7 @@ BEGIN
   FROM dbo.tournament t JOIN dbo.sport s ON s.sport_id=t.sport_id
   LEFT JOIN dbo.team w ON w.team_id=t.winner_team_id
   LEFT JOIN dbo.tournament_team tt ON tt.tournament_id=t.tournament_id
-  GROUP BY t.tournament_id,t.name,t.sport_id,s.name,t.start_date,t.end_date,t.format,t.entry_fee,t.max_teams,t.prize,t.winner_team_id,w.name,t.status
+  GROUP BY t.tournament_id,t.name,t.sport_id,s.name,t.start_date,t.end_date,t.format,t.entry_fee,t.max_teams,t.team_size,t.prize,t.winner_team_id,w.name,t.status
   ORDER BY t.start_date DESC;
   SELECT tm.team_id,tm.name,tm.sport_id,s.name AS sport_name,tm.head_member_id,
     CONCAT(u.first_name,' ',u.last_name) AS head_name,tm.max_members,tm.status,
@@ -40,24 +40,31 @@ GO
 
 CREATE OR ALTER PROCEDURE dbo.sp_admin_save_tournament
   @tournament_id int=NULL,@name nvarchar(150)=NULL,@sport_id int=NULL,@start_date date=NULL,@end_date date=NULL,@format varchar(50)=NULL,
-  @entry_fee decimal(10,2)=NULL,@max_teams int=NULL,@prize decimal(10,2)=NULL,@status varchar(20)=NULL,
+  @entry_fee decimal(10,2)=NULL,@max_teams int=NULL,@team_size int=NULL,@prize decimal(10,2)=NULL,@status varchar(20)=NULL,
   @winner_team_id int=NULL,@set_winner bit=0
 AS BEGIN SET NOCOUNT ON;
   IF @status IS NOT NULL AND @status<>'cancelled'
     THROW 51001,'Tournament status is automatic; only cancellation can be set manually.',1;
+  IF @team_size IS NOT NULL AND @team_size NOT BETWEEN 2 AND 50
+    THROW 51001,'Team size must be between 2 and 50 members.',1;
   IF @tournament_id IS NULL
   BEGIN
     IF @name IS NULL OR @sport_id IS NULL OR @start_date IS NULL OR @end_date IS NULL OR @format IS NULL OR @entry_fee IS NULL OR @max_teams IS NULL OR @prize IS NULL
       THROW 51001,'Complete all required tournament values.',1;
     IF @end_date<@start_date OR @max_teams<2 OR @entry_fee<0 OR @prize<0 THROW 51001,'Invalid tournament values.',1;
-    INSERT dbo.tournament(sport_id,name,start_date,end_date,format,entry_fee,max_teams,prize,status,winner_team_id)
-      VALUES(@sport_id,@name,@start_date,@end_date,@format,@entry_fee,@max_teams,@prize,COALESCE(@status,'upcoming'),@winner_team_id);
+    INSERT dbo.tournament(sport_id,name,start_date,end_date,format,entry_fee,max_teams,team_size,prize,status,winner_team_id)
+      VALUES(@sport_id,@name,@start_date,@end_date,@format,@entry_fee,@max_teams,COALESCE(@team_size,5),@prize,COALESCE(@status,'upcoming'),@winner_team_id);
   END
   ELSE
   BEGIN
+    IF @team_size IS NOT NULL AND EXISTS (
+      SELECT 1 FROM dbo.team tm JOIN dbo.tournament tr ON tr.tournament_id=tm.tournament_id
+      WHERE tm.tournament_id=@tournament_id AND tr.team_size<>@team_size
+    )
+      THROW 51022,'Team size cannot change after teams have been created for this tournament.',1;
     UPDATE dbo.tournament SET sport_id=COALESCE(@sport_id,sport_id),name=COALESCE(@name,name),
       start_date=COALESCE(@start_date,start_date),end_date=COALESCE(@end_date,end_date),format=COALESCE(@format,format),
-      entry_fee=COALESCE(@entry_fee,entry_fee),max_teams=COALESCE(@max_teams,max_teams),prize=COALESCE(@prize,prize),
+      entry_fee=COALESCE(@entry_fee,entry_fee),max_teams=COALESCE(@max_teams,max_teams),team_size=COALESCE(@team_size,team_size),prize=COALESCE(@prize,prize),
       status=COALESCE(@status,status),winner_team_id=CASE WHEN @set_winner=1 THEN @winner_team_id ELSE winner_team_id END
       WHERE tournament_id=@tournament_id;
     IF @@ROWCOUNT=0 THROW 51014,'Tournament not found.',1;
