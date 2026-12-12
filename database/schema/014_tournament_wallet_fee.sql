@@ -9,7 +9,9 @@ BEGIN
 
     IF @type_constraint IS NOT NULL
     BEGIN
-        EXEC(N'ALTER TABLE dbo.wallet_transaction DROP CONSTRAINT ' + QUOTENAME(@type_constraint));
+        DECLARE @drop_sql NVARCHAR(500);
+        SET @drop_sql = N'ALTER TABLE dbo.wallet_transaction DROP CONSTRAINT ' + QUOTENAME(@type_constraint);
+        EXEC sys.sp_executesql @drop_sql;
     END;
 
     IF NOT EXISTS (
