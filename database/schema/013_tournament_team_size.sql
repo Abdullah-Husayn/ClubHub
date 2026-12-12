@@ -43,7 +43,11 @@ GROUP BY kc.name, kc.unique_index_id
 HAVING COUNT(*) = 1 AND MAX(CASE WHEN c.name = 'name' THEN 1 ELSE 0 END) = 1;
 
 IF @unique_name_constraint IS NOT NULL
-    EXEC (N'ALTER TABLE dbo.team DROP CONSTRAINT ' + QUOTENAME(@unique_name_constraint));
+BEGIN
+    DECLARE @drop_constraint_sql NVARCHAR(300);
+    SET @drop_constraint_sql = N'ALTER TABLE dbo.team DROP CONSTRAINT ' + QUOTENAME(@unique_name_constraint);
+    EXEC sys.sp_executesql @drop_constraint_sql;
+END;
 GO
 
 IF NOT EXISTS (
