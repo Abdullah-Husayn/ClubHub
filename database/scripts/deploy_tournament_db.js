@@ -6,8 +6,15 @@ import { getDbPool } from '../../backend/src/config/db.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const files = [
     '../schema/008_team_lifecycle.sql',
+    '../schema/009_team_join_requests.sql',
+    '../schema/012_tournament_scoped_teams.sql',
     '../procedures/sp_team_lifecycle.sql',
+    '../procedures/sp_team_list_for_member.sql',
+    '../procedures/sp_team_join_requests.sql',
     '../procedures/sp_admin_tournament_management.sql',
+    '../procedures/sp_tournament_get.sql',
+    '../procedures/sp_tournament_register_team.sql',
+    '../procedures/sp_tournament_team_membership.sql',
 ];
 
 async function deploy() {

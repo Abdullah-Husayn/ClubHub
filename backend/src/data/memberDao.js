@@ -587,36 +587,47 @@ export async function enrollMemberProgramInDb({ memberId, programId }) {
     }
 
     if (enrollment) {
-        const progRes = await pool.request()
-            .input('program_id', sql.Int, programId)
-            .query(`SELECT coach_id, title, price FROM dbo.[training_program] WHERE program_id = @program_id`);
-        const prog = progRes.recordset[0];
-        const price = parseFloat(enrollment.amount_paid || prog?.price || 0);
-
-        await logWalletTransaction(pool, {
-            userId: memberId,
-            amount: price,
-            type: 'booking_fee',
-            description: `Training: ${enrollment.program_title || prog?.title}`,
-            descriptionAr: `تدريب: ${enrollment.program_title || prog?.title}`,
-        });
-
-        if (prog?.coach_id) {
-            await logWalletTransaction(pool, {
-                userId: prog.coach_id,
-                amount: price,
-                type: 'earning',
-                description: `Enrollment: ${prog.title}`,
-                descriptionAr: `اشتراك متدرب: ${prog.title}`,
-            });
+        // Enrollment and wallet changes are already committed by the procedure.
+        // Keep optional bookkeeping best-effort so a later lookup cannot make a
+        // successful enrollment appear to have failed to the member.
+        let program = null;
+        try {
+            const progRes = await pool.request()
+                .input('program_id', sql.Int, programId)
+                .query(`SELECT coach_id, title, price FROM dbo.[training_program] WHERE program_id = @program_id`);
+            program = progRes.recordset[0] || null;
+        } catch (error) {
+            console.warn('Training enrollment metadata lookup failed:', error.message);
         }
 
-        await createMemberNotification(
-            pool,
-            memberId,
-            `You are enrolled in ${enrollment.program_title}.`,
-            'training',
-        );
+        const price = parseFloat(enrollment.amount_paid ?? program?.price ?? 0);
+        const title = enrollment.program_title || program?.title || 'training program';
+        try {
+            await logWalletTransaction(pool, {
+                userId: memberId,
+                amount: price,
+                type: 'booking_fee',
+                description: `Training: ${title}`,
+                descriptionAr: `تدريب: ${title}`,
+            });
+            if (program?.coach_id) {
+                await logWalletTransaction(pool, {
+                    userId: program.coach_id,
+                    amount: price,
+                    type: 'earning',
+                    description: `Enrollment: ${title}`,
+                    descriptionAr: `اشتراك متدرب: ${title}`,
+                });
+            }
+        } catch (error) {
+            console.warn('Training enrollment transaction logging failed:', error.message);
+        }
+
+        try {
+            await createMemberNotification(pool, memberId, `You are enrolled in ${title}.`, 'training');
+        } catch (error) {
+            console.warn('Training enrollment notification failed:', error.message);
+        }
     }
 
     return enrollment;

@@ -50,17 +50,22 @@ BEGIN
 
     -- 2. Registered Teams
     SELECT
-        tt.team_id,
+        tm.team_id,
         tm.name AS team_name,
         tm.created_by_member_id,
+        tm.tournament_id,
+        tm.max_members,
+        tm.status AS team_status,
         ISNULL(LTRIM(RTRIM(CONCAT(u.first_name, N' ', u.last_name))), N'Club Seeded') AS leader_name,
         (SELECT COUNT(*) FROM dbo.[team_member] mem WHERE mem.team_id = tm.team_id) AS member_count,
         tt.registered_at,
-        tt.amount_paid
-    FROM dbo.[tournament_team] tt
-    JOIN dbo.[team] tm ON tm.team_id = tt.team_id
-    LEFT JOIN dbo.[user] u ON u.user_id = tm.created_by_member_id
-    WHERE tt.tournament_id = @tournament_id
+        tt.amount_paid,
+        CONVERT(BIT, CASE WHEN tt.team_id IS NULL THEN 0 ELSE 1 END) AS is_registered
+    FROM dbo.[team] tm
+    LEFT JOIN dbo.[tournament_team] tt
+      ON tt.team_id = tm.team_id AND tt.tournament_id = @tournament_id
+    LEFT JOIN dbo.[user] u ON u.user_id = COALESCE(tm.head_member_id, tm.created_by_member_id)
+    WHERE tm.tournament_id = @tournament_id OR tt.tournament_id = @tournament_id
     ORDER BY tm.name ASC;
 
     -- 3. Tournament Matches

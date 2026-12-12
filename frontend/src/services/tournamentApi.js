@@ -90,6 +90,25 @@ export async function createTeam(name, sportId) {
     return data.team;
 }
 
+export async function createTournamentTeam(tournamentId, { name, maxMembers }) {
+    const res = await fetch(`${API_BASE_URL}/teams/tournaments/${tournamentId}/teams`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ name, maxMembers }),
+    });
+    const data = await handleResponse(res);
+    return data.team;
+}
+
+export async function requestJoinTournamentTeam(tournamentId, teamId) {
+    const res = await fetch(`${API_BASE_URL}/teams/tournaments/${tournamentId}/teams/${teamId}/join`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+    });
+    const data = await handleResponse(res);
+    return data.request;
+}
+
 export async function joinTeam(teamId) {
     const res = await fetch(`${API_BASE_URL}/teams/${teamId}/members`, {
         method: "POST",

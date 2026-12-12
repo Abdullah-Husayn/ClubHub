@@ -175,6 +175,27 @@ export async function registerTeam({ tournamentId, teamId, memberId }) {
     return result.recordset[0];
 }
 
+export async function createTournamentTeam({ tournamentId, memberId, name, maxMembers }) {
+    const pool = requirePool(await getDbPool());
+    const result = await pool.request()
+        .input('tournament_id', sql.Int, tournamentId)
+        .input('member_id', sql.Int, memberId)
+        .input('name', sql.NVarChar(100), name)
+        .input('max_members', sql.Int, maxMembers)
+        .execute('dbo.sp_member_create_tournament_team');
+    return result.recordset?.[0] || null;
+}
+
+export async function requestJoinTournamentTeam({ tournamentId, teamId, memberId }) {
+    const pool = requirePool(await getDbPool());
+    const result = await pool.request()
+        .input('tournament_id', sql.Int, tournamentId)
+        .input('team_id', sql.Int, teamId)
+        .input('member_id', sql.Int, memberId)
+        .execute('dbo.sp_member_request_tournament_team_join');
+    return result.recordset?.[0] || null;
+}
+
 export async function scheduleMatch({
     adminUserId,
     tournamentId,

@@ -2,7 +2,7 @@
 
 ## Tournaments & Matches
 - `GET /api/tournaments?status=upcoming|in_progress|completed|cancelled` — public; list tournaments with sport, winner, registered team count, and match count.
-- `GET /api/tournaments/:tournamentId` — public; get tournament details, registered teams, and scheduled/completed matches.
+- `GET /api/tournaments/:tournamentId` — public; get tournament details, teams created for or registered in it, and scheduled/completed matches.
 - `POST /api/tournaments` — admin; create a tournament (`sportId`, `name`, `startDate`, `endDate`, `format`, `entryFee`, `maxTeams`, `prize`).
 - `PATCH /api/tournaments/:tournamentId/status` — admin; update tournament status (`upcoming`, `in_progress`, `completed`, `cancelled`) and optional `winnerTeamId`.
 - `POST /api/tournaments/:tournamentId/registrations` — member; register a team they created (or belong to if club-seeded) in an upcoming tournament and pay `entry_fee` from wallet (`{ "teamId": 1 }`).
@@ -10,6 +10,8 @@
 - `PATCH /api/tournaments/matches/:matchId` — admin; record match result, `winnerTeamId`, and `status` (`completed` / `cancelled`).
 
 ## Teams
+- `POST /api/teams/tournaments/:tournamentId/teams` — member; create a team for one upcoming tournament and become its leader/first member (`{ "name": "Team Name", "maxMembers": 5 }`).
+- `POST /api/teams/tournaments/:tournamentId/teams/:teamId/join` — member; request to join a team created for that upcoming tournament.
 - `GET /api/teams` — authenticated; list all teams with member counts and whether current user is a member/leader.
 - `GET /api/teams/mine` — member; list teams the authenticated member belongs to.
 - `GET /api/teams/:teamId` — authenticated; get team details and member roster.

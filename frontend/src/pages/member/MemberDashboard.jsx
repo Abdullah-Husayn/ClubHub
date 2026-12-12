@@ -558,7 +558,6 @@ export default function MemberDashboard({
         "wallet",
         "membership",
         "training",
-        "teams",
         "tournaments",
         "ratings",
         "notifications",
@@ -571,13 +570,9 @@ export default function MemberDashboard({
         wallet: t.walletSub,
         membership: t.membershipSub,
         training: t.trainingSub,
-        teams: say(
-            "Create a team or join teammates for tournaments.",
-            "أنشئ فريقاً أو انضم لزملائك للمشاركة في البطولات.",
-        ),
         tournaments: say(
-            "Explore club tournaments, register your team, and view match schedules.",
-            "استكشف بطولات النادي وسجل فريقك وشاهد جداول المباريات.",
+            "Explore tournaments, build your tournament team, and follow match schedules.",
+            "استكشف البطولات وأنشئ فريقك الخاص بالبطولة وتابع جداول المباريات.",
         ),
         ratings: say(
             "Rate the coaches who helped you improve.",
@@ -921,8 +916,8 @@ export default function MemberDashboard({
     };
 
     const renderContent = () => {
-        if (section === "teams" || section === "tournaments") {
-            return <MemberTeamsTournaments mode={section} lang={lang} />;
+        if (section === "tournaments") {
+            return <MemberTeamsTournaments mode="tournaments" lang={lang} />;
         }
         if (section === "notifications")
             return (

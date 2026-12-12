@@ -39,8 +39,13 @@ BEGIN
             THROW 51102, 'TOURNAMENT_CLOSED', 1;
 
         DECLARE @team_creator INT;
+        DECLARE @team_tournament_id INT;
         DECLARE @team_name NVARCHAR(100);
-        SELECT @team_creator = created_by_member_id, @team_name = name
+        DECLARE @team_capacity INT;
+        DECLARE @team_status VARCHAR(20);
+        SELECT @team_creator = created_by_member_id, @team_name = name,
+               @team_tournament_id = tournament_id, @team_capacity = max_members,
+               @team_status = status
         FROM dbo.[team]
         WHERE team_id = @team_id;
 
@@ -54,6 +59,16 @@ BEGIN
             WHERE tm.team_id = @team_id AND tr.tournament_id = @tournament_id
         )
             THROW 51108, 'TEAM_SPORT_MISMATCH', 1;
+
+        IF @team_tournament_id IS NOT NULL AND @team_tournament_id <> @tournament_id
+            THROW 51108, 'TEAM_SPORT_MISMATCH', 1;
+
+        IF @team_tournament_id = @tournament_id AND @team_status <> 'active'
+            THROW 51110, 'TEAM_NOT_ACCEPTING_MEMBERS', 1;
+
+        IF @team_tournament_id = @tournament_id AND
+           (SELECT COUNT(*) FROM dbo.[team_member] WHERE team_id = @team_id) < ISNULL(@team_capacity, 2)
+            THROW 51109, 'TEAM_NOT_FULL', 1;
 
         -- Team leader registers their team; for pre-seeded teams (creator NULL), any member of the team may register it
         IF (@team_creator IS NOT NULL AND @team_creator <> @member_id)

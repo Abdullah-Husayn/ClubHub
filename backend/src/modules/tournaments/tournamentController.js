@@ -1,5 +1,6 @@
 import {
     createTeam as createTeamInDb,
+    createTournamentTeam as createTournamentTeamInDb,
     createTournament as createTournamentInDb,
     decideTeamJoinRequest as decideTeamJoinRequestInDb,
     getTeam,
@@ -12,6 +13,7 @@ import {
     listTournaments,
     recordMatchResult as recordMatchResultInDb,
     registerTeam,
+    requestJoinTournamentTeam as requestJoinTournamentTeamInDb,
     removeTeamMember as removeTeamMemberInDb,
     scheduleMatch as scheduleMatchInDb,
     updateTournamentStatus as updateTournamentStatusInDb,
@@ -173,6 +175,8 @@ export async function register(req, res) {
             TEAM_ACCESS_DENIED: [403, 'TEAM_ACCESS_DENIED', 'Only the team creator (or a member of a club-seeded team) can register this team.'],
             ALREADY_REGISTERED: [409, 'ALREADY_REGISTERED', 'This team is already registered in this tournament.'],
             TOURNAMENT_FULL: [409, 'TOURNAMENT_FULL', 'Tournament has reached its maximum team limit.'],
+            TEAM_NOT_FULL: [409, 'TEAM_NOT_FULL', 'Fill all team places before registering it in the tournament.'],
+            TEAM_NOT_ACCEPTING_MEMBERS: [409, 'TEAM_NOT_ACCEPTING_MEMBERS', 'This team is no longer active.'],
             INSUFFICIENT_WALLET_BALANCE: [402, 'INSUFFICIENT_WALLET_BALANCE', 'Insufficient wallet balance to pay the tournament entry fee.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
@@ -347,6 +351,61 @@ export async function createTeam(req, res) {
     }
 }
 
+export async function createTournamentScopedTeam(req, res) {
+    const tournamentId = Number(req.params.tournamentId);
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const maxMembers = Number(req.body?.maxMembers);
+    if (!positiveId(tournamentId) || !name || name.length > 100 || !Number.isInteger(maxMembers) || maxMembers < 2 || maxMembers > 50) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a team name and choose a roster size between 2 and 50.' });
+    }
+    try {
+        const team = await createTournamentTeamInDb({ tournamentId, memberId: req.user.userId, name, maxMembers });
+        return res.status(201).json({ team });
+    } catch (error) {
+        const mapped = mapDomainError(error, {
+            INVALID_TEAM_SIZE: [400, 'INVALID_TEAM_SIZE', 'Team size must be between 2 and 50.'],
+            MEMBER_NOT_FOUND: [403, 'MEMBER_NOT_FOUND', 'Only member accounts can create a team.'],
+            TOURNAMENT_NOT_FOUND: [404, 'TOURNAMENT_NOT_FOUND', 'Tournament not found.'],
+            TOURNAMENT_CLOSED: [409, 'TOURNAMENT_CLOSED', 'Teams can only be created for an upcoming tournament.'],
+            MEMBER_ALREADY_ON_TOURNAMENT_TEAM: [409, 'MEMBER_ALREADY_ON_TOURNAMENT_TEAM', 'You already belong to a team in this tournament.'],
+            TOURNAMENT_JOIN_REQUEST_PENDING: [409, 'TOURNAMENT_JOIN_REQUEST_PENDING', 'You already have a team join request waiting in this tournament.'],
+            TOURNAMENT_TEAM_LIMIT_REACHED: [409, 'TOURNAMENT_TEAM_LIMIT_REACHED', 'This tournament has reached its team limit.'],
+        });
+        if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
+        console.error('Tournament team creation failed:', error.message);
+        return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not create a team for this tournament.' });
+    }
+}
+
+export async function requestJoinTournamentTeam(req, res) {
+    const tournamentId = Number(req.params.tournamentId);
+    const teamId = Number(req.params.teamId);
+    if (!positiveId(tournamentId) || !positiveId(teamId)) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid tournament and team.' });
+    }
+    try {
+        const request = await requestJoinTournamentTeamInDb({ tournamentId, teamId, memberId: req.user.userId });
+        return res.status(201).json({ request });
+    } catch (error) {
+        const mapped = mapDomainError(error, {
+            TOURNAMENT_NOT_FOUND: [404, 'TOURNAMENT_NOT_FOUND', 'Tournament not found.'],
+            TOURNAMENT_CLOSED: [409, 'TOURNAMENT_CLOSED', 'This tournament is not accepting new teams.'],
+            TOURNAMENT_TEAM_NOT_FOUND: [404, 'TOURNAMENT_TEAM_NOT_FOUND', 'That team is not part of this tournament.'],
+            TEAM_NOT_ACCEPTING_MEMBERS: [409, 'TEAM_NOT_ACCEPTING_MEMBERS', 'This team is not accepting new members.'],
+            TEAM_ALREADY_REGISTERED: [409, 'TEAM_ALREADY_REGISTERED', 'This team is already registered and is no longer accepting members.'],
+            ALREADY_TEAM_MEMBER: [409, 'ALREADY_TEAM_MEMBER', 'You are already on this team.'],
+            MEMBER_ALREADY_ON_TOURNAMENT_TEAM: [409, 'MEMBER_ALREADY_ON_TOURNAMENT_TEAM', 'You already belong to a team in this tournament.'],
+            TOURNAMENT_TEAM_FULL: [409, 'TOURNAMENT_TEAM_FULL', 'This team is full.'],
+            JOIN_REQUEST_PENDING: [409, 'JOIN_REQUEST_PENDING', 'Your request is already waiting for the team leader.'],
+            TOURNAMENT_JOIN_REQUEST_PENDING: [409, 'TOURNAMENT_JOIN_REQUEST_PENDING', 'You already have a team join request waiting in this tournament.'],
+            MEMBER_NOT_FOUND: [403, 'MEMBER_NOT_FOUND', 'Only member accounts can join a team.'],
+        });
+        if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
+        console.error('Tournament team join request failed:', error.message);
+        return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not request to join this team.' });
+    }
+}
+
 export async function joinTeam(req, res) {
     if (!positiveId(req.params.teamId)) {
         return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Team ID must be a positive integer.' });
@@ -413,6 +472,9 @@ export async function decideTeamJoinRequest(req, res) {
             JOIN_REQUEST_NOT_PENDING: [409, 'JOIN_REQUEST_NOT_PENDING', 'This join request has already been reviewed.'],
             ALREADY_TEAM_MEMBER: [409, 'ALREADY_TEAM_MEMBER', 'This member already belongs to the team.'],
             SPORT_TEAM_MEMBERSHIP_EXISTS: [409, 'SPORT_TEAM_MEMBERSHIP_EXISTS', 'This member already belongs to a team in this sport.'],
+            TEAM_CAPACITY_FULL: [409, 'TEAM_CAPACITY_FULL', 'This team has reached its member limit.'],
+            TOURNAMENT_CLOSED: [409, 'TOURNAMENT_CLOSED', 'This tournament is no longer accepting team changes.'],
+            TEAM_ALREADY_REGISTERED: [409, 'TEAM_ALREADY_REGISTERED', 'A registered team can no longer change its roster.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         console.error('Team join request decision failed:', error.message);

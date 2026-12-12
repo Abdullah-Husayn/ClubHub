@@ -10,6 +10,8 @@ import {
     fetchSports,
     fetchTournamentDetail,
     fetchTournaments,
+    createTournamentTeam,
+    requestJoinTournamentTeam,
     joinTeam,
     leaveTeam,
     registerTeamInTournament,
@@ -54,6 +56,9 @@ export default function MemberTeamsTournaments({ mode, lang }) {
     const [statusFilter, setStatusFilter] = useState("");
     const [tournaments, setTournaments] = useState([]);
     const [selectedTournament, setSelectedTournament] = useState(null);
+    const [availableTeams, setAvailableTeams] = useState([]);
+    const [newTournamentTeamName, setNewTournamentTeamName] = useState("");
+    const [newTournamentTeamSize, setNewTournamentTeamSize] = useState("5");
     const [registerTeamId, setRegisterTeamId] = useState("");
     const [realBalance, setRealBalance] = useState(null);
 
@@ -102,13 +107,15 @@ export default function MemberTeamsTournaments({ mode, lang }) {
     const loadTournamentsData = useCallback(async () => {
         setLoading(true);
         try {
-            const [list, mine, me] = await Promise.all([
+            const [list, mine, all, me] = await Promise.all([
                 fetchTournaments(statusFilter),
                 fetchMyTeams(),
+                fetchAllTeams(),
                 fetchCurrentUser().catch(() => null),
             ]);
             setTournaments(list);
             setMyTeams(mine);
+            setAvailableTeams(all);
             if (me && me.wallet_balance !== undefined) {
                 setRealBalance(Number(me.wallet_balance));
             }
@@ -211,10 +218,15 @@ export default function MemberTeamsTournaments({ mode, lang }) {
         setFeedback(null);
         try {
             await reviewTeamJoinRequest(team.team_id, request.join_request_id, decision);
-            const [requests] = await Promise.all([
+            const [requests, mine, all, detail] = await Promise.all([
                 fetchTeamJoinRequests(team.team_id),
-                loadTeamsData(),
+                fetchMyTeams(),
+                fetchAllTeams(),
+                selectedTournament ? fetchTournamentDetail(selectedTournament.tournament_id) : Promise.resolve(null),
             ]);
+            setMyTeams(mine);
+            setAvailableTeams(all);
+            if (detail) setSelectedTournament(detail);
             setJoinRequestsByTeam((current) => ({ ...current, [team.team_id]: requests }));
             setFeedback({
                 type: "success",
@@ -324,9 +336,61 @@ export default function MemberTeamsTournaments({ mode, lang }) {
         setFeedback(null);
         setBusy(true);
         try {
-            const detail = await fetchTournamentDetail(tournamentId);
+            const [detail, all] = await Promise.all([fetchTournamentDetail(tournamentId), fetchAllTeams()]);
             setSelectedTournament(detail);
+            setAvailableTeams(all);
             setRegisterTeamId("");
+        } catch (err) {
+            setFeedback({ type: "error", text: err.message });
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleCreateTournamentTeam = async (e) => {
+        e.preventDefault();
+        if (!selectedTournament || busy) return;
+        if (!newTournamentTeamName.trim()) {
+            setFeedback({ type: "error", text: say("Enter a team name first.", "اكتب اسم الفريق أولًا.") });
+            return;
+        }
+        setBusy(true);
+        setFeedback(null);
+        try {
+            const team = await createTournamentTeam(selectedTournament.tournament_id, {
+                name: newTournamentTeamName.trim(),
+                maxMembers: Number(newTournamentTeamSize),
+            });
+            setNewTournamentTeamName("");
+            const [detail, mine, all] = await Promise.all([
+                fetchTournamentDetail(selectedTournament.tournament_id),
+                fetchMyTeams(),
+                fetchAllTeams(),
+            ]);
+            setSelectedTournament(detail);
+            setMyTeams(mine);
+            setAvailableTeams(all);
+            setFeedback({ type: "success", text: say(`Team "${team.name}" created. You are its leader.`, `تم إنشاء فريق "${team.name}" وأصبحت قائده.`) });
+        } catch (err) {
+            setFeedback({ type: "error", text: err.message });
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleRequestTournamentTeam = async (team) => {
+        if (!selectedTournament || busy) return;
+        setBusy(true);
+        setFeedback(null);
+        try {
+            await requestJoinTournamentTeam(selectedTournament.tournament_id, team.team_id);
+            const [detail, all] = await Promise.all([
+                fetchTournamentDetail(selectedTournament.tournament_id),
+                fetchAllTeams(),
+            ]);
+            setSelectedTournament(detail);
+            setAvailableTeams(all);
+            setFeedback({ type: "success", text: say(`Join request sent to ${team.leader_name}.`, `تم إرسال طلب الانضمام إلى ${team.leader_name}.`) });
         } catch (err) {
             setFeedback({ type: "error", text: err.message });
         } finally {
@@ -403,13 +467,12 @@ export default function MemberTeamsTournaments({ mode, lang }) {
         };
     };
 
+    const tournamentTeams = selectedTournament?.teams || [];
     const eligibleTeamsToRegister = selectedTournament
-        ? myTeams.filter(
-              (team) =>
-                  (team.is_leader || !team.created_by_member_id) &&
-                  Number(team.sport_id) === Number(selectedTournament.sport_id) &&
-                  !(selectedTournament.teams || []).some((rt) => Number(rt.team_id) === Number(team.team_id)),
-          )
+        ? tournamentTeams.filter((team) => {
+              const mine = availableTeams.find((entry) => Number(entry.team_id) === Number(team.team_id));
+              return !team.is_registered && mine?.is_leader && Number(team.member_count) >= Number(team.max_members || 2);
+          })
         : [];
     const hasMyTeamRegistered = Boolean(selectedTournament && (selectedTournament.teams || []).some((registered) =>
         myTeams.some((team) => Number(team.team_id) === Number(registered.team_id) && (team.is_leader || !team.created_by_member_id)),
@@ -818,66 +881,88 @@ export default function MemberTeamsTournaments({ mode, lang }) {
                         </button>
                     </div>
 
-                    {/* Register Team Form (only when upcoming) */}
-                    {selectedTournament.status === "upcoming" && !hasMyTeamRegistered && (
-                        <form
-                            className="member-inline-form"
-                            onSubmit={handleRegisterInTournament}
-                            noValidate
-                            style={{ marginBottom: "20px" }}
-                        >
+                    {selectedTournament.status === "upcoming" && (
+                        <>
+                            <h3>{say("Create a team for this tournament", "أنشئ فريقًا لهذه البطولة")}</h3>
+                            <p className="member-empty">
+                                {say("You become the team leader. Choose the maximum roster size; team members request to join and you approve them below.", "ستصبح قائد الفريق. اختر الحد الأقصى للأعضاء؛ يرسل الأعضاء طلبات الانضمام وتوافق عليها أدناه.")}
+                            </p>
+                            <form className="member-inline-form" onSubmit={handleCreateTournamentTeam} noValidate style={{ marginBottom: "20px" }}>
+                                <label>
+                                    {say("Team name", "اسم الفريق")}
+                                    <input type="text" maxLength={100} value={newTournamentTeamName} onChange={(e) => setNewTournamentTeamName(e.target.value)} disabled={busy} />
+                                </label>
+                                <label>
+                                    {say("Maximum team members", "الحد الأقصى لأعضاء الفريق")}
+                                    <input type="number" min="2" max="50" value={newTournamentTeamSize} onChange={(e) => setNewTournamentTeamSize(e.target.value)} disabled={busy} />
+                                </label>
+                                <button className="member-button member-button--primary" type="submit" disabled={busy || tournamentTeams.length >= Number(selectedTournament.max_teams)}>
+                                    {say("Create tournament team", "إنشاء فريق البطولة")}
+                                </button>
+                            </form>
+                        </>
+                    )}
+
+                    {selectedTournament.status === "upcoming" && !hasMyTeamRegistered && eligibleTeamsToRegister.length > 0 && (
+                        <form className="member-inline-form" onSubmit={handleRegisterInTournament} noValidate style={{ marginBottom: "20px" }}>
                             <label>
-                                {say("Register your team", "سجل فريقك")}
-                                <select
-                                    value={registerTeamId}
-                                    onChange={(e) => setRegisterTeamId(e.target.value)}
-                                    disabled={busy || eligibleTeamsToRegister.length === 0}
-                                >
-                                    <option value="">
-                                        {eligibleTeamsToRegister.length === 0
-                                            ? say("Create or join a team first", "أنشئ أو انضم لفريق أولاً")
-                                            : say("Choose your team", "اختر فريقك")}
-                                    </option>
-                                    {eligibleTeamsToRegister.map((team) => (
-                                        <option key={team.team_id} value={team.team_id}>
-                                            {team.name} ({team.member_count} {say("members", "أعضاء")})
-                                        </option>
-                                    ))}
+                                {say("Register your full team", "سجل فريقك المكتمل")}
+                                <select value={registerTeamId} onChange={(e) => setRegisterTeamId(e.target.value)} disabled={busy}>
+                                    <option value="">{say("Choose your team", "اختر فريقك")}</option>
+                                    {eligibleTeamsToRegister.map((team) => <option key={team.team_id} value={team.team_id}>{team.team_name} ({team.member_count}/{team.max_members})</option>)}
                                 </select>
                             </label>
-                            <button
-                                className="member-button member-button--primary"
-                                type="submit"
-                                disabled={busy}
-                            >
-                                {busy
-                                    ? say("Registering...", "جاري التسجيل...")
-                                    : `${say("Register", "تسجيل")} (${money(selectedTournament.entry_fee)})`}
+                            <button className="member-button member-button--primary" type="submit" disabled={busy}>
+                                {busy ? say("Registering...", "جاري التسجيل...") : `${say("Register", "تسجيل")} (${money(selectedTournament.entry_fee)})`}
                             </button>
                         </form>
                     )}
 
-                    {/* Registered Teams */}
                     <h3 style={{ marginBottom: "10px" }}>
-                        {say("Registered teams", "الفرق المسجلة")} (
-                        {(selectedTournament.teams || []).length}/{selectedTournament.max_teams})
+                        {say("Teams in this tournament", "الفرق في هذه البطولة")} ({tournamentTeams.length}) · {say("Registered", "المسجلة")}: {selectedTournament.registered_teams}/{selectedTournament.max_teams}
                     </h3>
-                    {(selectedTournament.teams || []).length === 0 ? (
-                        <p className="member-empty">{say("No teams registered yet.", "لا توجد فرق مسجلة بعد.")}</p>
+                    {tournamentTeams.length === 0 ? (
+                        <p className="member-empty">{say("No teams have been created for this tournament yet.", "لم يتم إنشاء فرق لهذه البطولة بعد.")}</p>
                     ) : (
                         <div className="member-list" style={{ marginBottom: "20px" }}>
-                            {selectedTournament.teams.map((tm) => (
-                                <div className="member-booking-row" key={tm.team_id}>
-                                    <div className="member-booking-info">
-                                        <strong>{tm.team_name}</strong>
-                                        <span>
-                                            {say("Leader", "القائد")}: {tm.leader_name} ·{" "}
-                                            {tm.member_count} {say("members", "أعضاء")}
-                                        </span>
+                            {tournamentTeams.map((tm) => {
+                                const membership = availableTeams.find((entry) => Number(entry.team_id) === Number(tm.team_id));
+                                const isLeader = Boolean(membership?.is_leader);
+                                const isMember = Boolean(membership?.is_member);
+                                const isPending = Boolean(membership?.is_pending);
+                                const team = { ...tm, name: tm.team_name, is_leader: isLeader };
+                                return (
+                                    <div className="member-booking-row" key={tm.team_id}>
+                                        <div className="member-booking-info">
+                                            <strong>{tm.team_name} {tm.is_registered && <span style={statusBadgeStyle("completed")}>{say("Registered", "مسجل")}</span>}</strong>
+                                            <span>{say("Leader", "القائد")}: {tm.leader_name} · {tm.member_count}/{tm.max_members || "—"} {say("members", "أعضاء")}</span>
+                                            {isLeader && <span>{say("You lead this team.", "أنت قائد هذا الفريق.")}</span>}
+                                            {isMember && !isLeader && <span>{say("You are on this team.", "أنت عضو في هذا الفريق.")}</span>}
+                                            {isPending && <span>{say("Your request is waiting for the team leader.", "طلبك بانتظار موافقة قائد الفريق.")}</span>}
+                                            {isLeader && !tm.is_registered && selectedTournament.status === "upcoming" && (
+                                                <div style={{ marginTop: "8px" }}>
+                                                    <button type="button" className="member-button member-button--secondary" disabled={busy} onClick={() => handleToggleJoinRequests(team)}>
+                                                        {requestsTeamId === tm.team_id ? say("Hide requests", "إخفاء الطلبات") : say("Join requests", "طلبات الانضمام")}
+                                                    </button>
+                                                    {(joinRequestsByTeam[tm.team_id] || []).map((request) => (
+                                                        <div className="member-booking-row" key={request.join_request_id}>
+                                                            <span>{request.full_name}</span>
+                                                            <button type="button" className="member-button member-button--primary" disabled={busy || Number(tm.member_count) >= Number(tm.max_members)} onClick={() => handleReviewJoinRequest(team, request, "approved")}>{say("Accept", "قبول")}</button>
+                                                            <button type="button" className="member-button member-button--secondary" disabled={busy} onClick={() => handleReviewJoinRequest(team, request, "rejected")}>{say("Decline", "رفض")}</button>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                        {!isMember && !isPending && selectedTournament.status === "upcoming" && !tm.is_registered && (
+                                            <button type="button" className="member-button member-button--primary" disabled={busy || Number(tm.member_count) >= Number(tm.max_members)} onClick={() => handleRequestTournamentTeam(tm)}>
+                                                {Number(tm.member_count) >= Number(tm.max_members) ? say("Team full", "الفريق مكتمل") : say("Request to join", "طلب الانضمام")}
+                                            </button>
+                                        )}
+                                        {tm.is_registered && <small>{fmtDate(tm.registered_at, lang)}</small>}
                                     </div>
-                                    <small>{fmtDate(tm.registered_at, lang)}</small>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     )}
 

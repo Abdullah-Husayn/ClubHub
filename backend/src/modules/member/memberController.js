@@ -142,8 +142,8 @@ export async function subscribeMemberPlan(req, res) {
 export async function enrollMemberProgram(req, res) {
     try {
         const memberId = req.user.userId;
-        const programId = parseInt(req.params.programId, 10);
-        if (!programId) {
+        const programId = Number(req.params.programId);
+        if (!Number.isInteger(programId) || programId <= 0) {
             return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Valid programId is required.' });
         }
 

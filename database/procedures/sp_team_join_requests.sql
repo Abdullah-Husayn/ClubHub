@@ -71,14 +71,35 @@ BEGIN
             IF EXISTS (SELECT 1 FROM dbo.[team_member] WHERE team_id = @team_id AND member_id = @member_id)
                 THROW 51212, 'ALREADY_TEAM_MEMBER', 1;
 
+            DECLARE @target_tournament_id INT, @team_capacity INT, @tournament_status VARCHAR(20);
+            SELECT @target_tournament_id = tournament_id, @team_capacity = max_members
+            FROM dbo.[team] WITH (UPDLOCK, HOLDLOCK) WHERE team_id = @team_id;
+
+            IF (SELECT COUNT(*) FROM dbo.[team_member] WHERE team_id = @team_id) >= @team_capacity
+                THROW 51221, 'TEAM_CAPACITY_FULL', 1;
+
+            IF @target_tournament_id IS NOT NULL
+            BEGIN
+                SELECT @tournament_status = status
+                FROM dbo.[tournament] WITH (UPDLOCK, HOLDLOCK)
+                WHERE tournament_id = @target_tournament_id;
+                IF @tournament_status <> 'upcoming'
+                    THROW 51222, 'TOURNAMENT_CLOSED', 1;
+                IF EXISTS (SELECT 1 FROM dbo.[tournament_team] WHERE tournament_id = @target_tournament_id AND team_id = @team_id)
+                    THROW 51223, 'TEAM_ALREADY_REGISTERED', 1;
+            END
+
             IF EXISTS (
                 SELECT 1
                 FROM dbo.team_member tm WITH (UPDLOCK, HOLDLOCK)
                 JOIN dbo.[team] current_team ON current_team.team_id = tm.team_id
                 JOIN dbo.[team] target_team ON target_team.team_id = @team_id
                 WHERE tm.member_id = @member_id
-                  AND target_team.sport_id IS NOT NULL
-                  AND current_team.sport_id = target_team.sport_id
+                  AND (
+                      (target_team.tournament_id IS NOT NULL AND current_team.tournament_id = target_team.tournament_id)
+                      OR (target_team.tournament_id IS NULL AND current_team.tournament_id IS NULL
+                          AND target_team.sport_id IS NOT NULL AND current_team.sport_id = target_team.sport_id)
+                  )
             )
                 THROW 51220, 'SPORT_TEAM_MEMBERSHIP_EXISTS', 1;
 
