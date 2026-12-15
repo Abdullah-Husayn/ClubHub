@@ -165,6 +165,7 @@ export async function updateTournamentStatus(req, res) {
         const mapped = mapDomainError(error, {
             UNAUTHORIZED_ADMIN: [403, 'FORBIDDEN', 'Admin privileges required.'],
             TOURNAMENT_NOT_FOUND: [404, 'TOURNAMENT_NOT_FOUND', 'Tournament not found.'],
+            TOURNAMENT_NOT_STARTED: [400, 'TOURNAMENT_NOT_STARTED', 'Tournament winner cannot be selected before the tournament start date.'],
             WINNER_TEAM_NOT_REGISTERED: [400, 'WINNER_TEAM_NOT_REGISTERED', 'Winner team must be registered in this tournament.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });

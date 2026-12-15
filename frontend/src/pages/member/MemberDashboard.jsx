@@ -610,6 +610,38 @@ export default function MemberDashboard({
     }, [refreshDashboard]);
 
     useEffect(() => {
+        if (section !== "notifications") return undefined;
+        void refreshDashboard();
+        const refreshWhenVisible = () => {
+            if (document.visibilityState === "visible") void refreshDashboard();
+        };
+        const timer = window.setInterval(refreshWhenVisible, 15000);
+        window.addEventListener("focus", refreshWhenVisible);
+        document.addEventListener("visibilitychange", refreshWhenVisible);
+        return () => {
+            window.clearInterval(timer);
+            window.removeEventListener("focus", refreshWhenVisible);
+            document.removeEventListener("visibilitychange", refreshWhenVisible);
+        };
+    }, [section, refreshDashboard]);
+
+    useEffect(() => {
+        if (section !== "notifications") return undefined;
+        void refreshDashboard();
+        const refreshWhenVisible = () => {
+            if (document.visibilityState === "visible") void refreshDashboard();
+        };
+        const timer = window.setInterval(refreshWhenVisible, 15000);
+        window.addEventListener("focus", refreshWhenVisible);
+        document.addEventListener("visibilitychange", refreshWhenVisible);
+        return () => {
+            window.clearInterval(timer);
+            window.removeEventListener("focus", refreshWhenVisible);
+            document.removeEventListener("visibilitychange", refreshWhenVisible);
+        };
+    }, [section, refreshDashboard]);
+
+    useEffect(() => {
         if (!feedback) return;
         const timer = setTimeout(() => {
             setFeedback(null);

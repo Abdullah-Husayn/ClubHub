@@ -14,12 +14,14 @@ BEGIN
     DECLARE @today DATE = CAST(SYSDATETIME() AS DATE);
     UPDATE dbo.[tournament]
     SET status = CASE
+        WHEN prize_awarded = 1 OR winner_team_id IS NOT NULL OR winner_team_name_snapshot IS NOT NULL THEN 'completed'
         WHEN @today < start_date THEN 'upcoming'
         WHEN @today <= end_date THEN 'in_progress'
         ELSE 'completed'
     END
     WHERE status <> 'cancelled'
       AND status <> CASE
+          WHEN prize_awarded = 1 OR winner_team_id IS NOT NULL OR winner_team_name_snapshot IS NOT NULL THEN 'completed'
           WHEN @today < start_date THEN 'upcoming'
           WHEN @today <= end_date THEN 'in_progress'
           ELSE 'completed'
@@ -37,15 +39,17 @@ BEGIN
         t.max_teams,
         t.team_size,
         t.prize,
+        t.prize_awarded,
         t.winner_team_id,
         COALESCE(w.name,t.winner_team_name_snapshot) AS winner_team_name,
+        t.prize_awarded,
         t.status,
         (SELECT COUNT(*) FROM dbo.[tournament_team] tt WHERE tt.tournament_id = t.tournament_id) AS registered_teams,
         (SELECT COUNT(*) FROM dbo.[match] m WHERE m.tournament_id = t.tournament_id) AS match_count
     FROM dbo.[tournament] t
     JOIN dbo.sport s ON s.sport_id = t.sport_id
     LEFT JOIN dbo.[team] w ON w.team_id = t.winner_team_id
-    WHERE @status IS NULL OR t.status = @status
+    WHERE t.prize_awarded=0 AND (@status IS NULL OR t.status = @status)
     ORDER BY t.start_date ASC, t.name ASC;
 END;
 GO

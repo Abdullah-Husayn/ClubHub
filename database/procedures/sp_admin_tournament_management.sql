@@ -10,6 +10,7 @@ BEGIN
     t.entry_fee,t.max_teams,t.team_size,t.prize,t.winner_team_id,
     COALESCE(w.name,t.winner_team_name_snapshot) AS winner_team_name,t.prize_awarded,
     CASE WHEN t.status='cancelled' THEN 'cancelled'
+      WHEN t.prize_awarded=1 OR t.winner_team_id IS NOT NULL OR t.winner_team_name_snapshot IS NOT NULL THEN 'completed'
       WHEN CAST(SYSDATETIME() AS date)<t.start_date THEN 'upcoming'
       WHEN CAST(SYSDATETIME() AS date)>t.end_date THEN 'completed'
       ELSE 'in_progress' END AS status,
@@ -67,8 +68,14 @@ AS BEGIN SET NOCOUNT ON;
     IF @name IS NULL OR @sport_id IS NULL OR @start_date IS NULL OR @end_date IS NULL OR @format IS NULL OR @entry_fee IS NULL OR @max_teams IS NULL OR @prize IS NULL
       THROW 51001,'Complete all required tournament values.',1;
     IF @end_date<@start_date OR @max_teams<2 OR @entry_fee<0 OR @prize<0 THROW 51001,'Invalid tournament values.',1;
+    DECLARE @today DATE = CAST(SYSDATETIME() AS date);
+    DECLARE @initial_status VARCHAR(20) = COALESCE(@status, CASE
+      WHEN @today < @start_date THEN 'upcoming'
+      WHEN @today <= @end_date THEN 'in_progress'
+      ELSE 'completed'
+    END);
     INSERT dbo.tournament(sport_id,name,start_date,end_date,format,entry_fee,max_teams,team_size,prize,status,winner_team_id)
-      VALUES(@sport_id,@name,@start_date,@end_date,@format,@entry_fee,@max_teams,COALESCE(@team_size,5),@prize,COALESCE(@status,'upcoming'),@winner_team_id);
+      VALUES(@sport_id,@name,@start_date,@end_date,@format,@entry_fee,@max_teams,COALESCE(@team_size,5),@prize,@initial_status,@winner_team_id);
   END
   ELSE
   BEGIN
@@ -76,14 +83,25 @@ AS BEGIN SET NOCOUNT ON;
     BEGIN TRY
     DECLARE @existing_winner_team_id INT, @existing_prize_awarded BIT,
             @tournament_name NVARCHAR(150),
-            @tournament_prize DECIMAL(10,2), @winner_leader_id INT,
+            @tournament_prize DECIMAL(10,2), @tournament_start_date DATE, @tournament_end_date DATE,
+            @tournament_status VARCHAR(20), @winner_leader_id INT,
             @winner_team_name NVARCHAR(100), @notification_id INT;
     SELECT @existing_winner_team_id=winner_team_id,@existing_prize_awarded=prize_awarded,
-           @tournament_name=name,@tournament_prize=prize
+           @tournament_name=name,@tournament_prize=prize,
+           @tournament_start_date=start_date,@tournament_end_date=end_date,
+           @tournament_status=status
     FROM dbo.tournament WITH (UPDLOCK,HOLDLOCK) WHERE tournament_id=@tournament_id;
+    IF @tournament_name IS NULL THROW 51014,'Tournament not found.',1;
     IF @set_winner=1 AND @existing_prize_awarded=1
        AND ISNULL(@winner_team_id,-1)<>@existing_winner_team_id
       THROW 51023,'Tournament winner has already been awarded.',1;
+    IF @set_winner=1 AND @winner_team_id IS NOT NULL
+    BEGIN
+      IF @tournament_status='cancelled'
+        THROW 51026,'Cannot select a winner for a cancelled tournament.',1;
+      IF COALESCE(@start_date,@tournament_start_date)>CAST(SYSDATETIME() AS date)
+        THROW 51026,'Tournament winner cannot be selected before the tournament start date.',1;
+    END;
     IF @team_size IS NOT NULL AND EXISTS (
       SELECT 1 FROM dbo.team tm JOIN dbo.tournament tr ON tr.tournament_id=tm.tournament_id
       WHERE tm.tournament_id=@tournament_id AND tr.team_size<>@team_size
@@ -92,7 +110,15 @@ AS BEGIN SET NOCOUNT ON;
     UPDATE dbo.tournament SET sport_id=COALESCE(@sport_id,sport_id),name=COALESCE(@name,name),
       start_date=COALESCE(@start_date,start_date),end_date=COALESCE(@end_date,end_date),format=COALESCE(@format,format),
       entry_fee=COALESCE(@entry_fee,entry_fee),max_teams=COALESCE(@max_teams,max_teams),team_size=COALESCE(@team_size,team_size),prize=COALESCE(@prize,prize),
-      status=COALESCE(@status,status),winner_team_id=CASE WHEN @set_winner=1 THEN @winner_team_id ELSE winner_team_id END
+      status=CASE
+        WHEN @status IS NOT NULL THEN @status
+        WHEN status='cancelled' THEN 'cancelled'
+        WHEN prize_awarded=1 OR (CASE WHEN @set_winner=1 THEN @winner_team_id ELSE winner_team_id END) IS NOT NULL THEN 'completed'
+        WHEN CAST(SYSDATETIME() AS date) < COALESCE(@start_date,start_date) THEN 'upcoming'
+        WHEN CAST(SYSDATETIME() AS date) <= COALESCE(@end_date,end_date) THEN 'in_progress'
+        ELSE 'completed'
+      END,
+      winner_team_id=CASE WHEN @set_winner=1 THEN @winner_team_id ELSE winner_team_id END
       WHERE tournament_id=@tournament_id;
     IF @@ROWCOUNT=0 THROW 51014,'Tournament not found.',1;
     IF @set_winner=1 AND @winner_team_id IS NOT NULL AND NOT EXISTS(
@@ -117,22 +143,40 @@ AS BEGIN SET NOCOUNT ON;
         VALUES(@winner_leader_id,@tournament_prize,'earning','completed',
           CONCAT(N'Tournament prize for ',@tournament_name),
           CONCAT(N'جائزة بطولة ',@tournament_name));
+
+        INSERT dbo.notification(message,type)
+        VALUES(CONCAT(N'Congratulations! Your team "',@winner_team_name,N'" won ',@tournament_name,
+                      N'. The prize of ',CONVERT(NVARCHAR(30),@tournament_prize),N' EGP has been added to your account.'),
+               'tournament_prize');
+        SET @notification_id=CONVERT(INT,SCOPE_IDENTITY());
+        INSERT dbo.user_notification(notification_id,user_id,is_read)
+        VALUES(@notification_id,@winner_leader_id,0);
+
+        IF EXISTS(SELECT 1 FROM dbo.team_member WHERE team_id=@winner_team_id AND member_id<>@winner_leader_id)
+        BEGIN
+          INSERT dbo.notification(message,type)
+          VALUES(CONCAT(N'Congratulations! Your team "',@winner_team_name,N'" won ',@tournament_name,N'.'),
+                 'tournament_win');
+          SET @notification_id=CONVERT(INT,SCOPE_IDENTITY());
+          INSERT dbo.user_notification(notification_id,user_id,is_read)
+          SELECT @notification_id,member_id,0 FROM dbo.team_member
+          WHERE team_id=@winner_team_id AND member_id<>@winner_leader_id;
+        END;
+      END
+      ELSE
+      BEGIN
+        INSERT dbo.notification(message,type)
+        VALUES(CONCAT(N'Congratulations! Your team "',@winner_team_name,N'" won ',@tournament_name,N'.'),
+               'tournament_win');
+        SET @notification_id=CONVERT(INT,SCOPE_IDENTITY());
+        INSERT dbo.user_notification(notification_id,user_id,is_read)
+        SELECT @notification_id,recipients.user_id,0
+        FROM (
+          SELECT member_id AS user_id FROM dbo.team_member WHERE team_id=@winner_team_id
+          UNION
+          SELECT @winner_leader_id AS user_id
+        ) recipients;
       END;
-
-      INSERT dbo.notification(message,type)
-      VALUES(CONCAT(N'Congratulations! Your team "',@winner_team_name,N'" won ',@tournament_name,N'.'),
-             'tournament_win');
-      SET @notification_id=CONVERT(INT,SCOPE_IDENTITY());
-      INSERT dbo.user_notification(notification_id,user_id,is_read)
-      SELECT @notification_id,member_id,0 FROM dbo.team_member WHERE team_id=@winner_team_id;
-
-      INSERT dbo.notification(message,type)
-      VALUES(CONCAT(N'Congratulations! Your team "',@winner_team_name,N'" won ',@tournament_name,
-                    N'. The prize of ',CONVERT(NVARCHAR(30),@tournament_prize),N' EGP has been added to your account.'),
-             'tournament_prize');
-      SET @notification_id=CONVERT(INT,SCOPE_IDENTITY());
-      INSERT dbo.user_notification(notification_id,user_id,is_read)
-      VALUES(@notification_id,@winner_leader_id,0);
 
       IF EXISTS (
         SELECT 1 FROM dbo.team scoped
@@ -143,7 +187,7 @@ AS BEGIN SET NOCOUNT ON;
         THROW 51021,'A tournament team is also referenced by another tournament. Remove those other references first.',1;
 
       UPDATE dbo.tournament
-      SET winner_team_name_snapshot=@winner_team_name,prize_awarded=1,winner_team_id=NULL
+      SET winner_team_name_snapshot=@winner_team_name,prize_awarded=1,winner_team_id=NULL,status='completed'
       WHERE tournament_id=@tournament_id;
       DELETE dbo.[match] WHERE tournament_id=@tournament_id;
       DELETE dbo.tournament_team WHERE tournament_id=@tournament_id;
@@ -243,7 +287,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_admin_restore_tournament @tournament_id int AS
 BEGIN
   SET NOCOUNT ON;
   UPDATE dbo.tournament
-  SET status=CASE WHEN CAST(SYSDATETIME() AS date)<start_date THEN 'upcoming'
+  SET status=CASE WHEN prize_awarded=1 OR winner_team_id IS NOT NULL OR winner_team_name_snapshot IS NOT NULL THEN 'completed'
+                  WHEN CAST(SYSDATETIME() AS date)<start_date THEN 'upcoming'
                   WHEN CAST(SYSDATETIME() AS date)>end_date THEN 'completed'
                   ELSE 'in_progress' END
   WHERE tournament_id=@tournament_id AND status='cancelled';

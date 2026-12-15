@@ -80,10 +80,14 @@ BEGIN
 
             IF @target_tournament_id IS NOT NULL
             BEGIN
-                SELECT @tournament_status = status
+                DECLARE @tournament_prize_awarded BIT, @tournament_winner_id INT, @tournament_start_date DATE;
+                SELECT @tournament_status = status,
+                       @tournament_prize_awarded = prize_awarded,
+                       @tournament_winner_id = winner_team_id,
+                       @tournament_start_date = start_date
                 FROM dbo.[tournament] WITH (UPDLOCK, HOLDLOCK)
                 WHERE tournament_id = @target_tournament_id;
-                IF @tournament_status <> 'upcoming'
+                IF @tournament_status <> 'upcoming' OR @tournament_prize_awarded = 1 OR @tournament_winner_id IS NOT NULL OR @tournament_start_date <= CAST(SYSDATETIME() AS DATE)
                     THROW 51222, 'TOURNAMENT_CLOSED', 1;
             END
 

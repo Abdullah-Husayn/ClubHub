@@ -23,19 +23,25 @@ BEGIN
         DECLARE @entry_fee DECIMAL(10,2);
         DECLARE @max_teams INT;
         DECLARE @status VARCHAR(20);
+        DECLARE @start_date DATE;
+        DECLARE @prize_awarded BIT;
+        DECLARE @winner_team_id INT;
         DECLARE @registered_count INT;
 
         SELECT
             @entry_fee = entry_fee,
             @max_teams = max_teams,
-            @status = status
+            @status = status,
+            @start_date = start_date,
+            @prize_awarded = prize_awarded,
+            @winner_team_id = winner_team_id
         FROM dbo.[tournament] WITH (UPDLOCK, HOLDLOCK)
         WHERE tournament_id = @tournament_id;
 
         IF @entry_fee IS NULL
             THROW 51101, 'TOURNAMENT_NOT_FOUND', 1;
 
-        IF @status <> 'upcoming'
+        IF @status <> 'upcoming' OR @prize_awarded = 1 OR @winner_team_id IS NOT NULL OR @start_date <= CAST(SYSDATETIME() AS DATE)
             THROW 51102, 'TOURNAMENT_CLOSED', 1;
 
         DECLARE @team_creator INT;

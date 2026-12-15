@@ -162,6 +162,11 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
                 {visibleTournaments.map((tour) => {
                     const count = tour.registered_team_ids?.length || 0;
                     const tournamentTeams = data.teams.filter((team) => Number(team.tournament_id) === Number(tour.tournament_id));
+                    const eligibleWinnerTeams = tournamentTeams.filter((team) => team.is_registered);
+                    const todayIso = new Date().toLocaleDateString("en-CA");
+                    const startIso = String(tour.start_date || "").slice(0, 10);
+                    const hasStarted = tour.status !== "upcoming" && (!startIso || startIso <= todayIso);
+                    const canSelectWinner = hasStarted && tour.status !== "cancelled" && eligibleWinnerTeams.length > 0;
                     return <article className="adm-plan-card" key={tour.tournament_id}>
                         <div className="adm-card-head"><h3 className="adm-card-title">{tour.name}</h3><span className="adm-badge adm-badge--blue">{tour.status}</span></div>
                         <p className="adm-card-sub">{tour.sport_name} · {tour.format}</p>
@@ -193,10 +198,23 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
                             <button className="adm-btn adm-btn--danger" type="button" disabled={saving} onClick={() => setCancelTarget(tour)}>{t(lang, "Cancel tournament and refund", "إلغاء البطولة ورد الرسوم")}</button>
                         </div>
                         <Field label={t(lang, "Tournament winner", "الفريق الفائز")}>
-                            <select className="adm-input adm-select" value={tour.winner_team_id || ""} disabled={saving} onChange={(e) => run(() => updateTournament(tour.tournament_id, { winnerTeamId: e.target.value || null }, sports), t(lang, "Tournament winner updated.", "تم تحديث الفائز بالبطولة."))}>
+                            <select
+                                className="adm-input adm-select"
+                                value={tour.winner_team_id || ""}
+                                disabled={saving || !canSelectWinner}
+                                onChange={(e) => {
+                                    if (!e.target.value && !tour.winner_team_id) return;
+                                    run(() => updateTournament(tour.tournament_id, { winnerTeamId: e.target.value || null }, sports), t(lang, "Tournament winner updated.", "تم تحديث الفائز بالبطولة."));
+                                }}
+                            >
                                 <option value="">{t(lang, "Not decided", "لم يحدد بعد")}</option>
-                                {data.teams.filter((team) => Number(team.tournament_id) === Number(tour.tournament_id) && team.is_registered).map((team) => <option key={team.team_id} value={team.team_id}>{team.name}</option>)}
+                                {eligibleWinnerTeams.map((team) => <option key={team.team_id} value={team.team_id}>{team.name}</option>)}
                             </select>
+                            {!hasStarted ? (
+                                <small className="adm-card-sub">{t(lang, "A winner can only be selected once the tournament start date arrives.", "لا يمكن تحديد الفائز قبل حلول تاريخ بداية البطولة.")}</small>
+                            ) : eligibleWinnerTeams.length === 0 ? (
+                                <small className="adm-card-sub">{t(lang, "No registered teams are available to select as winner.", "لا توجد فرق مسجلة لاختيار فائز.")}</small>
+                            ) : null}
                         </Field>
                         <button className="adm-btn adm-btn--light" type="button" onClick={() => editTournament(tour)}>{t(lang, "Edit details", "تعديل التفاصيل")}</button>
                     </article>;

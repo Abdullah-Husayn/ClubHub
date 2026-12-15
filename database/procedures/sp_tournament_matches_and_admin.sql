@@ -27,6 +27,12 @@ BEGIN
     IF @status NOT IN ('upcoming', 'in_progress', 'completed', 'cancelled')
         THROW 51310, 'INVALID_TOURNAMENT_STATUS', 1;
 
+    IF @winner_team_id IS NOT NULL AND EXISTS (
+        SELECT 1 FROM dbo.[tournament]
+        WHERE tournament_id = @tournament_id AND start_date > CAST(SYSDATETIME() AS DATE)
+    )
+        THROW 51312, 'TOURNAMENT_NOT_STARTED', 1;
+
     IF @winner_team_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM dbo.[tournament_team]
         WHERE tournament_id = @tournament_id AND team_id = @winner_team_id

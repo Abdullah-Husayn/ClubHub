@@ -772,13 +772,17 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                     <p className="member-empty">{say("No tournaments match this filter.", "لا توجد بطولات مطابقة.")}</p>
                 ) : (
                     <div className="member-list">
-                        {tournaments.map((tr) => (
+                        {tournaments.map((tr) => {
+                            const hasEnded = tr.status === "completed" || Boolean(tr.prize_awarded) || Boolean(tr.winner_team_name);
+                            const displayStatus = hasEnded ? "completed" : tr.status;
+                            const isOpenForRegistration = !hasEnded && displayStatus === "upcoming";
+                            return (
                             <article className="member-booking-row" key={tr.tournament_id}>
                                 <div className="member-booking-info">
                                     <strong>
                                         {tr.name}{" "}
-                                        <span style={statusBadgeStyle(tr.status)}>
-                                            {tr.status.replace("_", " ")}
+                                        <span style={statusBadgeStyle(displayStatus)}>
+                                            {displayStatus.replace("_", " ")}
                                         </span>
                                     </strong>
                                     <span>
@@ -789,9 +793,10 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                                         {say("Teams", "الفرق")}: {tr.registered_teams}/{tr.max_teams} ·{" "}
                                         {say("Entry fee", "رسوم الاشتراك")}: {money(tr.entry_fee)} ·{" "}
                                         {say("Prize", "الجائزة")}: {money(tr.prize)}
+                                        {tr.winner_team_name ? ` · ${say("Winner", "الفائز")}: ${tr.winner_team_name}` : ""}
                                     </span>
                                 </div>
-                                {tr.status === "upcoming" && <button
+                                {isOpenForRegistration && <button
                                     type="button"
                                     className="member-button member-button--primary"
                                     disabled={busy}
@@ -800,20 +805,25 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                                     {say("View & register", "\u0639\u0631\u0636 \u0648\u062a\u0633\u062c\u064a\u0644")}
                                 </button>}
                             </article>
-                        ))}
+                            );
+                        })}
                     </div>
                 )}
             </section>
 
             {/* Selected Tournament Detail */}
-            {selectedTournament && (
+            {selectedTournament && (() => {
+                const selectedHasEnded = selectedTournament.status === "completed" || Boolean(selectedTournament.prize_awarded) || Boolean(selectedTournament.winner_team_name);
+                const selectedStatus = selectedHasEnded ? "completed" : selectedTournament.status;
+                const selectedOpenForRegistration = !selectedHasEnded && selectedStatus === "upcoming";
+                return (
                 <section className="member-panel member-feature-panel">
                     <div className="member-panel-heading">
                         <div>
                             <h2>
                                 {selectedTournament.name}{" "}
-                                <span style={statusBadgeStyle(selectedTournament.status)}>
-                                    {selectedTournament.status.replace("_", " ")}
+                                <span style={statusBadgeStyle(selectedStatus)}>
+                                    {selectedStatus.replace("_", " ")}
                                 </span>
                             </h2>
                             <p>
@@ -823,6 +833,7 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                                 {say("Team size", "حجم الفريق")}: {selectedTournament.team_size} ·{" "}
                                 {say("Entry fee", "رسوم الاشتراك")}: {money(selectedTournament.entry_fee)} ·{" "}
                                 {say("Prize", "الجائزة")}: {money(selectedTournament.prize)}
+                                {selectedTournament.winner_team_name ? ` · ${say("Winner", "الفائز")}: ${selectedTournament.winner_team_name}` : ""}
                             </p>
                         </div>
                         <button
@@ -834,15 +845,14 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                         </button>
                     </div>
 
-                    <p className="member-empty">
-                        {say(
-                            "The team leader pays the entry fee once when creating the team. Other members can request to join for free and wait for the leader's decision.",
-                            "يدفع قائد الفريق رسوم الاشتراك مرة واحدة عند إنشاء الفريق. يمكن للأعضاء الآخرين طلب الانضمام مجانًا وانتظار قرار القائد.",
-                        )}
-                    </p>
-
-                    {selectedTournament.status === "upcoming" && (
+                    {selectedOpenForRegistration && (
                         <>
+                            <p className="member-empty">
+                                {say(
+                                    "The team leader pays the entry fee once when creating the team. Other members can request to join for free and wait for the leader's decision.",
+                                    "يدفع قائد الفريق رسوم الاشتراك مرة واحدة عند إنشاء الفريق. يمكن للأعضاء الآخرين طلب الانضمام مجانًا وانتظار قرار القائد.",
+                                )}
+                            </p>
                             <h3>{say("Create a team for this tournament", "أنشئ فريقًا لهذه البطولة")}</h3>
                             <p className="member-empty">
                                 {say(`The admin set each team to ${selectedTournament.team_size} members. You become the leader and approve join requests.`, `حدد المشرف حجم الفريق بـ ${selectedTournament.team_size} أعضاء. ستصبح القائد وتوافق على طلبات الانضمام.`)}
@@ -880,7 +890,7 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                                             {isLeader && <span>{say("You lead this team.", "أنت قائد هذا الفريق.")}</span>}
                                             {isMember && !isLeader && <span>{say("You are on this team.", "أنت عضو في هذا الفريق.")}</span>}
                                             {isPending && <span>{say("Your request is waiting for the team leader.", "طلبك بانتظار موافقة قائد الفريق.")}</span>}
-                                            {isLeader && selectedTournament.status === "upcoming" && (
+                                            {isLeader && selectedOpenForRegistration && (
                                                 <div style={{ marginTop: "8px" }}>
                                                     <button type="button" className="member-button member-button--secondary" disabled={busy} onClick={() => handleToggleJoinRequests(team)}>
                                                         {requestsTeamId === tm.team_id ? say("Hide requests", "إخفاء الطلبات") : say("Join requests", "طلبات الانضمام")}
@@ -895,7 +905,7 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                                                 </div>
                                             )}
                                         </div>
-                                        {!isMember && !isPending && selectedTournament.status === "upcoming" && (
+                                        {!isMember && !isPending && selectedOpenForRegistration && (
                                             <button type="button" className="member-button member-button--primary" disabled={busy || Number(tm.member_count) >= Number(tm.max_members)} onClick={() => handleRequestTournamentTeam(tm)}>
                                                 {Number(tm.member_count) >= Number(tm.max_members) ? say("Team full", "الفريق مكتمل") : say("Request to join", "طلب الانضمام")}
                                             </button>
@@ -935,7 +945,8 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                         </div>
                     )}
                 </section>
-            )}
+                );
+            })()}
         </div>
     );
 }
