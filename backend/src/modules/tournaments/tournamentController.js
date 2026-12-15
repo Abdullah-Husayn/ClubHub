@@ -2,6 +2,7 @@ import {
     createTeam as createTeamInDb,
     createTournamentTeam as createTournamentTeamInDb,
     createTournament as createTournamentInDb,
+    deleteAdminTournament as deleteTournamentInDb,
     decideTeamJoinRequest as decideTeamJoinRequestInDb,
     getTeam,
     getTournament,
@@ -135,6 +136,21 @@ export async function updateTournamentStatus(req, res) {
     const { status, winnerTeamId = null } = req.body || {};
     if (!positiveId(tournamentId) || !statuses.has(status) || (winnerTeamId !== null && winnerTeamId !== '' && !positiveId(winnerTeamId))) {
         return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Valid tournamentId, status, and optional winnerTeamId are required.' });
+    }
+
+    if (status === 'cancelled') {
+        try {
+            const result = await deleteTournamentInDb(Number(tournamentId));
+            return res.json({ result });
+        } catch (error) {
+            const mapped = mapDomainError(error, {
+                TOURNAMENT_NOT_FOUND: [404, 'TOURNAMENT_NOT_FOUND', 'Tournament not found.'],
+                'A registered team has no leader account to refund.': [409, 'REFUND_LEADER_MISSING', 'A team has no leader account to refund.'],
+            });
+            if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
+            console.error('Tournament cancellation failed:', error.message);
+            return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not cancel tournament.' });
+        }
     }
 
     try {

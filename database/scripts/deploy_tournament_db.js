@@ -11,6 +11,7 @@ const files = [
     '../schema/012_tournament_scoped_teams.sql',
     '../schema/013_tournament_team_size.sql',
     '../schema/014_tournament_wallet_fee.sql',
+    '../schema/015_tournament_winner_archive.sql',
     '../procedures/sp_team_lifecycle.sql',
     '../procedures/sp_team_list_for_member.sql',
     '../procedures/sp_team_join_requests.sql',

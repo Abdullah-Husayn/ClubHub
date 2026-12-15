@@ -13,7 +13,7 @@ const positiveId = value => /^\d+$/.test(String(value)) && Number(value) > 0;
 const numberOrNull = value => value === '' || value === undefined || value === null ? null : Number(value);
 const sendFailure = (res, error, message) => {
     const dbNumber = Number(error.number);
-    const knownRule = (dbNumber >= 51001 && dbNumber <= 51019) || [51021, 51022].includes(dbNumber);
+    const knownRule = (dbNumber >= 51001 && dbNumber <= 51019) || [51021, 51022, 51025].includes(dbNumber);
     if ([51014, 51008, 51010].includes(dbNumber)) return res.status(404).json({ code: 'NOT_FOUND', message: error.message });
     if (knownRule) return res.status(400).json({ code: 'BUSINESS_RULE', message: error.message });
     if ([207, 208, 2812].includes(dbNumber)) return res.status(503).json({ code: 'TOURNAMENT_DB_UPDATE_REQUIRED', message: 'Tournament database procedures are not installed. Run the tournament database deployment command, then refresh.' });
@@ -38,6 +38,11 @@ export async function saveTournament(req, res) {
     const teamSize = body.teamSize === undefined ? null : numberOrNull(body.teamSize);
 
     if (tournamentId && !positiveId(tournamentId)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid tournament.' });
+    if (status === 'cancelled') {
+        if (!tournamentId) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Create the tournament before cancelling it.' });
+        try { return res.json({ result: await deleteAdminTournamentInDb(tournamentId) }); }
+        catch (error) { return sendFailure(res, error, 'Could not cancel tournament.'); }
+    }
     if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.trim().length > 150)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a tournament name of up to 150 characters.' });
     if (sportId !== undefined && !positiveId(sportId)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid sport.' });
     if (startDate && Number.isNaN(Date.parse(`${startDate}T00:00:00Z`)) || endDate && Number.isNaN(Date.parse(`${endDate}T00:00:00Z`))) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter valid tournament dates.' });

@@ -41,7 +41,7 @@ BEGIN
         t.team_size,
         t.prize,
         t.winner_team_id,
-        w.name AS winner_team_name,
+        COALESCE(w.name,t.winner_team_name_snapshot) AS winner_team_name,
         t.status,
         (SELECT COUNT(*) FROM dbo.[tournament_team] tt WHERE tt.tournament_id = t.tournament_id) AS registered_teams
     FROM dbo.[tournament] t

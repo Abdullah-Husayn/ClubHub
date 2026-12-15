@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRef } from "react";
-import { useConfirm } from "../../components/ConfirmProvider";
 import {
     fetchTournamentsData,
     createTournament,
@@ -10,7 +9,6 @@ import {
     createReferee,
     toggleRefereeAvailability,
     deleteTournament,
-    restoreTournament,
 } from "../../services/adminApi";
 
 const t = (lang, en, ar) => (lang === "ar" ? ar : en);
@@ -20,7 +18,6 @@ let tournamentSectionCache = null;
 const isRetryableLoadError = (error) => !error.status || (error.status >= 500 && error.code !== "TOURNAMENT_DB_UPDATE_REQUIRED");
 
 export default function TournamentsSection({ lang, sports, courts, showFeedback }) {
-    const confirm = useConfirm();
     const [data, setData] = useState(() => tournamentSectionCache?.workspace || { tournaments: [], teams: [], matches: [], referees: [] });
     const mounted = useRef(true);
     const [loading, setLoading] = useState(() => !tournamentSectionCache);
@@ -31,6 +28,7 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
     const [editingId, setEditingId] = useState(null);
     const [cancelTarget, setCancelTarget] = useState(null);
     const [tournamentPage, setTournamentPage] = useState(1);
+    const [endedPage, setEndedPage] = useState(1);
     const [matchPage, setMatchPage] = useState(1);
     const [refereePage, setRefereePage] = useState(1);
     const [matchForm, setMatchForm] = useState(blankMatch);
@@ -80,7 +78,10 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
     const eligibleCourts = courts.filter((x) => x.status === "available" && Number(x.sport_id) === selectedSportId);
     const eligibleReferees = data.referees.filter((x) => x.is_available && Number(x.sport_id) === selectedSportId);
     const matches = useMemo(() => data.matches.slice().sort((a, b) => `${a.match_date}${a.start_time}`.localeCompare(`${b.match_date}${b.start_time}`)), [data.matches]);
-    const visibleTournaments = pageSlice(data.tournaments, tournamentPage);
+    const currentTournaments = data.tournaments.filter((tour) => !tour.prize_awarded);
+    const endedTournaments = data.tournaments.filter((tour) => Boolean(tour.prize_awarded));
+    const visibleTournaments = pageSlice(currentTournaments, tournamentPage);
+    const visibleEndedTournaments = pageSlice(endedTournaments, endedPage);
     const visibleMatches = pageSlice(matches, matchPage);
     const visibleReferees = pageSlice(data.referees, refereePage);
 
@@ -127,38 +128,13 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
         if (!cancelTarget || saving) return;
         setSaving(true);
         try {
-            await updateTournament(cancelTarget.tournament_id, { status: "cancelled" }, sports);
-            showFeedback("success", t(lang, "Tournament cancelled.", "تم إلغاء البطولة."));
+            await deleteTournament(cancelTarget.tournament_id);
+            showFeedback("success", t(lang, "Tournament cancelled, removed, and registration fees refunded to team leaders.", "تم إلغاء البطولة وحذفها ورد رسوم التسجيل إلى قادة الفرق."));
             setCancelTarget(null);
             await reload({ silent: true });
         } catch (err) {
-            showFeedback("error", err.message || t(lang, "Could not cancel tournament.", "تعذر إلغاء البطولة."));
+            showFeedback("error", err.message || t(lang, "Could not cancel the tournament.", "تعذر إلغاء البطولة."));
         } finally { setSaving(false); }
-    };
-    const restoreCancelledTournament = async (tour) => {
-        const accepted = await confirm({
-            title: t(lang, "Restore tournament?", "إعادة البطولة؟"),
-            message: t(lang, `Restore “${tour.name}” and set its status from the dates?`, `إعادة بطولة «${tour.name}» وتحديد حالتها حسب التاريخ؟`),
-            confirmLabel: t(lang, "Restore", "إعادة"),
-            cancelLabel: t(lang, "Cancel", "إلغاء"),
-        });
-        if (!accepted) return;
-        await run(() => restoreTournament(tour.tournament_id), t(lang, "Tournament restored.", "تمت إعادة البطولة."));
-    };
-    const removeTournament = async (tour) => {
-        const accepted = await confirm({
-            title: t(lang, "Delete tournament?", "حذف البطولة؟"),
-            message: t(lang, `Permanently delete “${tour.name}” and its matches and registrations?`, `حذف «${tour.name}» نهائيًا مع مبارياتها وتسجيلاتها؟`),
-            confirmLabel: t(lang, "Delete", "حذف"),
-            cancelLabel: t(lang, "Cancel", "إلغاء"),
-            danger: true,
-        });
-        if (!accepted) return;
-        await run(async () => {
-            await deleteTournament(tour.tournament_id);
-            if (editingId === tour.tournament_id) { setEditingId(null); setForm(blankTournament); }
-            setTournamentPage((page) => Math.min(page, Math.max(1, Math.ceil((data.tournaments.length - 1) / 10))));
-        }, t(lang, "Tournament deleted.", "تم حذف البطولة."));
     };
 
     return <section className="adm-section">
@@ -214,8 +190,7 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
                         </div>
 
                         <div className="adm-tournament-actions">
-                            {tour.status !== "cancelled" ? <button className="adm-btn adm-btn--danger" type="button" disabled={saving} onClick={() => setCancelTarget(tour)}>{t(lang, "Cancel tournament", "إلغاء البطولة")}</button> : <button className="adm-btn adm-btn--primary" type="button" disabled={saving} onClick={() => restoreCancelledTournament(tour)}>{t(lang, "Uncancel tournament", "التراجع عن الإلغاء")}</button>}
-                            <button className="adm-btn adm-btn--danger" type="button" disabled={saving} onClick={() => removeTournament(tour)}>{t(lang, "Delete tournament", "حذف البطولة")}</button>
+                            <button className="adm-btn adm-btn--danger" type="button" disabled={saving} onClick={() => setCancelTarget(tour)}>{t(lang, "Cancel tournament and refund", "إلغاء البطولة ورد الرسوم")}</button>
                         </div>
                         <Field label={t(lang, "Tournament winner", "الفريق الفائز")}>
                             <select className="adm-input adm-select" value={tour.winner_team_id || ""} disabled={saving} onChange={(e) => run(() => updateTournament(tour.tournament_id, { winnerTeamId: e.target.value || null }, sports), t(lang, "Tournament winner updated.", "تم تحديث الفائز بالبطولة."))}>
@@ -227,11 +202,20 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
                     </article>;
                 })}
             </div>
-            <Pagination total={data.tournaments.length} page={tournamentPage} onChange={setTournamentPage} lang={lang} />
-            {data.tournaments.length === 0 && !loading && <p className="adm-empty">{t(lang, "No tournaments yet. Create one above.", "\u0644\u0627 \u062a\u0648\u062c\u062f \u0628\u0637\u0648\u0644\u0627\u062a \u062d\u062a\u0649 \u0627\u0644\u0622\u0646. \u0623\u0646\u0634\u0626 \u0628\u0637\u0648\u0644\u0629 \u0645\u0646 \u0627\u0644\u0623\u0639\u0644\u0649.")}</p>}
+            <Pagination total={currentTournaments.length} page={tournamentPage} onChange={setTournamentPage} lang={lang} />
+            {currentTournaments.length === 0 && !loading && <p className="adm-empty">{t(lang, "No open or undecided tournaments. Create one above.", "لا توجد بطولات مفتوحة أو لم يُحدد فائزها. أنشئ بطولة من الأعلى.")}</p>}
+            <div className="adm-card">
+                <div className="adm-card-head"><h2 className="adm-card-title">{t(lang, "Ended tournaments", "البطولات المنتهية")}</h2><span className="adm-badge adm-badge--blue">{endedTournaments.length}</span></div>
+                {visibleEndedTournaments.map((tour) => <article className="adm-match-card" key={`ended-${tour.tournament_id}`}>
+                    <div className="adm-match-head"><strong>{tour.name}</strong><span className="adm-badge adm-badge--green">{t(lang, "Winner", "الفائز")}: {tour.winner_team_name || "—"}</span></div>
+                    <div className="adm-match-meta"><span>{tour.sport_name} · {String(tour.start_date).slice(0, 10)} – {String(tour.end_date).slice(0, 10)}</span><span>{t(lang, "Prize", "الجائزة")}: EGP {Number(tour.prize || 0).toFixed(2)}</span></div>
+                </article>)}
+                <Pagination total={endedTournaments.length} page={endedPage} onChange={setEndedPage} lang={lang} />
+                {endedTournaments.length === 0 && <p className="adm-empty">{t(lang, "No tournaments have ended with a recorded winner yet.", "لا توجد بطولات منتهية تم تسجيل فائز لها بعد.")}</p>}
+            </div>
         </>}
 
-        {cancelTarget && <div className="adm-modal-overlay" role="presentation" onClick={() => !saving && setCancelTarget(null)}><div className="adm-modal" role="dialog" aria-modal="true" aria-labelledby="cancel-tournament-title" onClick={(event) => event.stopPropagation()}><div className="adm-modal-header"><h3 id="cancel-tournament-title" className="adm-modal-title">{t(lang, "Confirm tournament cancellation", "تأكيد إلغاء البطولة")}</h3><button className="adm-modal-close" type="button" disabled={saving} onClick={() => setCancelTarget(null)} aria-label={t(lang, "Close", "إغلاق")}>×</button></div><div className="adm-modal-body"><p>{t(lang, `Are you sure you want to cancel “${cancelTarget.name}”?`, `هل أنت متأكد من إلغاء بطولة «${cancelTarget.name}»؟`)}</p><div className="adm-modal-actions"><button className="adm-btn adm-btn--light" type="button" disabled={saving} onClick={() => setCancelTarget(null)}>{t(lang, "Keep tournament", "العودة")}</button><button className="adm-btn adm-btn--danger" type="button" disabled={saving} onClick={confirmTournamentCancellation}>{saving ? t(lang, "Cancelling…", "جارٍ الإلغاء…") : t(lang, "Confirm cancellation", "تأكيد الإلغاء")}</button></div></div></div></div>}
+        {cancelTarget && <div className="adm-modal-overlay" role="presentation" onClick={() => !saving && setCancelTarget(null)}><div className="adm-modal" role="dialog" aria-modal="true" aria-labelledby="cancel-tournament-title" onClick={(event) => event.stopPropagation()}><div className="adm-modal-header"><h3 id="cancel-tournament-title" className="adm-modal-title">{t(lang, "Cancel and remove tournament?", "إلغاء البطولة وحذفها؟")}</h3><button className="adm-modal-close" type="button" disabled={saving} onClick={() => setCancelTarget(null)} aria-label={t(lang, "Close", "إغلاق")}>×</button></div><div className="adm-modal-body"><p>{t(lang, `This permanently removes “${cancelTarget.name}” and its matches and teams. All members of its teams will be notified, and each team leader will receive the registration fee refund.`, `سيؤدي ذلك إلى حذف «${cancelTarget.name}» ومبارياتها وفرقها نهائيًا. سيصل إشعار إلى أعضاء كل الفرق، وسيسترد قائد كل فريق رسوم التسجيل.`)}</p><div className="adm-modal-actions"><button className="adm-btn adm-btn--light" type="button" disabled={saving} onClick={() => setCancelTarget(null)}>{t(lang, "Keep tournament", "العودة")}</button><button className="adm-btn adm-btn--danger" type="button" disabled={saving} onClick={confirmTournamentCancellation}>{saving ? t(lang, "Cancelling…", "جارٍ الإلغاء…") : t(lang, "Confirm cancellation", "تأكيد الإلغاء")}</button></div></div></div></div>}
 
         {tab === "matches" && <>
             <div className="adm-card">
