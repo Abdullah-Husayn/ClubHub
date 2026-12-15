@@ -12,6 +12,7 @@ import {
 } from "../../services/adminApi";
 
 const t = (lang, en, ar) => (lang === "ar" ? ar : en);
+const localDateISO = (value = new Date()) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
 const blankTournament = { name: "", sportId: "", startDate: "", endDate: "", format: "Single Elimination", entryFee: "0", maxTeams: "8", teamSize: "5", prize: "0" };
 const blankMatch = { tournamentId: "", team1Id: "", team2Id: "", courtId: "", refereeId: "", round: "", matchDate: "", startTime: "18:00", endTime: "19:00" };
 let tournamentSectionCache = null;
@@ -72,8 +73,10 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
         && registeredIds.map(Number).includes(Number(x.team_id)));
     const tournamentStartDate = selectedTournament?.start_date ? String(selectedTournament.start_date).slice(0, 10) : "";
     const tournamentEndDate = selectedTournament?.end_date ? String(selectedTournament.end_date).slice(0, 10) : "";
+    const todayIso = localDateISO();
+    const matchMinimumDate = tournamentStartDate && tournamentStartDate > todayIso ? tournamentStartDate : todayIso;
     const matchDateInRange = Boolean(matchForm.matchDate && tournamentStartDate && tournamentEndDate
-        && matchForm.matchDate >= tournamentStartDate && matchForm.matchDate <= tournamentEndDate);
+        && matchForm.matchDate >= matchMinimumDate && matchForm.matchDate <= tournamentEndDate);
     const selectedSportId = Number(selectedTournament?.sport_id);
     const eligibleCourts = courts.filter((x) => x.status === "available" && Number(x.sport_id) === selectedSportId);
     const eligibleReferees = data.referees.filter((x) => x.is_available && Number(x.sport_id) === selectedSportId);
@@ -164,7 +167,6 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
                     const count = tour.registered_team_ids?.length || 0;
                     const tournamentTeams = data.teams.filter((team) => Number(team.tournament_id) === Number(tour.tournament_id));
                     const eligibleWinnerTeams = tournamentTeams.filter((team) => team.is_registered);
-                    const todayIso = new Date().toLocaleDateString("en-CA");
                     const startIso = String(tour.start_date || "").slice(0, 10);
                     const hasStarted = tour.status !== "upcoming" && (!startIso || startIso <= todayIso);
                     const canSelectWinner = hasStarted && tour.status !== "cancelled" && eligibleWinnerTeams.length > 0;
@@ -243,7 +245,7 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
                     <div className="adm-form-row">
                         <Field label={t(lang, "Tournament", "\u0627\u0644\u0628\u0637\u0648\u0644\u0629")}><select className="adm-input adm-select" value={matchForm.tournamentId} onChange={(event) => setMatchForm({ ...blankMatch, tournamentId: event.target.value })} required><option value="">{t(lang, "Choose tournament", "\u0627\u062e\u062a\u0631 \u0627\u0644\u0628\u0637\u0648\u0644\u0629")}</option>{data.tournaments.filter((item) => ["upcoming", "in_progress"].includes(item.status)).map((item) => <option key={item.tournament_id} value={item.tournament_id}>{item.name}</option>)}</select></Field>
                         <Field label={t(lang, "Round", "\u0627\u0644\u062c\u0648\u0644\u0629")}><input className="adm-input" value={matchForm.round} onChange={field(setMatchForm, "round")} placeholder={t(lang, "e.g. Semi-final", "\u0645\u062b\u0627\u0644: \u0646\u0635\u0641 \u0627\u0644\u0646\u0647\u0627\u0626\u064a")} required /></Field>
-                        <Field label={t(lang, "Match date", "\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629")}><input className="adm-input" type="date" min={selectedTournament?.start_date ? String(selectedTournament.start_date).slice(0, 10) : undefined} max={selectedTournament?.end_date ? String(selectedTournament.end_date).slice(0, 10) : undefined} value={matchForm.matchDate} onChange={field(setMatchForm, "matchDate")} required /></Field>
+                        <Field label={t(lang, "Match date", "\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629")}><input className="adm-input" type="date" min={selectedTournament ? matchMinimumDate : undefined} max={tournamentEndDate || undefined} value={matchForm.matchDate} onChange={field(setMatchForm, "matchDate")} required /></Field>
                         <Field label={t(lang, "Court", "\u0627\u0644\u0645\u0644\u0639\u0628")}><select className="adm-input adm-select" value={matchForm.courtId} onChange={field(setMatchForm, "courtId")} required><option value="">{t(lang, "Choose court", "\u0627\u062e\u062a\u0631 \u0627\u0644\u0645\u0644\u0639\u0628")}</option>{eligibleCourts.map((item) => <option key={item.court_id} value={item.court_id}>{item.name}</option>)}</select></Field>
                         <Field label={t(lang, "First team", "\u0627\u0644\u0641\u0631\u064a\u0642 \u0627\u0644\u0623\u0648\u0644")}><select className="adm-input adm-select" value={matchForm.team1Id} onChange={field(setMatchForm, "team1Id")} required><option value="">{t(lang, "Choose team", "\u0627\u062e\u062a\u0631 \u0627\u0644\u0641\u0631\u064a\u0642")}</option>{registeredTeams.filter((item) => String(item.team_id) !== matchForm.team2Id).map((item) => <option key={item.team_id} value={item.team_id}>{item.name}</option>)}</select></Field>
                         <Field label={t(lang, "Second team", "\u0627\u0644\u0641\u0631\u064a\u0642 \u0627\u0644\u062b\u0627\u0646\u064a")}><select className="adm-input adm-select" value={matchForm.team2Id} onChange={field(setMatchForm, "team2Id")} required><option value="">{t(lang, "Choose team", "\u0627\u062e\u062a\u0631 \u0627\u0644\u0641\u0631\u064a\u0642")}</option>{registeredTeams.filter((item) => String(item.team_id) !== matchForm.team1Id).map((item) => <option key={item.team_id} value={item.team_id}>{item.name}</option>)}</select></Field>

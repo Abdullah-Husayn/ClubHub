@@ -356,8 +356,8 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
         const accepted = await confirm({
             title: say("Create and register team", "إنشاء الفريق وتسجيله"),
             message: say(
-                `Creating this team registers it for ${selectedTournament.name} and charges the entry fee of ${money(selectedTournament.entry_fee)} to your wallet. The fee is not refundable. Other members can request to join for free.`,
-                `إنشاء الفريق يسجله في بطولة ${selectedTournament.name} ويخصم رسوم الاشتراك ${money(selectedTournament.entry_fee)} من محفظتك. الرسوم غير قابلة للاسترداد. يمكن للأعضاء الآخرين طلب الانضمام مجانًا.`,
+                `Creating this team registers it for ${selectedTournament.name} and charges the entry fee of ${money(selectedTournament.entry_fee)} to your wallet. If the tournament is cancelled, the fee is refunded to the team leader. Other members can request to join for free.`,
+                `إنشاء الفريق يسجله في بطولة ${selectedTournament.name} ويخصم رسوم الاشتراك ${money(selectedTournament.entry_fee)} من محفظتك. إذا أُلغيت البطولة، تُرد الرسوم إلى قائد الفريق. يمكن للأعضاء الآخرين طلب الانضمام مجانًا.`,
             ),
             confirmLabel: say("Create team and pay", "إنشاء الفريق والدفع"),
             cancelLabel: say("Cancel", "إلغاء"),
