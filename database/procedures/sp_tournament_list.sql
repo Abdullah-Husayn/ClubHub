@@ -48,8 +48,10 @@ BEGIN
     FROM dbo.[tournament] t
     JOIN dbo.sport s ON s.sport_id = t.sport_id
     LEFT JOIN dbo.[team] w ON w.team_id = t.winner_team_id
-    WHERE t.prize_awarded=0 AND t.winner_team_id IS NULL AND t.winner_team_name_snapshot IS NULL
-      AND (@status IS NULL OR t.status = @status)
+    WHERE (@status = 'completed' AND t.status = 'completed')
+       OR ((@status IS NULL OR @status <> 'completed')
+           AND t.prize_awarded = 0 AND t.winner_team_id IS NULL AND t.winner_team_name_snapshot IS NULL
+           AND (@status IS NULL OR t.status = @status))
     ORDER BY t.start_date ASC, t.name ASC;
 END;
 GO

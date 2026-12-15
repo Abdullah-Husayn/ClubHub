@@ -52,7 +52,8 @@ BEGIN
     (SELECT COUNT(*) FROM dbo.tournament_team tt WHERE tt.tournament_id=tr.tournament_id) AS registered_team_count,
     COALESCE((SELECT STRING_AGG(CONVERT(varchar(20),tt.team_id), ',') FROM dbo.tournament_team tt WHERE tt.tournament_id=tr.tournament_id),'') AS registered_team_ids_csv
   FROM dbo.tournament tr JOIN dbo.sport s ON s.sport_id=tr.sport_id
-  WHERE tr.status='upcoming' AND tr.prize_awarded=0 AND tr.winner_team_id IS NULL AND tr.start_date>CAST(SYSDATETIME() AS date)
+  WHERE tr.status IN('upcoming','in_progress') AND tr.prize_awarded=0 AND tr.winner_team_id IS NULL
+    AND tr.end_date>=CAST(SYSDATETIME() AS date)
   ORDER BY tr.start_date;
 END;
 GO
@@ -183,7 +184,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_member_register_team_tournament
   @member_id int,@tournament_id int,@team_id int AS
 BEGIN
   SET NOCOUNT ON; SET XACT_ABORT ON; BEGIN TRANSACTION;
-  IF NOT EXISTS(SELECT 1 FROM dbo.tournament WITH(UPDLOCK,HOLDLOCK) WHERE tournament_id=@tournament_id AND status='upcoming' AND prize_awarded=0 AND winner_team_id IS NULL AND start_date>CAST(SYSDATETIME() AS date)) THROW 51114,'Tournament registration is closed.',1;
+  IF NOT EXISTS(SELECT 1 FROM dbo.tournament WITH(UPDLOCK,HOLDLOCK) WHERE tournament_id=@tournament_id AND status IN('upcoming','in_progress') AND prize_awarded=0 AND winner_team_id IS NULL AND end_date>=CAST(SYSDATETIME() AS date)) THROW 51114,'Tournament registration is closed.',1;
   IF NOT EXISTS(SELECT 1 FROM dbo.team WHERE team_id=@team_id AND head_member_id=@member_id AND status='active') THROW 51115,'Only the approved team head can register this team.',1;
   IF NOT EXISTS(SELECT 1 FROM dbo.team t JOIN dbo.tournament tr ON tr.sport_id=t.sport_id WHERE t.team_id=@team_id AND tr.tournament_id=@tournament_id) THROW 51116,'Team sport does not match this tournament.',1;
   IF (SELECT COUNT(*) FROM dbo.team_member WHERE team_id=@team_id)<(SELECT max_members FROM dbo.team WHERE team_id=@team_id) THROW 51117,'Complete your team before entering the tournament.',1;

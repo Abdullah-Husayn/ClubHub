@@ -775,7 +775,7 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                         {tournaments.map((tr) => {
                             const hasEnded = tr.status === "completed" || Boolean(tr.prize_awarded) || Boolean(tr.winner_team_name);
                             const displayStatus = hasEnded ? "completed" : tr.status;
-                            const isOpenForRegistration = !hasEnded && displayStatus === "upcoming";
+                            const isOpenForRegistration = !hasEnded && ["upcoming", "in_progress"].includes(displayStatus);
                             return (
                             <article className="member-booking-row" key={tr.tournament_id}>
                                 <div className="member-booking-info">
@@ -815,7 +815,7 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
             {selectedTournament && (() => {
                 const selectedHasEnded = selectedTournament.status === "completed" || Boolean(selectedTournament.prize_awarded) || Boolean(selectedTournament.winner_team_name);
                 const selectedStatus = selectedHasEnded ? "completed" : selectedTournament.status;
-                const selectedOpenForRegistration = !selectedHasEnded && selectedStatus === "upcoming";
+                const selectedOpenForRegistration = !selectedHasEnded && ["upcoming", "in_progress"].includes(selectedStatus);
                 return (
                 <section className="member-panel member-feature-panel">
                     <div className="member-panel-heading">
@@ -849,8 +849,8 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                         <>
                             <p className="member-empty">
                                 {say(
-                                    "The team leader pays the entry fee once when creating the team. Other members can request to join for free and wait for the leader's decision.",
-                                    "يدفع قائد الفريق رسوم الاشتراك مرة واحدة عند إنشاء الفريق. يمكن للأعضاء الآخرين طلب الانضمام مجانًا وانتظار قرار القائد.",
+                                    "The team leader pays the entry fee once when creating the team. You can create or join a team while the tournament is upcoming or in progress, until its end date or a winner is recorded. Other members can request to join for free and wait for the leader's decision.",
+                                    "يدفع قائد الفريق رسوم الاشتراك مرة واحدة عند إنشاء الفريق. يمكنك إنشاء فريق أو الانضمام إليه ما دامت البطولة قادمة أو جارية، حتى تاريخ انتهائها أو تحديد الفائز. ويمكن للأعضاء الآخرين طلب الانضمام مجانًا وانتظار قرار القائد.",
                                 )}
                             </p>
                             <h3>{say("Create a team for this tournament", "أنشئ فريقًا لهذه البطولة")}</h3>

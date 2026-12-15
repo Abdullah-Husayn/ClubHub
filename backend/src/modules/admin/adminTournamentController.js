@@ -50,7 +50,7 @@ export async function saveTournament(req, res) {
     if (startDate && Number.isNaN(Date.parse(`${startDate}T00:00:00Z`)) || endDate && Number.isNaN(Date.parse(`${endDate}T00:00:00Z`))) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter valid tournament dates.' });
     if (status !== undefined && status !== 'cancelled') return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Tournament status is set automatically from its dates. Only cancellation can be set manually.' });
     if (winnerProvided && winnerTeamId !== null && !positiveId(winnerTeamId)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid winner.' });
-    for (const [label, value] of [['entry fee', entryFee], ['prize', prize]]) if (value !== null && (!Number.isFinite(value) || value < 0)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: `Enter a valid ${label}.` });
+    for (const [label, value] of [['entry fee', entryFee], ['prize', prize]]) if (value !== null && (!Number.isFinite(value) || value < 0 || value > 99999999.99)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: `Enter a ${label} between 0 and 99,999,999.99 EGP.` });
     if (maxTeams !== null && (!Number.isInteger(maxTeams) || maxTeams < 2)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Team limit must be at least two.' });
     if (teamSize !== null && (!Number.isInteger(teamSize) || teamSize < 2 || teamSize > 50)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Team size must be between 2 and 50 members.' });
 

@@ -25,6 +25,8 @@ const matchStatuses = new Set(['scheduled', 'in_progress', 'completed', 'cancell
 const formatsMap = {
     single_elimination: 'Single Elimination',
     'Single Elimination': 'Single Elimination',
+    double_elimination: 'Double Elimination',
+    'Double Elimination': 'Double Elimination',
     round_robin: 'Round Robin',
     'Round Robin': 'Round Robin',
     league: 'League',
@@ -89,17 +91,17 @@ export async function createTournament(req, res) {
         endDate < startDate ||
         !normalizedFormat ||
         !Number.isFinite(Number(entryFee)) ||
-        Number(entryFee) < 0 ||
+        Number(entryFee) < 0 || Number(entryFee) > 99999999.99 ||
         !Number.isInteger(Number(maxTeams)) ||
         Number(maxTeams) < 2 ||
         !Number.isInteger(Number(teamSize)) ||
         Number(teamSize) < 2 || Number(teamSize) > 50 ||
         !Number.isFinite(Number(prize)) ||
-        Number(prize) < 0
+        Number(prize) < 0 || Number(prize) > 99999999.99
     ) {
         return res.status(400).json({
             code: 'VALIDATION_ERROR',
-            message: 'Provide valid sportId, name, dates (endDate >= startDate), format (Single Elimination / Round Robin / League), non-negative entryFee & prize, and maxTeams >= 2.',
+            message: 'Provide valid sportId, name, dates (endDate >= startDate), format (Single Elimination / Double Elimination / Round Robin / League), entryFee and prize between 0 and 99,999,999.99 EGP, and maxTeams >= 2.',
         });
     }
 
@@ -191,7 +193,7 @@ export async function register(req, res) {
     } catch (error) {
         const mapped = mapDomainError(error, {
             TOURNAMENT_NOT_FOUND: [404, 'TOURNAMENT_NOT_FOUND', 'Tournament not found.'],
-            TOURNAMENT_CLOSED: [409, 'TOURNAMENT_CLOSED', 'Tournament is not open for registration (must be upcoming).'],
+            TOURNAMENT_CLOSED: [409, 'TOURNAMENT_CLOSED', 'Tournament is not accepting registrations. Registration closes after its end date or once a winner is recorded.'],
             TEAM_NOT_FOUND: [404, 'TEAM_NOT_FOUND', 'Team not found.'],
             TEAM_SPORT_MISMATCH: [400, 'TEAM_SPORT_MISMATCH', 'Choose a team that matches the tournament sport.'],
             TEAM_ACCESS_DENIED: [403, 'TEAM_ACCESS_DENIED', 'Only the team creator (or a member of a club-seeded team) can register this team.'],
@@ -387,7 +389,7 @@ export async function createTournamentScopedTeam(req, res) {
         const mapped = mapDomainError(error, {
             MEMBER_NOT_FOUND: [403, 'MEMBER_NOT_FOUND', 'Only member accounts can create a team.'],
             TOURNAMENT_NOT_FOUND: [404, 'TOURNAMENT_NOT_FOUND', 'Tournament not found.'],
-            TOURNAMENT_CLOSED: [409, 'TOURNAMENT_CLOSED', 'Teams can only be created for an upcoming tournament.'],
+            TOURNAMENT_CLOSED: [409, 'TOURNAMENT_CLOSED', 'This tournament is not accepting teams. Registration closes after its end date or once a winner is recorded.'],
             MEMBER_ALREADY_ON_TOURNAMENT_TEAM: [409, 'MEMBER_ALREADY_ON_TOURNAMENT_TEAM', 'You already belong to a team in this tournament.'],
             TOURNAMENT_JOIN_REQUEST_PENDING: [409, 'TOURNAMENT_JOIN_REQUEST_PENDING', 'You already have a team join request waiting in this tournament.'],
             TOURNAMENT_TEAM_LIMIT_REACHED: [409, 'TOURNAMENT_TEAM_LIMIT_REACHED', 'This tournament has reached its team limit.'],
@@ -417,7 +419,7 @@ export async function requestJoinTournamentTeam(req, res) {
     } catch (error) {
         const mapped = mapDomainError(error, {
             TOURNAMENT_NOT_FOUND: [404, 'TOURNAMENT_NOT_FOUND', 'Tournament not found.'],
-            TOURNAMENT_CLOSED: [409, 'TOURNAMENT_CLOSED', 'This tournament is not accepting new teams.'],
+            TOURNAMENT_CLOSED: [409, 'TOURNAMENT_CLOSED', 'This tournament is not accepting team members. Registration closes after its end date or once a winner is recorded.'],
             TOURNAMENT_TEAM_NOT_FOUND: [404, 'TOURNAMENT_TEAM_NOT_FOUND', 'That team is not part of this tournament.'],
             TEAM_NOT_ACCEPTING_MEMBERS: [409, 'TEAM_NOT_ACCEPTING_MEMBERS', 'This team is not accepting new members.'],
             ALREADY_TEAM_MEMBER: [409, 'ALREADY_TEAM_MEMBER', 'You are already on this team.'],
