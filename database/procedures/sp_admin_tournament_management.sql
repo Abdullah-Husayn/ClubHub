@@ -318,39 +318,15 @@ CREATE OR ALTER PROCEDURE dbo.sp_admin_create_team @name nvarchar(100) AS
 BEGIN SET NOCOUNT ON; INSERT dbo.team(name) VALUES(@name); SELECT team_id,name FROM dbo.team WHERE team_id=SCOPE_IDENTITY(); END;
 GO
 CREATE OR ALTER PROCEDURE dbo.sp_admin_create_tournament_match
-  @tournament_id int,@court_id int,@referee_id int=NULL,@team1_id int,@team2_id int,@round nvarchar(50),@match_date date,@start_time time,@end_time time
+  @admin_user_id int,@tournament_id int,@court_id int,@referee_id int,@team1_id int,@team2_id int,
+  @round nvarchar(50),@match_date date,@start_time time,@end_time time
 AS BEGIN SET NOCOUNT ON;
-  IF @team1_id=@team2_id OR @end_time<=@start_time THROW 51006,'Choose two teams and a valid time range.',1;
-  IF NOT EXISTS(SELECT 1 FROM dbo.tournament WHERE tournament_id=@tournament_id AND status IN ('upcoming','in_progress') AND @match_date BETWEEN start_date AND end_date)
-    THROW 51016,'The match date must fall inside the active tournament dates.',1;
-  IF NOT EXISTS(SELECT 1 FROM dbo.tournament t JOIN dbo.court c ON c.court_id=@court_id AND c.sport_id=t.sport_id
-    WHERE t.tournament_id=@tournament_id AND t.status IN ('upcoming','in_progress') AND c.status='available')
-    THROW 51011,'The court must be available and match the tournament sport.',1;
-  IF EXISTS(SELECT 1 FROM dbo.court_maintenance cm
-    WHERE cm.court_id=@court_id AND cm.status IN ('scheduled','in_progress')
-      AND CAST(CONCAT(@match_date,' ',@start_time) AS datetime2) < cm.end_date
-      AND CAST(CONCAT(@match_date,' ',@end_time) AS datetime2) > cm.start_date)
-    THROW 51019,'The court is under maintenance during this match.',1;
-  IF @referee_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM dbo.referee r JOIN dbo.tournament t ON t.sport_id=r.sport_id
-    WHERE r.referee_id=@referee_id AND r.is_available=1 AND t.tournament_id=@tournament_id)
-    THROW 51012,'The referee must be available for this sport.',1;
-  IF EXISTS(SELECT 1 FROM dbo.[match] WHERE court_id=@court_id AND match_date=@match_date AND status<>'cancelled'
-    AND @start_time<end_time AND @end_time>start_time) THROW 51013,'The court is already booked for this time.',1;
-  IF @referee_id IS NOT NULL AND EXISTS(SELECT 1 FROM dbo.[match] WHERE referee_id=@referee_id AND match_date=@match_date AND status<>'cancelled'
-    AND @start_time<end_time AND @end_time>start_time) THROW 51017,'The referee is already assigned to another match at this time.',1;
-  IF EXISTS(SELECT 1 FROM dbo.[match] WHERE match_date=@match_date AND status<>'cancelled'
-    AND (team1_id IN(@team1_id,@team2_id) OR team2_id IN(@team1_id,@team2_id))
-    AND @start_time<end_time AND @end_time>start_time) THROW 51018,'A team cannot play two matches at the same time.',1;
-  IF NOT EXISTS(SELECT 1 FROM dbo.tournament_team tt JOIN dbo.team t ON t.team_id=tt.team_id JOIN dbo.tournament tr ON tr.tournament_id=tt.tournament_id
-    WHERE tt.tournament_id=@tournament_id AND tt.team_id=@team1_id AND t.status='active' AND t.sport_id=tr.sport_id
-      AND (SELECT COUNT(*) FROM dbo.team_member tm WHERE tm.team_id=t.team_id)>=t.max_members)
-    OR NOT EXISTS(SELECT 1 FROM dbo.tournament_team tt JOIN dbo.team t ON t.team_id=tt.team_id JOIN dbo.tournament tr ON tr.tournament_id=tt.tournament_id
-    WHERE tt.tournament_id=@tournament_id AND tt.team_id=@team2_id AND t.status='active' AND t.sport_id=tr.sport_id
-      AND (SELECT COUNT(*) FROM dbo.team_member tm WHERE tm.team_id=t.team_id)>=t.max_members)
-    THROW 51007,'Both teams must be approved, full, and registered.',1;
-  INSERT dbo.[match](tournament_id,court_id,referee_id,team1_id,team2_id,round,match_date,start_time,end_time)
-  VALUES(@tournament_id,@court_id,@referee_id,@team1_id,@team2_id,@round,@match_date,@start_time,@end_time);
-  SELECT * FROM dbo.[match] WHERE match_id=SCOPE_IDENTITY();
+  -- Keep the admin UI on the same atomic rules as the tournament API, including
+  -- conflicts with bookings, training sessions, maintenance, referees, and matches.
+  EXEC dbo.sp_match_schedule
+    @admin_user_id=@admin_user_id,@tournament_id=@tournament_id,@court_id=@court_id,
+    @team1_id=@team1_id,@team2_id=@team2_id,@round=@round,@match_date=@match_date,
+    @start_time=@start_time,@end_time=@end_time,@referee_id=@referee_id;
 END;
 GO
 CREATE OR ALTER PROCEDURE dbo.sp_admin_record_match_result @match_id int,@result nvarchar(100),@winner_team_id int=NULL,@status varchar(20) AS

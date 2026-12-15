@@ -16,6 +16,8 @@ const sendFailure = (res, error, message) => {
     const knownRule = dbNumber >= 51001 && dbNumber <= 51029;
     if ([51014, 51008, 51010].includes(dbNumber)) return res.status(404).json({ code: 'NOT_FOUND', message: error.message });
     if (knownRule) return res.status(400).json({ code: 'BUSINESS_RULE', message: error.message });
+    if (dbNumber === 51300) return res.status(403).json({ code: 'FORBIDDEN', message: 'Admin privileges required.' });
+    if (dbNumber >= 51310 && dbNumber <= 51344) return res.status(400).json({ code: 'BUSINESS_RULE', message: error.message });
     if ([207, 208, 2812].includes(dbNumber)) return res.status(503).json({ code: 'TOURNAMENT_DB_UPDATE_REQUIRED', message: 'Tournament database procedures are not installed. Run the tournament database deployment command, then refresh.' });
     console.error(`${message}:`, error.message);
     return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message });
@@ -84,7 +86,7 @@ export async function createTournamentMatch(req, res) {
         return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose valid teams, court, round, date, and match times.' });
     }
     try {
-        const match = await createAdminTournamentMatch({ tournamentId: Number(tournamentId), courtId: Number(courtId), refereeId: refereeId ? Number(refereeId) : null, team1Id: Number(team1Id), team2Id: Number(team2Id), round: round.trim(), matchDate, startTime, endTime });
+        const match = await createAdminTournamentMatch({ adminUserId: req.user.userId, tournamentId: Number(tournamentId), courtId: Number(courtId), refereeId: refereeId ? Number(refereeId) : null, team1Id: Number(team1Id), team2Id: Number(team2Id), round: round.trim(), matchDate, startTime, endTime });
         return res.status(201).json({ match });
     } catch (error) { return sendFailure(res, error, 'Could not schedule match.'); }
 }

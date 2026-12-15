@@ -167,6 +167,7 @@ export async function updateTournamentStatus(req, res) {
             TOURNAMENT_NOT_FOUND: [404, 'TOURNAMENT_NOT_FOUND', 'Tournament not found.'],
             TOURNAMENT_NOT_STARTED: [400, 'TOURNAMENT_NOT_STARTED', 'Tournament winner cannot be selected before the tournament start date.'],
             WINNER_TEAM_NOT_REGISTERED: [400, 'WINNER_TEAM_NOT_REGISTERED', 'Winner team must be registered in this tournament.'],
+            USE_ADMIN_TOURNAMENT_WORKSPACE: [409, 'USE_ADMIN_TOURNAMENT_WORKSPACE', 'Record a tournament winner in the admin tournament workspace so the prize and team archive are handled together.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         console.error('Tournament status update failed:', error.message);
@@ -259,6 +260,7 @@ export async function scheduleMatch(req, res) {
             SAME_TEAM_NOT_ALLOWED: [400, 'SAME_TEAM_NOT_ALLOWED', 'Team 1 and Team 2 must be different teams.'],
             INVALID_TIME_RANGE: [400, 'INVALID_TIME_RANGE', 'Match end time must be after start time.'],
             MATCH_DATE_OUT_OF_RANGE: [400, 'MATCH_DATE_OUT_OF_RANGE', 'Match date must fall within the tournament start and end dates.'],
+            MATCH_DATE_IN_PAST: [400, 'MATCH_DATE_IN_PAST', 'A match cannot be scheduled in the past.'],
             TEAM_NOT_REGISTERED: [400, 'TEAM_NOT_REGISTERED', 'Both teams must be registered in this tournament before scheduling a match.'],
             COURT_NOT_FOUND: [404, 'COURT_NOT_FOUND', 'Court not found.'],
             COURT_NOT_AVAILABLE: [409, 'COURT_NOT_AVAILABLE', 'Selected court is currently not available.'],

@@ -27,22 +27,13 @@ BEGIN
     IF @status NOT IN ('upcoming', 'in_progress', 'completed', 'cancelled')
         THROW 51310, 'INVALID_TOURNAMENT_STATUS', 1;
 
-    IF @winner_team_id IS NOT NULL AND EXISTS (
-        SELECT 1 FROM dbo.[tournament]
-        WHERE tournament_id = @tournament_id AND start_date > CAST(SYSDATETIME() AS DATE)
-    )
-        THROW 51312, 'TOURNAMENT_NOT_STARTED', 1;
-
-    IF @winner_team_id IS NOT NULL AND NOT EXISTS (
-        SELECT 1 FROM dbo.[tournament_team]
-        WHERE tournament_id = @tournament_id AND team_id = @winner_team_id
-    )
-        THROW 51311, 'WINNER_TEAM_NOT_REGISTERED', 1;
+    -- Winner selection and completion must use the admin tournament workflow,
+    -- which awards the prize, snapshots the winner, and archives scoped teams.
+    IF @winner_team_id IS NOT NULL OR @status = 'completed'
+        THROW 51344, 'USE_ADMIN_TOURNAMENT_WORKSPACE', 1;
 
     UPDATE dbo.[tournament]
-    SET
-        status = @status,
-        winner_team_id = CASE WHEN @winner_team_id IS NOT NULL THEN @winner_team_id ELSE winner_team_id END
+    SET status = @status
     WHERE tournament_id = @tournament_id;
 
     SELECT
@@ -109,6 +100,9 @@ BEGIN
 
         IF @match_date < @t_start_date OR @match_date > @t_end_date
             THROW 51324, 'MATCH_DATE_OUT_OF_RANGE', 1;
+        IF @match_date < CAST(SYSDATETIME() AS DATE)
+           OR (@match_date = CAST(SYSDATETIME() AS DATE) AND @start_time <= CAST(SYSDATETIME() AS TIME))
+            THROW 51343, 'MATCH_DATE_IN_PAST', 1;
 
         -- Verify both teams are registered in this tournament
         IF NOT EXISTS (SELECT 1 FROM dbo.[tournament_team] WHERE tournament_id = @tournament_id AND team_id = @team1_id)
@@ -226,13 +220,6 @@ BEGIN
         );
 
         DECLARE @match_id INT = CONVERT(INT, SCOPE_IDENTITY());
-
-        IF @t_status = 'upcoming'
-        BEGIN
-            UPDATE dbo.[tournament]
-            SET status = 'in_progress'
-            WHERE tournament_id = @tournament_id;
-        END
 
         COMMIT TRANSACTION;
 

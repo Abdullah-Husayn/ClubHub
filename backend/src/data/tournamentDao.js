@@ -56,9 +56,10 @@ export async function restoreAdminTournament(tournamentId) {
     return result.recordset[0];
 }
 
-export async function createAdminTournamentMatch({ tournamentId, courtId, refereeId = null, team1Id, team2Id, round, matchDate, startTime, endTime }) {
+export async function createAdminTournamentMatch({ adminUserId, tournamentId, courtId, refereeId = null, team1Id, team2Id, round, matchDate, startTime, endTime }) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
+        .input('admin_user_id', sql.Int, adminUserId)
         .input('tournament_id', sql.Int, tournamentId)
         .input('court_id', sql.Int, courtId)
         .input('referee_id', sql.Int, refereeId)
