@@ -279,6 +279,13 @@ BEGIN
 
     DECLARE @team1_id INT;
     DECLARE @team2_id INT;
+    DECLARE @old_winner_id INT;
+    DECLARE @old_status VARCHAR(20);
+    DECLARE @tournament_id INT;
+    DECLARE @round NVARCHAR(50);
+    DECLARE @team_name NVARCHAR(100);
+    DECLARE @tournament_name NVARCHAR(150);
+    DECLARE @notification_id INT;
     SELECT @team1_id = team1_id, @team2_id = team2_id
     FROM dbo.[match]
     WHERE match_id = @match_id;
@@ -292,12 +299,36 @@ BEGIN
     IF @winner_team_id IS NOT NULL AND @winner_team_id NOT IN (@team1_id, @team2_id)
         THROW 51342, 'INVALID_MATCH_WINNER', 1;
 
+    SELECT @old_winner_id=winner_team_id,@old_status=status,@tournament_id=tournament_id,@round=round
+    FROM dbo.[match] WHERE match_id=@match_id;
+
+    BEGIN TRANSACTION;
+    BEGIN TRY
     UPDATE dbo.[match]
     SET
         result = NULLIF(LTRIM(RTRIM(@result)), N''),
         winner_team_id = @winner_team_id,
         status = @status
     WHERE match_id = @match_id;
+
+    IF @status='completed' AND @winner_team_id IS NOT NULL
+       AND (@old_status<>'completed' OR @old_winner_id IS NULL OR @old_winner_id<>@winner_team_id)
+    BEGIN
+        SELECT @team_name=name FROM dbo.team WHERE team_id=@winner_team_id;
+        SELECT @tournament_name=name FROM dbo.tournament WHERE tournament_id=@tournament_id;
+        INSERT INTO dbo.notification(message,type)
+        VALUES(CONCAT(N'Congratulations! Team "',@team_name,N'" won a match in ',
+                      @tournament_name,N' (',@round,N').'),'match_win');
+        SET @notification_id=CONVERT(INT,SCOPE_IDENTITY());
+        INSERT INTO dbo.user_notification(notification_id,user_id,is_read)
+        SELECT @notification_id,member_id,0 FROM dbo.team_member WHERE team_id=@winner_team_id;
+    END;
+    COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
 
     SELECT
         m.match_id,

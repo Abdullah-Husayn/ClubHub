@@ -82,8 +82,8 @@ BEGIN
 
         DECLARE @notification_id INT;
         INSERT INTO dbo.notification (message, type)
-        SELECT CONCAT(N'Team "', LTRIM(RTRIM(@name)), N'" was created for ', name,
-                      N'. The team leader paid the entry fee once; other members can request to join for free.'),
+        SELECT CONCAT(N'You created team "', LTRIM(RTRIM(@name)), N'" for ', name,
+                      N'. ', CONVERT(NVARCHAR(30), @entry_fee), N' EGP was taken from your wallet.'),
                'tournament_team'
         FROM dbo.tournament WHERE tournament_id = @tournament_id;
         SET @notification_id = CONVERT(INT, SCOPE_IDENTITY());
@@ -190,8 +190,7 @@ BEGIN
         VALUES (@notification_id, @leader_id, 0);
 
         INSERT INTO dbo.notification (message, type)
-        VALUES (CONCAT(N'Your request to join ', @team_name, N' in ', @tournament_name,
-                       N' was sent. No entry fee is charged for a join request.'),
+        VALUES (CONCAT(N'Your request to join ', @team_name, N' in ', @tournament_name, N' was sent.'),
                'team_join_request');
         SET @notification_id = CONVERT(INT, SCOPE_IDENTITY());
         INSERT INTO dbo.user_notification (notification_id, user_id, is_read)

@@ -15,6 +15,7 @@ const files = [
     '../procedures/sp_team_list_for_member.sql',
     '../procedures/sp_team_join_requests.sql',
     '../procedures/sp_admin_tournament_management.sql',
+    '../procedures/sp_tournament_matches_and_admin.sql',
     '../procedures/sp_tournament_get.sql',
     '../procedures/sp_tournament_list.sql',
     '../procedures/sp_tournament_create.sql',

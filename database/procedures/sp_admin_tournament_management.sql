@@ -56,6 +56,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_admin_save_tournament
   @entry_fee decimal(10,2)=NULL,@max_teams int=NULL,@team_size int=NULL,@prize decimal(10,2)=NULL,@status varchar(20)=NULL,
   @winner_team_id int=NULL,@set_winner bit=0
 AS BEGIN SET NOCOUNT ON;
+  SET XACT_ABORT ON;
   IF @status IS NOT NULL AND @status<>'cancelled'
     THROW 51001,'Tournament status is automatic; only cancellation can be set manually.',1;
   IF @team_size IS NOT NULL AND @team_size NOT BETWEEN 2 AND 50
@@ -70,6 +71,16 @@ AS BEGIN SET NOCOUNT ON;
   END
   ELSE
   BEGIN
+    BEGIN TRANSACTION;
+    BEGIN TRY
+    DECLARE @existing_winner_team_id INT, @tournament_name NVARCHAR(150),
+            @tournament_prize DECIMAL(10,2), @winner_leader_id INT,
+            @winner_team_name NVARCHAR(100), @notification_id INT;
+    SELECT @existing_winner_team_id=winner_team_id,@tournament_name=name,@tournament_prize=prize
+    FROM dbo.tournament WITH (UPDLOCK,HOLDLOCK) WHERE tournament_id=@tournament_id;
+    IF @set_winner=1 AND @existing_winner_team_id IS NOT NULL
+       AND ISNULL(@winner_team_id,-1)<>@existing_winner_team_id
+      THROW 51023,'Tournament winner has already been awarded.',1;
     IF @team_size IS NOT NULL AND EXISTS (
       SELECT 1 FROM dbo.team tm JOIN dbo.tournament tr ON tr.tournament_id=tm.tournament_id
       WHERE tm.tournament_id=@tournament_id AND tr.team_size<>@team_size
@@ -88,6 +99,42 @@ AS BEGIN SET NOCOUNT ON;
       THROW 51001,'Invalid tournament values.',1;
     IF EXISTS(SELECT 1 FROM dbo.tournament tr WHERE tr.tournament_id=@tournament_id AND tr.max_teams<(SELECT COUNT(*) FROM dbo.tournament_team tt WHERE tt.tournament_id=@tournament_id))
       THROW 51001,'Team limit cannot be lower than teams already registered.',1;
+    IF @set_winner=1 AND @winner_team_id IS NOT NULL AND @existing_winner_team_id IS NULL
+    BEGIN
+      SELECT @winner_team_name=name,@winner_leader_id=COALESCE(head_member_id,created_by_member_id)
+      FROM dbo.team WITH (UPDLOCK,HOLDLOCK) WHERE team_id=@winner_team_id AND tournament_id=@tournament_id;
+      IF @winner_leader_id IS NULL THROW 51024,'Winning team has no leader account.',1;
+
+      IF @tournament_prize>0
+      BEGIN
+        UPDATE dbo.[user] SET wallet_balance=wallet_balance+@tournament_prize WHERE user_id=@winner_leader_id;
+        INSERT dbo.wallet_transaction(user_id,amount,type,status,description,description_ar)
+        VALUES(@winner_leader_id,@tournament_prize,'earning','completed',
+          CONCAT(N'Tournament prize for ',@tournament_name),
+          CONCAT(N'جائزة بطولة ',@tournament_name));
+      END;
+
+      INSERT dbo.notification(message,type)
+      VALUES(CONCAT(N'Congratulations! Your team "',@winner_team_name,N'" won ',@tournament_name,N'.'),
+             'tournament_win');
+      SET @notification_id=CONVERT(INT,SCOPE_IDENTITY());
+      INSERT dbo.user_notification(notification_id,user_id,is_read)
+      SELECT @notification_id,member_id,0 FROM dbo.team_member WHERE team_id=@winner_team_id;
+
+      INSERT dbo.notification(message,type)
+      VALUES(CONCAT(N'Congratulations! Your team "',@winner_team_name,N'" won ',@tournament_name,
+                    N'. The prize of ',CONVERT(NVARCHAR(30),@tournament_prize),N' EGP has been added to your account.'),
+             'tournament_prize');
+      SET @notification_id=CONVERT(INT,SCOPE_IDENTITY());
+      INSERT dbo.user_notification(notification_id,user_id,is_read)
+      VALUES(@notification_id,@winner_leader_id,0);
+    END;
+    COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+      IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
+      THROW;
+    END CATCH
   END;
   SELECT * FROM dbo.tournament WHERE tournament_id=COALESCE(@tournament_id,SCOPE_IDENTITY());
 END;

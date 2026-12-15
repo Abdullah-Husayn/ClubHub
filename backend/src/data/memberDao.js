@@ -285,8 +285,8 @@ export async function getMemberDashboardFromDb(memberId) {
     const notifications = notifRes.recordset.map((n) => ({
         id: `notice-${n.notification_id}`,
         rawId: n.notification_id,
-        title: n.type === 'booking' ? 'Court booking' : n.type === 'membership' ? 'Membership' : n.type === 'wallet' ? 'Wallet' : n.type === 'training' ? 'Training' : n.type.startsWith('team_') ? 'Team update' : n.type === 'tournament_registration' ? 'Tournament registration' : 'Notification',
-        titleAr: n.type === 'booking' ? 'حجز الملعب' : n.type === 'membership' ? 'العضوية' : n.type === 'wallet' ? 'المحفظة' : n.type === 'training' ? 'التدريب' : n.type.startsWith('team_') ? 'تحديث الفريق' : n.type === 'tournament_registration' ? 'التسجيل في البطولة' : 'إشعار',
+        title: n.type === 'booking' ? 'Court booking' : n.type === 'membership' ? 'Membership' : n.type === 'wallet' ? 'Wallet' : n.type === 'training' ? 'Training' : n.type.startsWith('team_') ? 'Team update' : n.type === 'match_win' ? 'Match win' : ['tournament_registration', 'tournament_win', 'tournament_prize'].includes(n.type) ? 'Tournament update' : 'Notification',
+        titleAr: n.type === 'booking' ? 'حجز الملعب' : n.type === 'membership' ? 'العضوية' : n.type === 'wallet' ? 'المحفظة' : n.type === 'training' ? 'التدريب' : n.type.startsWith('team_') ? 'تحديث الفريق' : n.type === 'match_win' ? 'الفوز بالمباراة' : ['tournament_registration', 'tournament_win', 'tournament_prize'].includes(n.type) ? 'تحديث البطولة' : 'إشعار',
         detail: n.message,
         detailAr: n.message,
         unread: !n.is_read,
