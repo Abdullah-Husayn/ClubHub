@@ -248,9 +248,37 @@ END;
 GO
 CREATE OR ALTER PROCEDURE dbo.sp_admin_record_match_result @match_id int,@result nvarchar(100),@winner_team_id int=NULL,@status varchar(20) AS
 BEGIN SET NOCOUNT ON;
+  SET XACT_ABORT ON;
+  DECLARE @old_winner_id int,@old_status varchar(20),@tournament_id int,@round nvarchar(50),
+          @team_name nvarchar(100),@tournament_name nvarchar(150),@notification_id int;
+  SELECT @old_winner_id=winner_team_id,@old_status=status,@tournament_id=tournament_id,@round=round
+  FROM dbo.[match] WHERE match_id=@match_id;
+  IF @tournament_id IS NULL THROW 51008,'Match not found or winner is not playing.',1;
+
+  BEGIN TRANSACTION;
+  BEGIN TRY
   UPDATE dbo.[match] SET result=@result,winner_team_id=@winner_team_id,status=@status
   WHERE match_id=@match_id AND (@winner_team_id IS NULL OR @winner_team_id IN(team1_id,team2_id));
   IF @@ROWCOUNT=0 THROW 51008,'Match not found or winner is not playing.',1;
+
+  IF @status='completed' AND @winner_team_id IS NOT NULL
+     AND (@old_status<>'completed' OR @old_winner_id IS NULL OR @old_winner_id<>@winner_team_id)
+  BEGIN
+    SELECT @team_name=name FROM dbo.team WHERE team_id=@winner_team_id;
+    SELECT @tournament_name=name FROM dbo.tournament WHERE tournament_id=@tournament_id;
+    INSERT dbo.notification(message,type)
+    VALUES(CONCAT(N'Congratulations! Team "',@team_name,N'" won a match in ',
+                  @tournament_name,N' (',@round,N').'),'match_win');
+    SET @notification_id=CONVERT(int,SCOPE_IDENTITY());
+    INSERT dbo.user_notification(notification_id,user_id,is_read)
+    SELECT @notification_id,member_id,0 FROM dbo.team_member WHERE team_id=@winner_team_id;
+  END;
+  COMMIT TRANSACTION;
+  END TRY
+  BEGIN CATCH
+    IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
+    THROW;
+  END CATCH
   SELECT * FROM dbo.[match] WHERE match_id=@match_id;
 END;
 GO
