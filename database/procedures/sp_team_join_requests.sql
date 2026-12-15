@@ -85,8 +85,6 @@ BEGIN
                 WHERE tournament_id = @target_tournament_id;
                 IF @tournament_status <> 'upcoming'
                     THROW 51222, 'TOURNAMENT_CLOSED', 1;
-                IF EXISTS (SELECT 1 FROM dbo.[tournament_team] WHERE tournament_id = @target_tournament_id AND team_id = @team_id)
-                    THROW 51223, 'TEAM_ALREADY_REGISTERED', 1;
             END
 
             IF EXISTS (

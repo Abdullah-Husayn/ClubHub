@@ -15,9 +15,10 @@ BEGIN
     BEGIN TRANSACTION;
     BEGIN TRY
         DECLARE @sport_id INT, @max_teams INT, @team_size INT,
-                @tournament_status VARCHAR(20), @start_date DATE;
+                @tournament_status VARCHAR(20), @start_date DATE,
+                @entry_fee DECIMAL(10,2), @wallet_balance DECIMAL(10,2);
         SELECT @sport_id = sport_id, @max_teams = max_teams, @team_size = team_size,
-               @tournament_status = status, @start_date = start_date
+               @tournament_status = status, @start_date = start_date, @entry_fee = entry_fee
         FROM dbo.tournament WITH (UPDLOCK, HOLDLOCK)
         WHERE tournament_id = @tournament_id;
 
@@ -48,6 +49,12 @@ BEGIN
         ) >= @max_teams
             THROW 51407, 'TOURNAMENT_TEAM_LIMIT_REACHED', 1;
 
+        SELECT @wallet_balance = wallet_balance
+        FROM dbo.[user] WITH (UPDLOCK, HOLDLOCK)
+        WHERE user_id = @member_id;
+        IF @wallet_balance < @entry_fee
+            THROW 51107, 'INSUFFICIENT_WALLET_BALANCE', 1;
+
         INSERT INTO dbo.team (name, created_by_member_id, sport_id, head_member_id,
                               max_members, status, tournament_id)
         VALUES (LTRIM(RTRIM(@name)), @member_id, @sport_id, @member_id,
@@ -56,10 +63,27 @@ BEGIN
         DECLARE @team_id INT = CONVERT(INT, SCOPE_IDENTITY());
         INSERT INTO dbo.team_member (team_id, member_id) VALUES (@team_id, @member_id);
 
+        IF @entry_fee > 0
+        BEGIN
+            UPDATE dbo.[user]
+            SET wallet_balance = wallet_balance - @entry_fee
+            WHERE user_id = @member_id;
+
+            INSERT INTO dbo.wallet_transaction
+                (user_id, amount, type, status, description, description_ar)
+            VALUES
+                (@member_id, @entry_fee, 'tournament_fee', 'completed',
+                 CONCAT(N'Tournament entry fee for ', @name),
+                 CONCAT(N'رسوم اشتراك البطولة للفريق ', @name));
+        END;
+
+        INSERT INTO dbo.tournament_team (tournament_id, team_id, amount_paid)
+        VALUES (@tournament_id, @team_id, @entry_fee);
+
         DECLARE @notification_id INT;
         INSERT INTO dbo.notification (message, type)
         SELECT CONCAT(N'Team "', LTRIM(RTRIM(@name)), N'" was created for ', name,
-                      N'. No entry fee was charged; the team leader pays once when registering the full team.'),
+                      N'. The team leader paid the entry fee once; other members can request to join for free.'),
                'tournament_team'
         FROM dbo.tournament WHERE tournament_id = @tournament_id;
         SET @notification_id = CONVERT(INT, SCOPE_IDENTITY());
@@ -69,7 +93,8 @@ BEGIN
         COMMIT TRANSACTION;
 
         SELECT t.team_id, t.name, t.tournament_id, t.sport_id, t.head_member_id,
-               t.created_by_member_id, t.max_members, t.status, 1 AS member_count
+               t.created_by_member_id, t.max_members, t.status, 1 AS member_count,
+               @entry_fee AS amount_paid, (@wallet_balance - @entry_fee) AS new_wallet_balance
         FROM dbo.team t WHERE t.team_id = @team_id;
     END TRY
     BEGIN CATCH
@@ -91,7 +116,7 @@ BEGIN
     BEGIN TRANSACTION;
     BEGIN TRY
         DECLARE @tournament_status VARCHAR(20), @team_status VARCHAR(20),
-                @team_tournament_id INT, @max_members INT, @registered BIT = 0,
+                @team_tournament_id INT, @max_members INT,
                 @team_name NVARCHAR(100), @leader_id INT, @requester_name NVARCHAR(200),
                 @tournament_name NVARCHAR(150), @notification_id INT;
 
@@ -112,11 +137,6 @@ BEGIN
             THROW 51408, 'TOURNAMENT_TEAM_NOT_FOUND', 1;
         IF @team_status <> 'active'
             THROW 51409, 'TEAM_NOT_ACCEPTING_MEMBERS', 1;
-
-        IF EXISTS (SELECT 1 FROM dbo.tournament_team WHERE tournament_id = @tournament_id AND team_id = @team_id)
-            SET @registered = 1;
-        IF @registered = 1
-            THROW 51410, 'TEAM_ALREADY_REGISTERED', 1;
 
         IF EXISTS (SELECT 1 FROM dbo.team_member WHERE team_id = @team_id AND member_id = @member_id)
             THROW 51411, 'ALREADY_TEAM_MEMBER', 1;

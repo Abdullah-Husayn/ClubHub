@@ -372,6 +372,7 @@ export async function createTournamentScopedTeam(req, res) {
             MEMBER_ALREADY_ON_TOURNAMENT_TEAM: [409, 'MEMBER_ALREADY_ON_TOURNAMENT_TEAM', 'You already belong to a team in this tournament.'],
             TOURNAMENT_JOIN_REQUEST_PENDING: [409, 'TOURNAMENT_JOIN_REQUEST_PENDING', 'You already have a team join request waiting in this tournament.'],
             TOURNAMENT_TEAM_LIMIT_REACHED: [409, 'TOURNAMENT_TEAM_LIMIT_REACHED', 'This tournament has reached its team limit.'],
+            INSUFFICIENT_WALLET_BALANCE: [402, 'INSUFFICIENT_WALLET_BALANCE', 'Your wallet balance is too low to pay the tournament entry fee.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         if ([2601, 2627].includes(Number(error.number))) {
@@ -400,7 +401,6 @@ export async function requestJoinTournamentTeam(req, res) {
             TOURNAMENT_CLOSED: [409, 'TOURNAMENT_CLOSED', 'This tournament is not accepting new teams.'],
             TOURNAMENT_TEAM_NOT_FOUND: [404, 'TOURNAMENT_TEAM_NOT_FOUND', 'That team is not part of this tournament.'],
             TEAM_NOT_ACCEPTING_MEMBERS: [409, 'TEAM_NOT_ACCEPTING_MEMBERS', 'This team is not accepting new members.'],
-            TEAM_ALREADY_REGISTERED: [409, 'TEAM_ALREADY_REGISTERED', 'This team is already registered and is no longer accepting members.'],
             ALREADY_TEAM_MEMBER: [409, 'ALREADY_TEAM_MEMBER', 'You are already on this team.'],
             MEMBER_ALREADY_ON_TOURNAMENT_TEAM: [409, 'MEMBER_ALREADY_ON_TOURNAMENT_TEAM', 'You already belong to a team in this tournament.'],
             TOURNAMENT_TEAM_FULL: [409, 'TOURNAMENT_TEAM_FULL', 'This team is full.'],
@@ -482,7 +482,6 @@ export async function decideTeamJoinRequest(req, res) {
             SPORT_TEAM_MEMBERSHIP_EXISTS: [409, 'SPORT_TEAM_MEMBERSHIP_EXISTS', 'This member already belongs to a team in this sport.'],
             TEAM_CAPACITY_FULL: [409, 'TEAM_CAPACITY_FULL', 'This team has reached its member limit.'],
             TOURNAMENT_CLOSED: [409, 'TOURNAMENT_CLOSED', 'This tournament is no longer accepting team changes.'],
-            TEAM_ALREADY_REGISTERED: [409, 'TEAM_ALREADY_REGISTERED', 'A registered team can no longer change its roster.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         console.error('Team join request decision failed:', error.message);

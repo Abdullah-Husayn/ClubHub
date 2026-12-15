@@ -14,7 +14,6 @@ import {
     requestJoinTournamentTeam,
     joinTeam,
     leaveTeam,
-    registerTeamInTournament,
     removeTeamMember,
     reviewTeamJoinRequest,
 } from "../../services/tournamentApi";
@@ -58,7 +57,6 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
     const [selectedTournament, setSelectedTournament] = useState(null);
     const [availableTeams, setAvailableTeams] = useState([]);
     const [newTournamentTeamName, setNewTournamentTeamName] = useState("");
-    const [registerTeamId, setRegisterTeamId] = useState("");
     const [realBalance, setRealBalance] = useState(null);
 
     useEffect(() => {
@@ -339,7 +337,6 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
             const [detail, all] = await Promise.all([fetchTournamentDetail(tournamentId), fetchAllTeams()]);
             setSelectedTournament(detail);
             setAvailableTeams(all);
-            setRegisterTeamId("");
         } catch (err) {
             setFeedback({ type: "error", text: err.message });
         } finally {
@@ -356,10 +353,21 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
         }
         setBusy(true);
         setFeedback(null);
+        const accepted = await confirm({
+            title: say("Create and register team", "إنشاء الفريق وتسجيله"),
+            message: say(
+                `Creating this team registers it for ${selectedTournament.name} and charges the entry fee of ${money(selectedTournament.entry_fee)} to your wallet. The fee is not refundable. Other members can request to join for free.`,
+                `إنشاء الفريق يسجله في بطولة ${selectedTournament.name} ويخصم رسوم الاشتراك ${money(selectedTournament.entry_fee)} من محفظتك. الرسوم غير قابلة للاسترداد. يمكن للأعضاء الآخرين طلب الانضمام مجانًا.`,
+            ),
+            confirmLabel: say("Create team and pay", "إنشاء الفريق والدفع"),
+            cancelLabel: say("Cancel", "إلغاء"),
+        });
+        if (!accepted) { setBusy(false); return; }
         try {
             const team = await createTournamentTeam(selectedTournament.tournament_id, {
                 name: newTournamentTeamName.trim(),
             });
+            if (team.new_wallet_balance !== undefined) setRealBalance(Number(team.new_wallet_balance));
             setNewTournamentTeamName("");
             const [detail, mine, all] = await Promise.all([
                 fetchTournamentDetail(selectedTournament.tournament_id),
@@ -369,7 +377,7 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
             setSelectedTournament(detail);
             setMyTeams(mine);
             setAvailableTeams(all);
-            setFeedback({ type: "success", text: say(`Team "${team.name}" created. You are its leader.`, `تم إنشاء فريق "${team.name}" وأصبحت قائده.`) });
+            setFeedback({ type: "success", text: say(`Team "${team.name}" created and registered. You paid ${money(team.amount_paid)} and are its leader.`, `تم إنشاء وتسجيل فريق "${team.name}". دفعت ${money(team.amount_paid)} وأصبحت قائده.`) });
             void onDataChanged?.();
         } catch (err) {
             setFeedback({ type: "error", text: err.message });
@@ -391,55 +399,6 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
             setSelectedTournament(detail);
             setAvailableTeams(all);
             setFeedback({ type: "success", text: say(`Join request sent to ${team.leader_name}.`, `تم إرسال طلب الانضمام إلى ${team.leader_name}.`) });
-            void onDataChanged?.();
-        } catch (err) {
-            setFeedback({ type: "error", text: err.message });
-        } finally {
-            setBusy(false);
-        }
-    };
-
-    const handleRegisterInTournament = async (e) => {
-        e.preventDefault();
-        if (!selectedTournament || busy) return;
-        if (!registerTeamId) {
-            setFeedback({ type: "error", text: say("Choose a team first.", "اختر فريقًا أولًا.") });
-            return;
-        }
-        setBusy(true);
-        const accepted = await confirm({
-            title: say("Confirm tournament registration", "تأكيد التسجيل في البطولة"),
-            message: say(
-                `Registering ${selectedTournament.name} costs ${money(selectedTournament.entry_fee)}. After registration, you cannot withdraw and the entry fee will not be refunded. If you do not want to continue, cancel now.`,
-                `رسوم التسجيل في ${selectedTournament.name} هي ${money(selectedTournament.entry_fee)}. بعد التسجيل لن تتمكن من الانسحاب أو استرداد الرسوم. لو مش عايز تكمل، اختار إلغاء الآن.`,
-            ),
-            confirmLabel: say("Confirm registration", "تأكيد التسجيل"),
-            cancelLabel: say("Cancel", "إلغاء"),
-        });
-        if (!accepted) { setBusy(false); return; }
-        setFeedback(null);
-        try {
-            const reg = await registerTeamInTournament(
-                selectedTournament.tournament_id,
-                Number(registerTeamId),
-            );
-            setFeedback({
-                type: "success",
-                text: say(
-                    `Team "${reg.team_name}" registered! Paid ${money(reg.amount_paid)}.`,
-                    `تم تسجيل فريق "${reg.team_name}" ودفع ${money(reg.amount_paid)}.`,
-                ),
-            });
-            if (reg.new_wallet_balance !== undefined) {
-                setRealBalance(Number(reg.new_wallet_balance));
-            }
-            const [detail, list] = await Promise.all([
-                fetchTournamentDetail(selectedTournament.tournament_id),
-                fetchTournaments(statusFilter),
-            ]);
-            setSelectedTournament(detail);
-            setTournaments(list);
-            setRegisterTeamId("");
             void onDataChanged?.();
         } catch (err) {
             setFeedback({ type: "error", text: err.message });
@@ -470,15 +429,6 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
     };
 
     const tournamentTeams = selectedTournament?.teams || [];
-    const eligibleTeamsToRegister = selectedTournament
-        ? tournamentTeams.filter((team) => {
-              const mine = availableTeams.find((entry) => Number(entry.team_id) === Number(team.team_id));
-              return !team.is_registered && mine?.is_leader && Number(team.member_count) >= Number(team.max_members || 2);
-          })
-        : [];
-    const hasMyTeamRegistered = Boolean(selectedTournament && (selectedTournament.teams || []).some((registered) =>
-        myTeams.some((team) => Number(team.team_id) === Number(registered.team_id) && (team.is_leader || !team.created_by_member_id)),
-    ));
 
     if (mode === "teams") {
         return (
@@ -886,8 +836,8 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
 
                     <p className="member-empty">
                         {say(
-                            "Creating a team and requesting to join are free. The team leader pays the entry fee once from their wallet when registering the full team.",
-                            "إنشاء الفريق وطلب الانضمام مجانيان. يدفع قائد الفريق رسوم الاشتراك مرة واحدة من محفظته عند تسجيل الفريق المكتمل.",
+                            "The team leader pays the entry fee once when creating the team. Other members can request to join for free and wait for the leader's decision.",
+                            "يدفع قائد الفريق رسوم الاشتراك مرة واحدة عند إنشاء الفريق. يمكن للأعضاء الآخرين طلب الانضمام مجانًا وانتظار قرار القائد.",
                         )}
                     </p>
 
@@ -907,21 +857,6 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                                 </button>
                             </form>
                         </>
-                    )}
-
-                    {selectedTournament.status === "upcoming" && !hasMyTeamRegistered && eligibleTeamsToRegister.length > 0 && (
-                        <form className="member-inline-form" onSubmit={handleRegisterInTournament} noValidate style={{ marginBottom: "20px" }}>
-                            <label>
-                                {say("Register your full team", "سجل فريقك المكتمل")}
-                                <select value={registerTeamId} onChange={(e) => setRegisterTeamId(e.target.value)} disabled={busy}>
-                                    <option value="">{say("Choose your team", "اختر فريقك")}</option>
-                                    {eligibleTeamsToRegister.map((team) => <option key={team.team_id} value={team.team_id}>{team.team_name} ({team.member_count}/{team.max_members})</option>)}
-                                </select>
-                            </label>
-                            <button className="member-button member-button--primary" type="submit" disabled={busy}>
-                                {busy ? say("Registering...", "جاري التسجيل...") : `${say("Register", "تسجيل")} (${money(selectedTournament.entry_fee)})`}
-                            </button>
-                        </form>
                     )}
 
                     <h3 style={{ marginBottom: "10px" }}>
@@ -945,7 +880,7 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                                             {isLeader && <span>{say("You lead this team.", "أنت قائد هذا الفريق.")}</span>}
                                             {isMember && !isLeader && <span>{say("You are on this team.", "أنت عضو في هذا الفريق.")}</span>}
                                             {isPending && <span>{say("Your request is waiting for the team leader.", "طلبك بانتظار موافقة قائد الفريق.")}</span>}
-                                            {isLeader && !tm.is_registered && selectedTournament.status === "upcoming" && (
+                                            {isLeader && selectedTournament.status === "upcoming" && (
                                                 <div style={{ marginTop: "8px" }}>
                                                     <button type="button" className="member-button member-button--secondary" disabled={busy} onClick={() => handleToggleJoinRequests(team)}>
                                                         {requestsTeamId === tm.team_id ? say("Hide requests", "إخفاء الطلبات") : say("Join requests", "طلبات الانضمام")}
@@ -960,7 +895,7 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                                                 </div>
                                             )}
                                         </div>
-                                        {!isMember && !isPending && selectedTournament.status === "upcoming" && !tm.is_registered && (
+                                        {!isMember && !isPending && selectedTournament.status === "upcoming" && (
                                             <button type="button" className="member-button member-button--primary" disabled={busy || Number(tm.member_count) >= Number(tm.max_members)} onClick={() => handleRequestTournamentTeam(tm)}>
                                                 {Number(tm.member_count) >= Number(tm.max_members) ? say("Team full", "الفريق مكتمل") : say("Request to join", "طلب الانضمام")}
                                             </button>
