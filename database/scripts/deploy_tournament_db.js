@@ -7,9 +7,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const files = [
     '../schema/007_slot_holds_and_booking_updates.sql',
     '../schema/008_teams_tournaments_referee_updates.sql',
+    '../schema/020_remove_booking_referee_and_require_match_referee.sql',
     '../schema/008_team_lifecycle.sql',
     '../schema/009_team_join_requests.sql',
     '../schema/011_wallet_transactions.sql',
+    '../schema/021_wallet_transaction_english_only.sql',
     '../schema/012_tournament_scoped_teams.sql',
     '../schema/013_tournament_team_size.sql',
     '../schema/014_tournament_wallet_fee.sql',

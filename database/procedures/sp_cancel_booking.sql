@@ -75,11 +75,10 @@ BEGIN
         IF @final_price > 0
         BEGIN
             INSERT INTO dbo.wallet_transaction
-                (user_id, amount, type, status, description, description_ar)
+                (user_id, amount, type, status, description)
             VALUES
                 (@member_id, @final_price, 'booking_refund', 'completed',
-                 CONCAT(N'Booking #', @booking_id, N' cancellation refund'),
-                 CONCAT(N'استرداد إلغاء الحجز #', @booking_id));
+                 CONCAT(N'Booking #', @booking_id, N' cancellation refund'));
         END;
 
         IF @cancellation_reason = N'maintenance' AND @member_id <> @user_id

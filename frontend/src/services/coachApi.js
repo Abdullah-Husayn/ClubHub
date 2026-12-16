@@ -23,7 +23,7 @@ function getAuthHeaders() {
 async function handleResponse(response) {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-        const error = new Error(response.status >= 500 ? 'Something went wrong. Please try again in a moment.' : (data.message || 'The request could not be completed.'));
+        const error = new Error(data.code === 'WALLET_TOPUP_NOT_DEPLOYED' ? data.message : response.status >= 500 ? 'Something went wrong. Please try again in a moment.' : (data.message || 'The request could not be completed.'));
         error.code = data.code || 'API_ERROR';
         error.status = response.status;
         throw error;
@@ -168,6 +168,16 @@ export async function requestCoachWithdrawal(amount) {
     });
     const data = await handleResponse(res);
     return data.withdrawal;
+}
+
+export async function topUpCoachWallet(amount) {
+    const res = await fetch(`${API_BASE_URL}/coach/wallet/topup`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ amount }),
+    });
+    const data = await handleResponse(res);
+    return data.topUp;
 }
 
 // 6. Notifications

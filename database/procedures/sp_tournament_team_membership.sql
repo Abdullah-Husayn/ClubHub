@@ -68,11 +68,10 @@ BEGIN
             WHERE user_id = @member_id;
 
             INSERT INTO dbo.wallet_transaction
-                (user_id, amount, type, status, description, description_ar)
+                (user_id, amount, type, status, description)
             VALUES
                 (@member_id, @entry_fee, 'tournament_fee', 'completed',
-                 CONCAT(N'Tournament entry fee for ', @name),
-                 CONCAT(N'رسوم اشتراك البطولة للفريق ', @name));
+                 CONCAT(N'Tournament entry fee for ', @name));
         END;
 
         DECLARE @notification_id INT;

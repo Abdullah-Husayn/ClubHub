@@ -5,7 +5,7 @@
 -- ============================================================================
 
 -- 1. Table: [referee]
--- Represents club referees who officiate bookings and tournament matches.
+-- Represents club referees who officiate tournament matches.
 -- Relationship 'Specialized In': A referee specializes in one sport.
 IF OBJECT_ID('dbo.[referee]', 'U') IS NULL
 BEGIN

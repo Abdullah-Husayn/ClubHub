@@ -12,6 +12,7 @@ import {
     getCoachRatingsFromDb,
     getCoachWalletDataFromDb,
     requestCoachWithdrawalInDb,
+    topUpCoachWalletInDb,
     getCoachNotificationsFromDb,
     markCoachNotificationsReadInDb,
     saveSessionAttendanceInDb,
@@ -247,6 +248,34 @@ export async function requestCoachWithdrawal(req, res) {
         console.error('requestCoachWithdrawal error:', err);
         if (err.code === 'INSUFFICIENT_BALANCE') {
             return res.status(400).json({ success: false, code: 'INSUFFICIENT_BALANCE', message: 'Cannot withdraw an amount greater than available balance.' });
+        }
+        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// POST /api/coach/wallet/topup
+export async function topUpCoachWallet(req, res) {
+    try {
+        const coachId = req.user.userId || req.user.user_id;
+        const { amount } = req.body;
+        const val = Number(amount);
+
+        if (!Number.isFinite(val) || val <= 0 || Math.round(val * 100) !== val * 100) {
+            return res.status(400).json({ success: false, code: 'INVALID_AMOUNT', message: 'Enter a positive amount with no more than two decimal places.' });
+        }
+
+        const result = await topUpCoachWalletInDb(coachId, val);
+        res.status(200).json({ success: true, topUp: result });
+    } catch (err) {
+        console.error('topUpCoachWallet error:', err);
+        if (err.code === 'INVALID_AMOUNT' || err.message === 'INVALID_AMOUNT') {
+            return res.status(400).json({ success: false, code: 'INVALID_AMOUNT', message: 'Enter a positive amount with no more than two decimal places.' });
+        }
+        if (err.code === 'COACH_NOT_FOUND' || err.message === 'COACH_NOT_FOUND') {
+            return res.status(404).json({ success: false, code: 'COACH_NOT_FOUND', message: 'Coach account not found.' });
+        }
+        if (err.number === 2812 || err.originalError?.info?.number === 2812) {
+            return res.status(503).json({ success: false, code: 'WALLET_TOPUP_NOT_DEPLOYED', message: 'Wallet top-up is not installed in the database yet. Run the backend deploy-feature-db command and try again.' });
         }
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
     }

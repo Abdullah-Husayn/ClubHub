@@ -241,7 +241,7 @@ export async function scheduleMatch(req, res) {
             REFEREE_NOT_FOUND: [404, 'REFEREE_NOT_FOUND', 'Referee not found.'],
             REFEREE_UNAVAILABLE: [409, 'REFEREE_UNAVAILABLE', 'Selected referee is currently marked unavailable.'],
             REFEREE_SPORT_MISMATCH: [400, 'REFEREE_SPORT_MISMATCH', 'Referee must specialize in the tournament sport.'],
-            REFEREE_CONFLICT: [409, 'REFEREE_CONFLICT', 'Selected referee already officiates another booking or match during that time.'],
+            REFEREE_CONFLICT: [409, 'REFEREE_CONFLICT', 'Selected referee already officiates another match during that time.'],
             REFEREE_REQUIRED: [400, 'REFEREE_REQUIRED', 'Every tournament match must have a referee selected by the admin.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
