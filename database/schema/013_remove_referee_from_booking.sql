@@ -11,4 +11,20 @@ BEGIN
 
     IF COL_LENGTH('dbo.[booking]', 'referee_id') IS NOT NULL
         ALTER TABLE dbo.[booking] DROP COLUMN referee_id;
+
+    IF COL_LENGTH('dbo.[booking]', 'request_a_referee') IS NOT NULL
+    BEGIN
+        DECLARE @request_default_sql NVARCHAR(MAX) = N'';
+        SELECT @request_default_sql += N'ALTER TABLE dbo.[booking] DROP CONSTRAINT ' + QUOTENAME(dc.name) + N';'
+        FROM sys.default_constraints dc
+        JOIN sys.columns c
+          ON c.default_object_id = dc.object_id
+        WHERE dc.parent_object_id = OBJECT_ID('dbo.[booking]')
+          AND c.name = 'request_a_referee';
+
+        IF @request_default_sql <> N''
+            EXEC sys.sp_executesql @request_default_sql;
+
+        ALTER TABLE dbo.[booking] DROP COLUMN request_a_referee;
+    END;
 END;

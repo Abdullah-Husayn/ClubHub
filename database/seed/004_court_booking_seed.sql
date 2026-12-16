@@ -44,7 +44,6 @@ BEGIN
         discount_applied,
         final_price,
         status,
-        request_a_referee,
         booked_at
     )
     VALUES (
@@ -58,7 +57,6 @@ BEGIN
         0.00,
         350.00,
         'confirmed',
-        0,
         SYSDATETIME()
     );
     PRINT 'Inserted seed confirmed booking on Court 1.';

@@ -173,6 +173,12 @@ async function setupDatabase() {
         ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of bookingCancellationRefundAmountMigration) await pool.request().batch(batch);
 
+        const bookingRefereeMigration = fs.readFileSync(
+            path.join(__dirname, '..', 'schema', '020_remove_booking_referee_and_require_match_referee.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of bookingRefereeMigration) await pool.request().batch(batch);
+
         const cancellationProcedure = fs.readFileSync(
             path.join(__dirname, '..', 'procedures', 'sp_cancel_booking.sql'),
             'utf8',

@@ -919,8 +919,8 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                                             {m.court_name}
                                         </span>
                                         <span>
-                                            {say("Referee", "الحكم")}:{" "}
-                                            {m.referee_name || say("Unassigned", "غير معين")}
+                                            {say("Referee", "المحكم")}: {m.referee_name}
+
                                             {m.result ? ` · ${say("Result", "النتيجة")}: ${m.result}` : ""}
                                         </span>
                                     </div>

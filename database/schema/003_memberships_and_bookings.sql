@@ -48,7 +48,6 @@ GO
 --   - end_time is derived: start_time + duration (in minutes)
 --   - final_price is derived: base_price - discount_applied
 --   - discount_applied is calculated at booking time from member's active membership plan
---   - request_a_referee: boolean indicating if a referee was requested
 IF OBJECT_ID('dbo.[booking]', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.[booking] (
@@ -64,7 +63,6 @@ BEGIN
         final_price DECIMAL(10,2) NOT NULL CHECK (final_price >= 0), -- Derived: base - discount
         status VARCHAR(20) NOT NULL DEFAULT 'confirmed'
             CHECK (status IN ('confirmed', 'cancelled', 'completed')),
-        request_a_referee BIT NOT NULL DEFAULT 0,
         booked_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT FK_Booking_Member FOREIGN KEY (member_id) 
             REFERENCES dbo.[member](user_id),

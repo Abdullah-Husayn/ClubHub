@@ -190,7 +190,6 @@ BEGIN
         final_price DECIMAL(10,2) NOT NULL CHECK (final_price >= 0),
         status VARCHAR(20) NOT NULL DEFAULT 'confirmed'
             CHECK (status IN ('confirmed', 'cancelled', 'completed')),
-        request_a_referee BIT NOT NULL DEFAULT 0,
         booked_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT FK_Booking_Member FOREIGN KEY (member_id) 
             REFERENCES dbo.[member](user_id),
@@ -394,7 +393,7 @@ BEGIN
         match_id INT IDENTITY(1,1) PRIMARY KEY,
         tournament_id INT NOT NULL,
         court_id INT NOT NULL,
-        referee_id INT NULL,
+        referee_id INT NOT NULL,
         team1_id INT NOT NULL,
         team2_id INT NOT NULL,
         winner_team_id INT NULL,
@@ -410,7 +409,7 @@ BEGIN
         CONSTRAINT FK_Match_Court FOREIGN KEY (court_id) 
             REFERENCES dbo.[court](court_id),
         CONSTRAINT FK_Match_Referee FOREIGN KEY (referee_id) 
-            REFERENCES dbo.[referee](referee_id) ON DELETE SET NULL,
+            REFERENCES dbo.[referee](referee_id) ON DELETE NO ACTION,
         CONSTRAINT FK_Match_Team1 FOREIGN KEY (team1_id) 
             REFERENCES dbo.[team](team_id),
         CONSTRAINT FK_Match_Team2 FOREIGN KEY (team2_id) 
