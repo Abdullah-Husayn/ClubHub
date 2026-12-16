@@ -1499,7 +1499,9 @@ export default function MemberDashboard({
                                     </span>
                                     <span>
                                         <strong>
-                                            {transaction.description}
+                                            {lang === "ar"
+                                                ? transaction.descriptionAr || transaction.description
+                                                : transaction.description}
                                         </strong>
                                         <small>
                                             {dateLabel(transaction.date, lang)}

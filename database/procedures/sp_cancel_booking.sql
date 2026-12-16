@@ -63,9 +63,9 @@ BEGIN
         WHERE booking_id = @booking_id;
 
         INSERT INTO dbo.booking_cancellation
-            (booking_id, cancelled_at, refund_amount, reason)
+            (booking_id, cancelled_at, refund_amount)
         VALUES
-            (@booking_id, @cancelled_at, @final_price, NULLIF(LTRIM(RTRIM(@cancellation_reason)), N''));
+            (@booking_id, @cancelled_at, @final_price);
 
         -- Refund the amount actually paid to the member's wallet
         UPDATE dbo.[user]

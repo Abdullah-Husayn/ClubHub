@@ -285,6 +285,7 @@ export async function getMemberDashboardFromDb(memberId) {
             amount: signedAmount,
             date: tx.tx_date,
             description: tx.description || tx.type,
+            descriptionAr: tx.description_ar || tx.description || tx.type,
         };
     });
 

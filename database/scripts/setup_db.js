@@ -143,6 +143,24 @@ async function setupDatabase() {
             .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of walletMigration) await pool.request().batch(batch);
 
+        const bookingRefundActivityMigration = fs.readFileSync(
+            path.join(__dirname, '..', 'schema', '016_booking_refund_activity_backfill.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of bookingRefundActivityMigration) await pool.request().batch(batch);
+
+        const bookingCancellationReasonMigration = fs.readFileSync(
+            path.join(__dirname, '..', 'schema', '017_remove_booking_cancellation_reason.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of bookingCancellationReasonMigration) await pool.request().batch(batch);
+
+        const cancellationProcedure = fs.readFileSync(
+            path.join(__dirname, '..', 'procedures', 'sp_cancel_booking.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of cancellationProcedure) await pool.request().batch(batch);
+
         const membershipProcedures = fs.readFileSync(
             path.join(__dirname, '..', 'procedures', 'sp_manage_membership_plan.sql'),
             'utf8',

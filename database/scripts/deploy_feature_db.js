@@ -43,6 +43,12 @@ async function run() {
         await executeSqlFile(pool, 'schema/013_remove_referee_from_booking.sql');
         await executeSqlFile(pool, 'schema/014_remove_slot_holds.sql');
         await executeSqlFile(pool, 'schema/015_booking_cancellations.sql');
+        await executeSqlFile(pool, 'schema/016_booking_refund_activity_backfill.sql');
+        await executeSqlFile(pool, 'schema/017_remove_booking_cancellation_reason.sql');
+
+        // Deploy booking cancellations before tournament migrations that may not apply to older databases.
+        await executeSqlFile(pool, 'procedures/sp_cancel_booking.sql');
+
         await executeSqlFile(pool, 'schema/008_teams_tournaments_referee_updates.sql');
         await executeSqlFile(pool, 'schema/008_team_lifecycle.sql');
         await executeSqlFile(pool, 'schema/009_team_join_requests.sql');
@@ -50,7 +56,6 @@ async function run() {
         // 2. Run booking, team, tournament, and referee procedures
         await executeSqlFile(pool, 'procedures/sp_team_lifecycle.sql');
         await executeSqlFile(pool, 'procedures/sp_book_court.sql');
-        await executeSqlFile(pool, 'procedures/sp_cancel_booking.sql');
         await executeSqlFile(pool, 'procedures/sp_schedule_maintenance.sql');
         await executeSqlFile(pool, 'procedures/sp_manage_active_court_maintenance.sql');
         await executeSqlFile(pool, 'procedures/sp_enroll_training_program.sql');

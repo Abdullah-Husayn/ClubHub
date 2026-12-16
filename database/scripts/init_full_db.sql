@@ -207,7 +207,6 @@ BEGIN
         cancelled_at DATETIME2 NOT NULL,
         refund_amount DECIMAL(10,2) NOT NULL
             CONSTRAINT CK_BookingCancellation_Refund CHECK (refund_amount >= 0),
-        reason NVARCHAR(255) NULL,
         CONSTRAINT FK_BookingCancellation_Booking FOREIGN KEY (booking_id)
             REFERENCES dbo.[booking](booking_id) ON DELETE CASCADE
     );
@@ -921,9 +920,9 @@ BEGIN
         WHERE booking_id = @booking_id;
 
         INSERT INTO dbo.booking_cancellation
-            (booking_id, cancelled_at, refund_amount, reason)
+            (booking_id, cancelled_at, refund_amount)
         VALUES
-            (@booking_id, @cancelled_at, @final_price, NULLIF(LTRIM(RTRIM(@cancellation_reason)), N''));
+            (@booking_id, @cancelled_at, @final_price);
 
         UPDATE dbo.[user]
         SET wallet_balance = wallet_balance + @final_price
