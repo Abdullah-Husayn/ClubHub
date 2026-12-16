@@ -59,7 +59,8 @@ async function run() {
         await executeSqlFile(pool, 'schema/008_team_lifecycle.sql');
         await executeSqlFile(pool, 'schema/009_team_join_requests.sql');
         await executeSqlFile(pool, 'schema/011_wallet_transactions.sql');
-        await executeSqlFile(pool, 'schema/021_wallet_transaction_description_ar.sql');
+        await executeSqlFile(pool, 'schema/021_wallet_transaction_english_only.sql');
+        await executeSqlFile(pool, 'procedures/sp_coach_wallet_topup.sql');
         await executeSqlFile(pool, 'schema/012_tournament_scoped_teams.sql');
         await executeSqlFile(pool, 'schema/013_tournament_team_size.sql');
         await executeSqlFile(pool, 'schema/014_tournament_wallet_fee.sql');

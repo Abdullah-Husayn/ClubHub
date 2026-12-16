@@ -46,7 +46,7 @@ async function createMemberNotification(pool, userId, message, type = 'general')
     }
 }
 
-async function logWalletTransaction(pool, { userId, amount, type, description, descriptionAr }) {
+async function logWalletTransaction(pool, { userId, amount, type, description }) {
     if (!amount || amount <= 0) return;
     try {
         await pool.request()
@@ -54,10 +54,9 @@ async function logWalletTransaction(pool, { userId, amount, type, description, d
             .input('amount', sql.Decimal(10, 2), amount)
             .input('type', sql.VarChar(30), type)
             .input('description', sql.NVarChar(255), description)
-            .input('description_ar', sql.NVarChar(255), descriptionAr || description)
             .query(`
-                INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description, description_ar)
-                VALUES (@user_id, @amount, @type, 'completed', @description, @description_ar);
+                INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description)
+                VALUES (@user_id, @amount, @type, 'completed', @description);
             `);
     } catch (err) {
         console.warn('Wallet transaction log warning:', err.message);
@@ -172,7 +171,7 @@ export async function getMemberDashboardFromDb(memberId) {
             ORDER BY cr.created_at DESC
         `),
         pool.request().input('user_id', sql.Int, memberId).query(`
-            SELECT transaction_id, amount, type, description, description_ar,
+            SELECT transaction_id, amount, type, description,
                    CONVERT(VARCHAR(10), created_at, 23) AS tx_date
             FROM dbo.wallet_transaction
             WHERE user_id = @user_id
@@ -287,7 +286,6 @@ export async function getMemberDashboardFromDb(memberId) {
             amount: signedAmount,
             date: tx.tx_date,
             description: tx.description || tx.type,
-            descriptionAr: tx.description_ar || tx.description || tx.type,
         };
     });
 
@@ -362,7 +360,6 @@ export async function bookMemberCourtInDb({ memberId, courtId, playDate, startTi
             amount: parseFloat(booking.final_price),
             type: 'booking_fee',
             description: `${booking.court_name} (${playDate} ${startTime})`,
-            descriptionAr: `حجز ${booking.court_name} (${playDate} ${startTime})`,
         });
         await createMemberNotification(
             pool,
@@ -425,7 +422,6 @@ export async function topUpMemberWalletInDb({ memberId, amount }) {
         amount,
         type: 'topup',
         description: 'Wallet top-up',
-        descriptionAr: 'شحن المحفظة',
     });
 
     await createMemberNotification(
@@ -456,7 +452,6 @@ export async function subscribeMemberPlanInDb({ memberId, planId }) {
                 amount: parseFloat(plan.price),
                 type: 'membership_fee',
                 description: plan.name,
-                descriptionAr: plan.name,
             });
             await createMemberNotification(
                 pool,
@@ -518,7 +513,6 @@ export async function enrollMemberProgramInDb({ memberId, programId }) {
                 amount: price,
                 type: 'booking_fee',
                 description: `Training: ${title}`,
-                descriptionAr: `تدريب: ${title}`,
             });
             if (program?.coach_id) {
                 await logWalletTransaction(pool, {
@@ -526,7 +520,6 @@ export async function enrollMemberProgramInDb({ memberId, programId }) {
                     amount: price,
                     type: 'earning',
                     description: `Enrollment: ${title}`,
-                    descriptionAr: `اشتراك متدرب: ${title}`,
                 });
             }
         } catch (error) {

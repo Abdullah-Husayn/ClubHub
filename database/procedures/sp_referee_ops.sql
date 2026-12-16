@@ -2,7 +2,7 @@
 -- Procedures: dbo.sp_referee_list, dbo.sp_referee_create, dbo.sp_referee_update
 -- Purpose: List referees (with sport and assignment counts) and allow Admin
 --          to add, edit, and toggle availability of referees.
--- Tables Touched: [referee], [sport], [booking], [match], [admin]
+-- Tables Touched: [referee], [sport], [match], [admin]
 -- Caller: Backend referee API
 -- ============================================================================
 
@@ -23,7 +23,6 @@ BEGIN
         r.is_available,
         r.sport_id,
         s.name AS sport_name,
-        0 AS active_booking_count,
         (SELECT COUNT(*) FROM dbo.[match] m WHERE m.referee_id = r.referee_id AND m.status IN ('scheduled', 'in_progress')) AS scheduled_match_count
     FROM dbo.[referee] r
     JOIN dbo.sport s ON s.sport_id = r.sport_id
@@ -76,7 +75,6 @@ BEGIN
         r.is_available,
         r.sport_id,
         s.name AS sport_name,
-        0 AS active_booking_count,
         0 AS scheduled_match_count
     FROM dbo.[referee] r
     JOIN dbo.sport s ON s.sport_id = r.sport_id
@@ -129,7 +127,6 @@ BEGIN
         r.is_available,
         r.sport_id,
         s.name AS sport_name,
-        0 AS active_booking_count,
         (SELECT COUNT(*) FROM dbo.[match] m WHERE m.referee_id = r.referee_id AND m.status IN ('scheduled', 'in_progress')) AS scheduled_match_count
     FROM dbo.[referee] r
     JOIN dbo.sport s ON s.sport_id = r.sport_id

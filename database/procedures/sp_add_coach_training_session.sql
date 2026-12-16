@@ -104,11 +104,10 @@ BEGIN
         WHERE user_id = @coach_id;
 
         INSERT INTO dbo.wallet_transaction
-            (user_id, amount, type, status, description, description_ar)
+            (user_id, amount, type, status, description)
         VALUES
             (@coach_id, @amount, 'booking_fee', 'completed',
-             CONCAT(N'Training session court booking: ', @court_name),
-             CONCAT(N'حجز ملعب جلسة تدريبية: ', @court_name));
+             CONCAT(N'Training session court booking: ', @court_name));
 
         DECLARE @message NVARCHAR(500) = CONCAT(N'Court session booked at ', @court_name,
             N' on ', CONVERT(NVARCHAR(10), @session_date, 23), N' from ',

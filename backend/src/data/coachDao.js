@@ -529,26 +529,6 @@ export async function addProgramSessionInDb(coachId, programId, { sessionNumber,
     };
 }
 
-export async function topUpCoachWalletInDb(coachId, amount) {
-    const pool = await getDbPool();
-    if (!pool) throw new Error('DATABASE_UNAVAILABLE');
-    const result = await pool.request()
-        .input('coach_id', sql.Int, coachId)
-        .input('amount', sql.Decimal(10, 2), amount)
-        .execute('dbo.sp_coach_wallet_topup');
-    const row = result.recordset[0];
-    return {
-        id: `w-${row.transaction_id || Date.now()}`,
-        amount: Number(row.amount),
-        date: new Date(row.created_at).toISOString().slice(0, 10),
-        status: 'completed',
-        type: 'topup',
-        description: row.description,
-        descriptionAr: row.description_ar,
-        newBalance: Number(row.wallet_balance),
-    };
-}
-
 /**
  * 8. Reschedule a Session (Checks Court Availability)
  */
@@ -758,7 +738,6 @@ export async function getCoachWalletDataFromDb(coachId) {
                 type,
                 status,
                 description,
-                description_ar,
                 CONVERT(VARCHAR(10), created_at, 23) AS tx_date
             FROM dbo.wallet_transaction
             WHERE user_id = @user_id
@@ -772,7 +751,6 @@ export async function getCoachWalletDataFromDb(coachId) {
         status: tx.status,
         type: tx.type === 'earning' ? 'earning' : tx.type === 'booking_fee' ? 'booking_fee' : tx.type === 'topup' ? 'topup' : 'withdrawal',
         description: tx.description || 'Transaction',
-        descriptionAr: tx.description_ar || 'معاملة مالية',
     }));
 
     const totalEarnings = activity
@@ -821,8 +799,8 @@ export async function requestCoachWithdrawalInDb(coachId, amount) {
             .input('user_id', sql.Int, coachId)
             .input('amount', sql.Decimal(10, 2), amount)
             .query(`
-                INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description, description_ar)
-                VALUES (@user_id, @amount, 'withdrawal', 'completed', N'Bank transfer withdrawal', N'طلب سحب بتحويل بنكي');
+                INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description)
+                VALUES (@user_id, @amount, 'withdrawal', 'completed', N'Bank transfer withdrawal');
                 SELECT SCOPE_IDENTITY() AS tx_id;
             `);
 
@@ -835,7 +813,6 @@ export async function requestCoachWithdrawalInDb(coachId, amount) {
             status: 'completed',
             type: 'withdrawal',
             description: 'Bank transfer withdrawal',
-            descriptionAr: 'طلب سحب بتحويل بنكي',
             newBalance: currentBalance - amount,
         };
     } catch (err) {
@@ -845,7 +822,37 @@ export async function requestCoachWithdrawalInDb(coachId, amount) {
 }
 
 /**
- * 14. Get Coach Notifications
+ * 14. Top Up Coach Wallet
+ */
+export async function topUpCoachWalletInDb(coachId, amount) {
+    if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) {
+        const err = new Error('INVALID_AMOUNT');
+        err.code = 'INVALID_AMOUNT';
+        throw err;
+    }
+
+    const pool = await getDbPool();
+    if (!pool) return null;
+
+    const result = await pool.request()
+        .input('coach_id', sql.Int, coachId)
+        .input('amount', sql.Decimal(10, 2), amount)
+        .execute('dbo.sp_coach_wallet_topup');
+
+    const row = result.recordset[0];
+    return {
+        id: `w-${row.transaction_id}`,
+        amount: parseFloat(row.amount),
+        date: row.tx_date,
+        status: 'completed',
+        type: 'topup',
+        description: 'Wallet top-up',
+        newBalance: parseFloat(row.new_balance),
+    };
+}
+
+/**
+ * 15. Get Coach Notifications
  */
 export async function getCoachNotificationsFromDb(coachId) {
     const pool = await getDbPool();

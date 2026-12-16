@@ -479,7 +479,10 @@ export default function AdminReportsSection({ courts = [], plans = [], lang = "e
 
     const trainingSportBreakdown = useMemo(() => {
         const groups = {};
-        for (const p of trainingRows) {
+        const activeTrainingRows = trainingRows.filter(
+            (p) => String(p.status || "").toLowerCase() !== "cancelled"
+        );
+        for (const p of activeTrainingRows) {
             const key = p.sport_name || "Other";
             if (!groups[key]) groups[key] = { programs: 0, enrolled: 0, capacity: 0 };
             groups[key].programs += 1;

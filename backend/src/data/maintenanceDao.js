@@ -36,8 +36,15 @@ export async function scheduleMaintenanceInDb({ courtId, adminId, startDate, end
     }
 }
 
+export async function completeExpiredMaintenanceInDb() {
+    const pool = requireMaintenanceDb(await getDbPool());
+    const result = await pool.request().execute('dbo.sp_complete_expired_court_maintenance');
+    return Number(result.recordset?.[0]?.completed_count || 0);
+}
+
 export async function getCourtMaintenanceFromDb(courtId) {
     const pool = requireMaintenanceDb(await getDbPool());
+    await pool.request().execute('dbo.sp_complete_expired_court_maintenance');
     const result = await pool.request()
         .input('court_id', sql.Int, courtId)
         .query(`
@@ -62,6 +69,7 @@ export async function getCourtMaintenanceFromDb(courtId) {
 
 export async function getAdminMaintenanceFromDb({ page = 1, pageSize = 10 } = {}) {
     const pool = requireMaintenanceDb(await getDbPool());
+    await pool.request().execute('dbo.sp_complete_expired_court_maintenance');
     const result = await pool.request()
         .input('page', sql.Int, page)
         .input('page_size', sql.Int, pageSize)

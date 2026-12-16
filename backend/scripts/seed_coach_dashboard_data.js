@@ -37,7 +37,6 @@ async function seedCoachData() {
                     type VARCHAR(30) NOT NULL CHECK (type IN ('earning', 'withdrawal', 'topup', 'booking_fee', 'booking_refund', 'membership_fee')),
                     status VARCHAR(20) NOT NULL DEFAULT 'completed' CHECK (status IN ('completed', 'pending', 'rejected')),
                     description NVARCHAR(255) NULL,
-                    description_ar NVARCHAR(255) NULL,
                     created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
                     CONSTRAINT FK_WalletTx_User FOREIGN KEY (user_id) 
                         REFERENCES dbo.[user](user_id) ON DELETE CASCADE
@@ -368,12 +367,12 @@ async function seedCoachData() {
         // 9. Seed Wallet Transactions & Balance
         console.log('7️⃣ Seeding Wallet Transactions & Balance...');
         const txs = [
-            { type: 'earning', amount: 1200.00, status: 'completed', desc: 'Tennis Beginner Course enrollments', descAr: 'اشتراكات برنامج أساسيات التنس', daysAgo: 10 },
-            { type: 'earning', amount: 1500.00, status: 'completed', desc: 'Advanced Tennis Workshop enrollments', descAr: 'اشتراكات ورشة التنس المتقدمة', daysAgo: 30 },
-            { type: 'earning', amount: 300.00, status: 'completed', desc: 'Kids Tennis Fundamentals enrollments', descAr: 'اشتراكات برنامج أساسيات التنس للأطفال', daysAgo: 3 },
-            { type: 'withdrawal', amount: 500.00, status: 'completed', desc: 'Bank transfer withdrawal', descAr: 'تحويل بنكي', daysAgo: 15 },
-            { type: 'withdrawal', amount: 1000.00, status: 'completed', desc: 'Bank transfer withdrawal', descAr: 'تحويل بنكي', daysAgo: 25 },
-            { type: 'withdrawal', amount: 750.00, status: 'completed', desc: 'Bank transfer withdrawal', descAr: 'تحويل بنكي', daysAgo: 40 },
+            { type: 'earning', amount: 1200.00, status: 'completed', desc: 'Tennis Beginner Course enrollments', daysAgo: 10 },
+            { type: 'earning', amount: 1500.00, status: 'completed', desc: 'Advanced Tennis Workshop enrollments', daysAgo: 30 },
+            { type: 'earning', amount: 300.00, status: 'completed', desc: 'Kids Tennis Fundamentals enrollments', daysAgo: 3 },
+            { type: 'withdrawal', amount: 500.00, status: 'completed', desc: 'Bank transfer withdrawal', daysAgo: 15 },
+            { type: 'withdrawal', amount: 1000.00, status: 'completed', desc: 'Bank transfer withdrawal', daysAgo: 25 },
+            { type: 'withdrawal', amount: 750.00, status: 'completed', desc: 'Bank transfer withdrawal', daysAgo: 40 },
         ];
 
         for (const tx of txs) {
@@ -383,10 +382,9 @@ async function seedCoachData() {
                 .input('type', sql.VarChar(30), tx.type)
                 .input('status', sql.VarChar(20), tx.status)
                 .input('desc', sql.NVarChar(255), tx.desc)
-                .input('desc_ar', sql.NVarChar(255), tx.descAr)
                 .query(`
-                    INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description, description_ar, created_at)
-                    VALUES (@user_id, @amount, @type, @status, @desc, @desc_ar, DATEADD(day, -${tx.daysAgo}, SYSUTCDATETIME()));
+                    INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description, created_at)
+                    VALUES (@user_id, @amount, @type, @status, @desc, DATEADD(day, -${tx.daysAgo}, SYSUTCDATETIME()));
                 `);
         }
 

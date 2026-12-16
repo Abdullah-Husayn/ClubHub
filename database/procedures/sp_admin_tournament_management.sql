@@ -131,10 +131,9 @@ AS BEGIN SET NOCOUNT ON;
       IF @tournament_prize>0
       BEGIN
         UPDATE dbo.[user] SET wallet_balance=wallet_balance+@tournament_prize WHERE user_id=@winner_leader_id;
-        INSERT dbo.wallet_transaction(user_id,amount,type,status,description,description_ar)
+        INSERT dbo.wallet_transaction(user_id,amount,type,status,description)
         VALUES(@winner_leader_id,@tournament_prize,'earning','completed',
-          CONCAT(N'Tournament prize for ',@tournament_name),
-          CONCAT(N'جائزة بطولة ',@tournament_name));
+          CONCAT(N'Tournament prize for ',@tournament_name));
 
         INSERT dbo.notification(message,type)
         VALUES(CONCAT(N'Congratulations! Your team "',@winner_team_name,N'" won ',@tournament_name,
@@ -214,10 +213,9 @@ BEGIN
     JOIN (SELECT leader_id,SUM(amount) AS total_amount FROM @refunds GROUP BY leader_id) refund_totals
       ON refund_totals.leader_id=u.user_id;
 
-    INSERT dbo.wallet_transaction(user_id,amount,type,status,description,description_ar)
+    INSERT dbo.wallet_transaction(user_id,amount,type,status,description)
     SELECT leader_id,amount,'earning','completed',
-      CONCAT(N'Tournament entry refund for ',team_name,N' (',@tournament_name,N')'),
-      CONCAT(N'استرداد رسوم البطولة للفريق ',team_name)
+      CONCAT(N'Tournament entry refund for ',team_name,N' (',@tournament_name,N')')
     FROM @refunds;
 
     IF EXISTS(SELECT 1 FROM @team_ids)
@@ -271,7 +269,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_admin_create_tournament_match
   @round nvarchar(50),@match_date date,@start_time time,@end_time time
 AS BEGIN SET NOCOUNT ON;
   -- Keep the admin UI on the same atomic rules as the tournament API, including
-  -- conflicts with bookings, training sessions, maintenance, referees, and matches.
+  -- conflicts with bookings, training sessions, maintenance, and matches.
   EXEC dbo.sp_match_schedule
     @admin_user_id=@admin_user_id,@tournament_id=@tournament_id,@court_id=@court_id,
     @team1_id=@team1_id,@team2_id=@team2_id,@round=@round,@match_date=@match_date,

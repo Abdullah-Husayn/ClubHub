@@ -288,11 +288,12 @@ export async function topUpCoachWallet(req, res) {
     }
     try {
         const topup = await topUpCoachWalletInDb(coachId, amount);
-        return res.status(201).json({ success: true, topup });
+        return res.status(201).json({ success: true, topUp: topup });
     } catch (err) {
         console.error('topUpCoachWallet error:', err);
         if (err.number === 51021) return res.status(404).json({ success: false, code: 'COACH_NOT_FOUND', message: 'Coach wallet was not found.' });
         if (err.number === 51020) return res.status(400).json({ success: false, code: 'INVALID_AMOUNT', message: 'Enter a valid positive amount.' });
+        if (err.number === 2812 || err.originalError?.info?.number === 2812) return res.status(503).json({ success: false, code: 'WALLET_TOPUP_NOT_DEPLOYED', message: 'Wallet top-up is not installed in the database yet. Run the backend deploy-feature-db command and try again.' });
         return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Could not add money to your wallet.' });
     }
 }

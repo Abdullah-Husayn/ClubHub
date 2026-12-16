@@ -30,10 +30,10 @@ BEGIN
         SET @new_balance = @new_balance + @amount;
 
         INSERT INTO dbo.wallet_transaction
-            (user_id, amount, type, status, description, description_ar)
+            (user_id, amount, type, status, description)
         VALUES
             (@coach_id, @amount, 'topup', 'completed',
-             N'Coach wallet top-up', NULL);
+             N'Coach wallet top-up');
         DECLARE @transaction_id INT = CONVERT(INT, SCOPE_IDENTITY());
 
         DECLARE @message NVARCHAR(500) = CONCAT(
@@ -49,8 +49,8 @@ BEGIN
         SELECT @transaction_id AS transaction_id, @amount AS amount,
                @new_balance AS wallet_balance,
                N'Coach wallet top-up' AS description,
-               CAST(NULL AS NVARCHAR(255)) AS description_ar,
-               SYSUTCDATETIME() AS created_at;
+               @new_balance AS new_balance,
+               CONVERT(VARCHAR(10), SYSUTCDATETIME(), 23) AS tx_date;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;

@@ -47,10 +47,9 @@ BEGIN
         SET wallet_balance = wallet_balance + @amount
         WHERE user_id = @target_user_id;
 
-        INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description, description_ar)
+        INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description)
         VALUES (@target_user_id, @amount, 'topup', 'completed',
-            CONCAT(N'Wallet credit by club admin', CASE WHEN NULLIF(@note, N'') IS NULL THEN N'' ELSE CONCAT(N': ', @note) END),
-            CONCAT(N'إضافة رصيد بواسطة إدارة النادي', CASE WHEN NULLIF(@note, N'') IS NULL THEN N'' ELSE CONCAT(N': ', @note) END));
+            CONCAT(N'Wallet credit by club admin', CASE WHEN NULLIF(@note, N'') IS NULL THEN N'' ELSE CONCAT(N': ', @note) END));
         DECLARE @transaction_id INT = CONVERT(INT, SCOPE_IDENTITY());
 
         DECLARE @message NVARCHAR(500) = CONCAT(N'Club admin added ', FORMAT(@amount, 'N2'),
