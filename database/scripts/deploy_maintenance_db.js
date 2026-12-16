@@ -9,6 +9,7 @@ const sqlFiles = [
     path.resolve(here, '../procedures/sp_get_courts.sql'),
     path.resolve(here, '../procedures/sp_update_court_maintenance.sql'),
     path.resolve(here, '../procedures/sp_manage_active_court_maintenance.sql'),
+    path.resolve(here, '../procedures/sp_complete_expired_court_maintenance.sql'),
 ];
 
 async function deploy() {
@@ -23,6 +24,8 @@ async function deploy() {
             for (const batch of batches) await pool.request().batch(batch);
             console.log(`${path.basename(sqlFile)} deployed.`);
         }
+        const result = await pool.request().execute('dbo.sp_complete_expired_court_maintenance');
+        console.log(`Completed ${Number(result.recordset?.[0]?.completed_count || 0)} expired maintenance records.`);
     } finally {
         await pool.close();
     }
