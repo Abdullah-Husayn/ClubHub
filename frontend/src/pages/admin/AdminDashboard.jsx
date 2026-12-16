@@ -3,6 +3,7 @@ import { useRef } from "react";
 import logo from "../../assets/logo.svg";
 import AnimatedBackground from "../../components/AnimatedBackground";
 import TournamentsSection from "./TournamentsSection";
+import AdminReportsSection from "./AdminReportsSection";
 import DashboardIcon from "../../components/DashboardIcon";
 import DashboardMetric from "../../components/DashboardMetric";
 import DashboardWelcome from "../../components/DashboardWelcome";
@@ -15,6 +16,7 @@ import {
     fetchPendingCoaches,
     acceptCoach,
     createAdminAccount,
+    deleteAdminAccount,
     fetchAdminTeam,
     fetchSports,
     createSport,
@@ -26,7 +28,6 @@ import {
     updateCourtStatus,
     deleteOrCloseCourt,
     scheduleMaintenance,
-    fetchCourtMaintenance,
     fetchAdminMaintenance,
     getCachedAdminMaintenance,
     manageActiveCourtMaintenance,
@@ -118,25 +119,6 @@ const fmtTime = (val) => {
 const localDateInput = (date = new Date()) => {
     const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
     return local.toISOString().slice(0, 10);
-};
-
-const computeMinMaxAvg = (numbers) => {
-    if (!numbers.length) return { count: 0, sum: 0, min: 0, max: 0, avg: 0 };
-    let min = numbers[0];
-    let max = numbers[0];
-    let sum = 0;
-    for (const num of numbers) {
-        if (num < min) min = num;
-        if (num > max) max = num;
-        sum += num;
-    }
-    return {
-        count: numbers.length,
-        sum,
-        min,
-        max,
-        avg: sum / numbers.length,
-    };
 };
 
 const STATUS_BADGE = {
@@ -1214,12 +1196,14 @@ function MaintenanceSection({ showFeedback, lang, onReloadCourts }) {
     );
 }
 
-function AdminsSection({ showFeedback, lang }) {
+function AdminsSection({ showFeedback, lang, isHeadAdmin, currentUserId }) {
+    const confirm = useConfirm();
     const [email, setEmail] = useState("");
     const [salary, setSalary] = useState("");
     const [password, setPassword] = useState("");
     const [errors, setErrors] = useState({});
     const [saving, setSaving] = useState(false);
+    const [deletingAdminId, setDeletingAdminId] = useState(null);
     const [admins, setAdmins] = useState([]);
     const [loadingAdmins, setLoadingAdmins] = useState(true);
     const [adminsError, setAdminsError] = useState("");
@@ -1258,8 +1242,35 @@ function AdminsSection({ showFeedback, lang }) {
         } finally { setSaving(false); }
     };
 
+    const handleDeleteAdmin = async (admin) => {
+        if (!isHeadAdmin) return;
+        const label = admin.admin_name || admin.email;
+        const accepted = await confirm({
+            title: t(lang, "Remove administrator?", "حذف المشرف؟"),
+            message: t(
+                lang,
+                `Remove ${label} from the admin team? Any records they created will be reassigned to the Head Admin.`,
+                `هل تريد حذف ${label} من فريق المشرفين؟ سيتم نقل أي سجلات مرتبطة به إلى المشرف الأساسي.`
+            ),
+            confirmLabel: t(lang, "Delete Admin", "حذف المشرف"),
+            cancelLabel: t(lang, "Cancel", "إلغاء"),
+            danger: true,
+        });
+        if (!accepted) return;
+        setDeletingAdminId(admin.user_id);
+        try {
+            await deleteAdminAccount(admin.user_id);
+            showFeedback("success", t(lang, `${label} removed from the admin team.`, `تم حذف ${label} من فريق المشرفين.`));
+            await loadAdmins();
+        } catch (error) {
+            showFeedback("error", error.message || t(lang, "Could not remove this administrator.", "تعذر حذف المشرف."));
+        } finally {
+            setDeletingAdminId(null);
+        }
+    };
+
     return <div className="adm-section">
-        <div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Admin Team", "فريق المشرفين")}</h2><p className="adm-page-sub">{t(lang, "View administrators and add a new account.", "استعرض المشرفين وأضف حساباً جديداً.")}</p></div><button className="adm-btn adm-btn--ghost" type="button" onClick={() => void loadAdmins()} disabled={loadingAdmins}>{loadingAdmins ? t(lang, "Loading…", "جارٍ التحميل…") : t(lang, "Refresh", "تحديث")}</button></div>
+        <div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Admin Team", "فريق المشرفين")}</h2><p className="adm-page-sub">{isHeadAdmin ? t(lang, "View administrators, add new accounts, or remove added administrators.", "استعرض المشرفين وأضف حسابات جديدة أو احذف المشرفين المضافين.") : t(lang, "View administrators and add a new admin account.", "استعرض المشرفين وأضف حساب مشرف جديد.")}</p></div><button className="adm-btn adm-btn--ghost" type="button" onClick={() => void loadAdmins()} disabled={loadingAdmins}>{loadingAdmins ? t(lang, "Loading…", "جارٍ التحميل…") : t(lang, "Refresh", "تحديث")}</button></div>
         <div className="adm-card"><form className="adm-form" onSubmit={submit} noValidate>
             <h3 className="adm-card-title">{t(lang, "Create Administrator", "إضافة مشرف")}</h3>
             <div className="adm-form-row">
@@ -1275,10 +1286,20 @@ function AdminsSection({ showFeedback, lang }) {
                 : loadingAdmins ? <p className="adm-empty">{t(lang, "Loading administrators…", "جارٍ تحميل المشرفين…")}</p>
                     : admins.length === 0 ? <p className="adm-empty">{t(lang, "No administrators found.", "لم يتم العثور على مشرفين.")}</p>
                         : <div className="adm-table-wrap"><table className="adm-table"><thead><tr>
-                            <th>{t(lang, "Administrator", "المشرف")}</th><th>{t(lang, "Email", "البريد الإلكتروني")}</th><th>{t(lang, "Monthly salary", "الراتب الشهري")}</th><th>{t(lang, "Hire date", "تاريخ التعيين")}</th><th>{t(lang, "Added by", "أضافه")}</th><th>{t(lang, "Account", "الحساب")}</th>
-                        </tr></thead><tbody>{admins.map((admin) => <tr key={admin.user_id}>
-                            <td>{admin.admin_name || t(lang, "Profile pending", "بانتظار استكمال البيانات")}</td><td dir="ltr">{admin.email}</td><td>{fmtMoney(admin.salary)}</td><td>{fmtDate(admin.hire_date, lang)}</td><td>{admin.hired_by_admin_name || (admin.hired_by_admin_id ? t(lang, "Administrator", "مشرف") : t(lang, "Original administrator", "المشرف الأساسي"))}</td><td>{admin.admin_name ? t(lang, "Active", "نشط") : t(lang, "Needs profile setup", "يحتاج استكمال البيانات")}</td>
-                        </tr>)}</tbody></table></div>}
+                            <th>{t(lang, "Administrator", "المشرف")}</th><th>{t(lang, "Email", "البريد الإلكتروني")}</th><th>{t(lang, "Monthly salary", "الراتب الشهري")}</th><th>{t(lang, "Hire date", "تاريخ التعيين")}</th><th>{t(lang, "Added by", "أضافه")}</th><th>{t(lang, "Account", "الحساب")}</th>{isHeadAdmin && <th>{t(lang, "Actions", "الإجراءات")}</th>}
+                        </tr></thead><tbody>{admins.map((admin) => {
+                            const isPrimaryHead = Boolean(admin.is_head_admin) || admin.hired_by_admin_id == null;
+                            const canDelete = isHeadAdmin && !isPrimaryHead && admin.user_id !== currentUserId;
+                            return <tr key={admin.user_id}>
+                                <td>{admin.admin_name || t(lang, "Profile pending", "بانتظار استكمال البيانات")}</td>
+                                <td dir="ltr">{admin.email}</td>
+                                <td>{fmtMoney(admin.salary)}</td>
+                                <td>{fmtDate(admin.hire_date, lang)}</td>
+                                <td>{admin.hired_by_admin_name || (admin.hired_by_admin_id ? t(lang, "Administrator", "مشرف") : t(lang, "Original administrator", "المشرف الأساسي"))}</td>
+                                <td>{admin.admin_name ? t(lang, "Active", "نشط") : t(lang, "Needs profile setup", "يحتاج استكمال البيانات")}</td>
+                                {isHeadAdmin && <td>{canDelete ? <button type="button" className="adm-btn adm-btn--danger adm-btn--sm" disabled={deletingAdminId === admin.user_id} onClick={() => void handleDeleteAdmin(admin)}>{deletingAdminId === admin.user_id ? t(lang, "Removing…", "جارٍ الحذف…") : t(lang, "Delete", "حذف")}</button> : <span className="adm-card-sub">{t(lang, "Protected", "محمي")}</span>}</td>}
+                            </tr>;
+                        })}</tbody></table></div>}
         </section>
     </div>;
 }
@@ -1409,516 +1430,6 @@ function AdminWalletSection({ lang }) {
 function AdminNotificationsSection({ notifications, onRead, lang }) {
     const items = (notifications || []).map((item) => ({ id: item.notification_id, title: item.type, body: item.message, date: item.sent_at, read: Boolean(item.is_read) }));
     return <SharedNotificationCenter lang={lang} items={items} onRead={onRead} onReadAll={() => onRead(null)} />;
-}
-function ReportsSection({ courts, plans, lang }) {
-    const [tab, setTab] = useState("managerial"); // "managerial" | "detailed"
-    const [maintenanceByCourt, setMaintenanceByCourt] = useState({});
-    const [loadingMaint, setLoadingMaint] = useState(false);
-
-    // Detailed report controls
-    const [dataset, setDataset] = useState("courts"); // "courts" | "maintenance"
-    const [groupBy, setGroupBy] = useState("sport"); // "none" | "sport" | "status" | "court"
-    const [sortBy, setSortBy] = useState("price_per_hour");
-    const [sortDir, setSortDir] = useState("desc");
-
-    const loadAllMaintenance = useCallback(async () => {
-        if (!courts.length) return;
-        setLoadingMaint(true);
-        try {
-            const results = await Promise.allSettled(
-                courts.map(async (c) => ({
-                    courtId: c.court_id,
-                    records: await fetchCourtMaintenance(c.court_id),
-                }))
-            );
-            const map = {};
-            for (const r of results) {
-                if (r.status === "fulfilled") {
-                    map[r.value.courtId] = r.value.records || [];
-                }
-            }
-            setMaintenanceByCourt(map);
-        } finally {
-            setLoadingMaint(false);
-        }
-    }, [courts]);
-
-    useEffect(() => {
-        if (!courts.length) return;
-        let active = true;
-        Promise.allSettled(
-            courts.map(async (c) => ({
-                courtId: c.court_id,
-                records: await fetchCourtMaintenance(c.court_id),
-            }))
-        ).then((results) => {
-            if (!active) return;
-            const map = {};
-            for (const r of results) {
-                if (r.status === "fulfilled") {
-                    map[r.value.courtId] = r.value.records || [];
-                }
-            }
-            setMaintenanceByCourt(map);
-        });
-        return () => {
-            active = false;
-        };
-    }, [courts]);
-
-    // Switch default groupBy/sortBy cleanly when switching dataset
-    const handleDatasetChange = (next) => {
-        setDataset(next);
-        if (next === "courts") {
-            setGroupBy("sport");
-            setSortBy("price_per_hour");
-            setSortDir("desc");
-        } else {
-            setGroupBy("court");
-            setSortBy("start_date");
-            setSortDir("desc");
-        }
-    };
-
-    const allMaintenanceRows = useMemo(() => {
-        const list = [];
-        for (const court of courts) {
-            const records = maintenanceByCourt[court.court_id] || [];
-            for (const rec of records) {
-                list.push({
-                    ...rec,
-                    court_name: rec.court_name || court.name,
-                    sport_name: court.sport_name,
-                });
-            }
-        }
-        return list;
-    }, [courts, maintenanceByCourt]);
-
-    const enrichedCourts = useMemo(() => {
-        return courts.map((c) => {
-            const records = maintenanceByCourt[c.court_id] || [];
-            return {
-                ...c,
-                maintenanceCount: records.length,
-            };
-        });
-    }, [courts, maintenanceByCourt]);
-
-    // Managerial statistics (Min / Max / Avg)
-    const priceStats = useMemo(
-        () => computeMinMaxAvg(courts.map((c) => Number(c.price_per_hour || 0))),
-        [courts]
-    );
-    const planPriceStats = useMemo(
-        () => computeMinMaxAvg(plans.map((p) => Number(p.price || 0))),
-        [plans]
-    );
-    const planDiscountStats = useMemo(
-        () => computeMinMaxAvg(plans.map((p) => Number(p.discount_percentage || 0))),
-        [plans]
-    );
-
-    const sportBreakdown = useMemo(() => {
-        const groups = {};
-        for (const c of courts) {
-            const key = c.sport_name || "Other";
-            if (!groups[key]) groups[key] = [];
-            groups[key].push(Number(c.price_per_hour || 0));
-        }
-        const entries = Object.entries(groups).map(([sport, prices]) => ({
-            sport,
-            ...computeMinMaxAvg(prices),
-        }));
-        entries.sort((a, b) => b.avg - a.avg);
-        const maxAvg = Math.max(...entries.map((e) => e.avg), 1);
-        return { entries, maxAvg };
-    }, [courts]);
-
-    const courtMaintBreakdown = useMemo(() => {
-        const entries = enrichedCourts
-            .filter((c) => c.maintenanceCount > 0)
-            .map((c) => ({
-                name: c.name,
-                count: c.maintenanceCount,
-            }))
-            .sort((a, b) => b.count - a.count)
-            .slice(0, 6);
-        const maxCount = Math.max(...entries.map((e) => e.count), 1);
-        return { entries, maxCount };
-    }, [enrichedCourts]);
-
-    // Detailed Report: Sort & Group
-    const groupedTableData = useMemo(() => {
-        const dir = sortDir === "asc" ? 1 : -1;
-        if (dataset === "courts") {
-            const sorted = [...enrichedCourts].sort((a, b) => {
-                if (sortBy === "name") return a.name.localeCompare(b.name) * dir;
-                if (sortBy === "sport_name") return (a.sport_name || "").localeCompare(b.sport_name || "") * dir;
-                if (sortBy === "status") return (a.status || "").localeCompare(b.status || "") * dir;
-                return (Number(a[sortBy] || 0) - Number(b[sortBy] || 0)) * dir;
-            });
-
-            if (groupBy === "none") {
-                return [{ key: "all", label: null, rows: sorted }];
-            }
-
-            const map = new Map();
-            for (const row of sorted) {
-                const rawKey = groupBy === "sport" ? row.sport_name : row.status;
-                if (!map.has(rawKey)) map.set(rawKey, []);
-                map.get(rawKey).push(row);
-            }
-            return Array.from(map.entries()).map(([key, rows]) => {
-                const stats = computeMinMaxAvg(rows.map((r) => Number(r.price_per_hour || 0)));
-                const labelText =
-                    groupBy === "sport"
-                        ? sportLabel(key, lang)
-                        : t(lang, STATUS_BADGE[key]?.en || key, STATUS_BADGE[key]?.ar || key);
-                return {
-                    key,
-                    label: `${labelText} (${rows.length}) · ${t(lang, "Avg", "المتوسط")}: ${fmtMoney(stats.avg)} · ${t(lang, "Min", "الأدنى")}: ${fmtMoney(stats.min)} · ${t(lang, "Max", "الأعلى")}: ${fmtMoney(stats.max)}`,
-                    rows,
-                };
-            });
-        }
-
-        // Maintenance dataset
-        const sorted = [...allMaintenanceRows].sort((a, b) => {
-            if (sortBy === "court_name") return (a.court_name || "").localeCompare(b.court_name || "") * dir;
-            if (sortBy === "status") return (a.status || "").localeCompare(b.status || "") * dir;
-            return (new Date(a.start_date) - new Date(b.start_date)) * dir;
-        });
-
-        if (groupBy === "none") {
-            return [{ key: "all", label: null, rows: sorted }];
-        }
-
-        const map = new Map();
-        for (const row of sorted) {
-            const rawKey = groupBy === "court" ? row.court_name : row.status;
-            if (!map.has(rawKey)) map.set(rawKey, []);
-            map.get(rawKey).push(row);
-        }
-        return Array.from(map.entries()).map(([key, rows]) => {
-            const labelText =
-                groupBy === "status"
-                    ? t(lang, STATUS_BADGE[key]?.en || key, STATUS_BADGE[key]?.ar || key)
-                    : key;
-            return {
-                key,
-                label: `${labelText} · ${rows.length}`,
-                rows,
-            };
-        });
-    }, [dataset, enrichedCourts, allMaintenanceRows, groupBy, sortBy, sortDir, lang]);
-
-    return (
-        <div className="adm-section">
-            <div className="adm-page-header">
-                <div>
-                    <h2 className="adm-page-title">{t(lang, "Club Reports", "تقارير النادي")}</h2>
-                    <p className="adm-page-sub">
-                        {t(
-                            lang,
-                            "Court, maintenance and membership figures.",
-                            "ملخصات إدارية حية (الأدنى / المتوسط / الأعلى) وجداول تفصيلية قابلة للتجميع والفرز."
-                        )}
-                    </p>
-                </div>
-                <div className="adm-header-actions">
-                    <button type="button" className="adm-btn adm-btn--ghost" onClick={loadAllMaintenance} disabled={loadingMaint}>
-                        <DashboardIcon name="refresh" />
-                        <span>{loadingMaint ? t(lang, "Syncing...", "جاري التحديث...") : t(lang, "Refresh Data", "تحديث البيانات")}</span>
-                    </button>
-                </div>
-            </div>
-
-            <div className="adm-tabs">
-                <button
-                    type="button"
-                    className={`adm-tab ${tab === "managerial" ? "adm-tab--active" : ""}`}
-                    onClick={() => setTab("managerial")}
-                >
-                    {t(lang, "Summary", "التقرير الإداري")}
-                </button>
-                <button
-                    type="button"
-                    className={`adm-tab ${tab === "detailed" ? "adm-tab--active" : ""}`}
-                    onClick={() => setTab("detailed")}
-                >
-                    {t(lang, "Details", "التقرير التفصيلي")}
-                </button>
-            </div>
-
-            {tab === "managerial" ? (
-                <>
-                    <div className="adm-stats-grid">
-                        <StatCard
-                            label={t(lang, "Court Hourly Rate (Avg)", "متوسط سعر الساعة للملاعب")}
-                            value={fmtMoney(priceStats.avg)}
-                            sub={t(
-                                lang,
-                                `Min ${fmtMoney(priceStats.min)} · Max ${fmtMoney(priceStats.max)}`,
-                                `الأدنى ${fmtMoney(priceStats.min)} · الأعلى ${fmtMoney(priceStats.max)}`
-                            )}
-                            icon="EGP"
-                            accent="#365cf5"
-                        />
-                        <StatCard
-                            label={t(lang, "Maintenance Records", "سجلات الصيانة")}
-                            value={allMaintenanceRows.length}
-                            sub={t(lang, "Scheduled periods", "فترات مجدولة")}
-                            icon="maintenance"
-                            accent="#d97706"
-                        />
-                        <StatCard
-                            label={t(lang, "Maintenance Courts", "ملاعب تحت الصيانة")}
-                            value={courtMaintBreakdown.entries.length}
-                            sub={t(lang, "Courts with maintenance", "ملاعب لها سجلات صيانة")}
-                            icon="↕"
-                            accent="#2563eb"
-                        />
-                        <StatCard
-                            label={t(lang, "Membership Avg Price", "متوسط سعر العضوية")}
-                            value={fmtMoney(planPriceStats.avg)}
-                            sub={t(
-                                lang,
-                                `Avg discount ${planDiscountStats.avg.toFixed(1)}% (Max ${planDiscountStats.max.toFixed(0)}%)`,
-                                `متوسط الخصم ${planDiscountStats.avg.toFixed(1)}% (الأقصى ${planDiscountStats.max.toFixed(0)}%)`
-                            )}
-                            icon="★"
-                            accent="#7c3aed"
-                        />
-                    </div>
-
-                    <div className="adm-grid-2">
-                        <div className="adm-card">
-                            <div className="adm-card-head">
-                                <div>
-                                    <h3 className="adm-card-title">{t(lang, "Hourly rate by sport", "الأسعار حسب الرياضة")}</h3>
-                                    <p className="adm-card-sub">
-                                        {t(lang, "Visual comparison of court pricing across sports.", "مقارنة بصرية لأسعار الملاعب حسب الرياضة.")}
-                                    </p>
-                                </div>
-                            </div>
-                            {sportBreakdown.entries.length === 0 ? (
-                                <p className="adm-empty">{t(lang, "No court pricing data.", "لا توجد بيانات ملاعب.")}</p>
-                            ) : (
-                                <div className="adm-bar-list">
-                                    {sportBreakdown.entries.map((item) => (
-                                        <div key={item.sport} className="adm-bar-row">
-                                            <div className="adm-bar-meta">
-                                                <strong>
-                                                    {sportLabel(item.sport, lang)} ({item.count})
-                                                </strong>
-                                                <span>
-                                                    {t(lang, "Avg", "متوسط")} {fmtMoney(item.avg)} ({fmtMoney(item.min)} – {fmtMoney(item.max)})
-                                                </span>
-                                            </div>
-                                            <div className="adm-bar-track">
-                                                <div
-                                                    className="adm-bar-fill"
-                                                    style={{ width: `${Math.max(8, (item.avg / sportBreakdown.maxAvg) * 100)}%` }}
-                                                />
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="adm-card">
-                            <div className="adm-card-head">
-                                <div>
-                                    <h3 className="adm-card-title">{t(lang, "Maintenance by Court", "الصيانة حسب الملعب")}</h3>
-                                    <p className="adm-card-sub">
-                                        {t(lang, "Maintenance schedule count for each court.", "عدد مواعيد الصيانة لكل ملعب.")}
-                                    </p>
-                                </div>
-                            </div>
-                            {loadingMaint ? (
-                                <p className="adm-empty">{t(lang, "Aggregating maintenance records...", "جاري تجميع سجلات الصيانة...")}</p>
-                            ) : courtMaintBreakdown.entries.length === 0 ? (
-                                <p className="adm-empty">{t(lang, "No maintenance records yet.", "لا توجد سجلات صيانة بعد.")}</p>
-                            ) : (
-                                <div className="adm-bar-list">
-                                    {courtMaintBreakdown.entries.map((item) => (
-                                        <div key={item.name} className="adm-bar-row">
-                                            <div className="adm-bar-meta">
-                                                <strong>
-                                                    {item.name} ({item.count})
-                                                </strong>
-                                                <span>{item.count}</span>
-                                            </div>
-                                            <div className="adm-bar-track">
-                                                <div
-                                                    className="adm-bar-fill"
-                                                    style={{
-                                                        width: `${Math.max(8, (item.count / courtMaintBreakdown.maxCount) * 100)}%`,
-                                                        background: "linear-gradient(90deg, #d97706, #f59e0b)",
-                                                    }}
-                                                />
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </>
-            ) : (
-                <div className="adm-card">
-                    <div className="adm-toolbar">
-                        <select
-                            className="adm-input adm-select"
-                            value={dataset}
-                            onChange={(e) => handleDatasetChange(e.target.value)}
-                            aria-label={t(lang, "Report dataset", "نوع التقرير")}
-                        >
-                            <option value="courts">{t(lang, "Court pricing", "جدول الملاعب والأسعار")}</option>
-                            <option value="maintenance">{t(lang, "Maintenance history", "جدول سجل الصيانة")}</option>
-                        </select>
-
-                        <select
-                            className="adm-input adm-select"
-                            value={groupBy}
-                            onChange={(e) => setGroupBy(e.target.value)}
-                            aria-label={t(lang, "Group by", "تجميع حسب")}
-                        >
-                            <option value="none">{t(lang, "Group by: None", "بدون تجميع")}</option>
-                            {dataset === "courts" ? (
-                                <>
-                                    <option value="sport">{t(lang, "Group by: Sport", "تجميع حسب: الرياضة")}</option>
-                                    <option value="status">{t(lang, "Group by: Status", "تجميع حسب: الحالة")}</option>
-                                </>
-                            ) : (
-                                <>
-                                    <option value="court">{t(lang, "Group by: Court", "تجميع حسب: الملعب")}</option>
-                                    <option value="status">{t(lang, "Group by: Status", "تجميع حسب: الحالة")}</option>
-                                </>
-                            )}
-                        </select>
-
-                        <select
-                            className="adm-input adm-select"
-                            value={sortBy}
-                            onChange={(e) => setSortBy(e.target.value)}
-                            aria-label={t(lang, "Sort by", "فرز حسب")}
-                        >
-                            {dataset === "courts" ? (
-                                <>
-                                    <option value="price_per_hour">{t(lang, "Sort: Hourly Rate", "فرز: السعر بالساعة")}</option>
-                                    <option value="name">{t(lang, "Sort: Court Name", "فرز: اسم الملعب")}</option>
-                                    <option value="sport_name">{t(lang, "Sort: Sport", "فرز: الرياضة")}</option>
-                                    <option value="status">{t(lang, "Sort: Status", "فرز: الحالة")}</option>
-                                </>
-                            ) : (
-                                <>
-                                    <option value="start_date">{t(lang, "Sort: Start Date", "فرز: تاريخ البداية")}</option>
-                                    <option value="court_name">{t(lang, "Sort: Court", "فرز: الملعب")}</option>
-                                    <option value="status">{t(lang, "Sort: Status", "فرز: الحالة")}</option>
-                                </>
-                            )}
-                        </select>
-
-                        <button
-                            type="button"
-                            className="adm-btn adm-btn--ghost"
-                            onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-                        >
-                            {sortDir === "asc" ? t(lang, "↑ Ascending", "↑ تصاعدي") : t(lang, "↓ Descending", "↓ تنازلي")}
-                        </button>
-                    </div>
-
-                    {dataset === "courts" ? (
-                        <div className="adm-table-wrap">
-                            <table className="adm-table">
-                                <thead>
-                                    <tr>
-                                        <th>{t(lang, "Court Name", "اسم الملعب")}</th>
-                                        <th>{t(lang, "Sport", "الرياضة")}</th>
-                                        <th>{t(lang, "Hourly Rate", "السعر/ساعة")}</th>
-                                        <th>{t(lang, "Status", "الحالة")}</th>
-                                        <th>{t(lang, "Maint. Windows", "مرات الصيانة")}</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {groupedTableData.map((group) => (
-                                        <GroupRows
-                                            key={group.key}
-                                            group={group}
-                                            colSpan={5}
-                                            renderRow={(c) => (
-                                                <tr key={c.court_id}>
-                                                    <td><strong>{c.name}</strong></td>
-                                                    <td>{sportLabel(c.sport_name, lang)}</td>
-                                                    <td>{fmtMoney(c.price_per_hour)}</td>
-                                                    <td><StatusBadge status={c.status} lang={lang} /></td>
-                                                    <td>{c.maintenanceCount}</td>
-                                                </tr>
-                                            )}
-                                        />
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    ) : allMaintenanceRows.length === 0 ? (
-                        <p className="adm-empty">
-                            {loadingMaint
-                                ? t(lang, "Loading maintenance records...", "جاري تحميل سجلات الصيانة...")
-                                : t(lang, "No maintenance records available.", "لا توجد سجلات صيانة متاحة.")}
-                        </p>
-                    ) : (
-                        <div className="adm-table-wrap">
-                            <table className="adm-table">
-                                <thead>
-                                    <tr>
-                                        <th>{t(lang, "Court", "الملعب")}</th>
-                                        <th>{t(lang, "Start", "البداية")}</th>
-                                        <th>{t(lang, "End", "النهاية")}</th>
-                                        <th>{t(lang, "Reason", "السبب")}</th>
-                                        <th>{t(lang, "Status", "الحالة")}</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {groupedTableData.map((group) => (
-                                        <GroupRows
-                                            key={group.key}
-                                            group={group}
-                                            colSpan={5}
-                                            renderRow={(r) => (
-                                                <tr key={`${r.court_name}-${r.maintenance_id}`}>
-                                                    <td><strong>{r.court_name}</strong></td>
-                                                    <td>{fmtDateTime(r.start_date, lang)}</td>
-                                                    <td>{fmtDateTime(r.end_date, lang)}</td>
-                                                    <td>{r.reason}</td>
-                                                    <td><StatusBadge status={r.status} lang={lang} /></td>
-                                                </tr>
-                                            )}
-                                        />
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </div>
-            )}
-        </div>
-    );
-}
-
-function GroupRows({ group, colSpan, renderRow }) {
-    return (
-        <>
-            {group.label && (
-                <tr className="adm-table-group-row">
-                    <td colSpan={colSpan}>{group.label}</td>
-                </tr>
-            )}
-            {group.rows.map(renderRow)}
-        </>
-    );
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -2052,7 +1563,11 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
         `${user?.firstName || ""} ${user?.lastName || ""}`.trim() ||
         user?.username ||
         "Admin";
-    const isHeadAdmin = String(user?.username || user?.user_name || "").toLowerCase() === "headadmin";
+    const isHeadAdmin =
+        profile?.isHeadAdmin ??
+        user?.isHeadAdmin ??
+        (String(user?.username || user?.user_name || "").toLowerCase() === "headadmin");
+    const currentUserId = profile?.userId ?? user?.userId;
     const navItems = [
         { id: "overview", icon: <DashboardIcon name="overview" />, label: t(lang, "Overview", "نظرة عامة") },
         {
@@ -2068,9 +1583,9 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
         { id: "wallet", icon: <DashboardIcon name="wallet" />, label: t(lang, "Wallet", "\u0627\u0644\u0645\u062d\u0641\u0638\u0629") },
         { id: "notifications", icon: <DashboardIcon name="notifications" />, label: t(lang, "Notifications", "\u0627\u0644\u0625\u0634\u0639\u0627\u0631\u0627\u062a"), badge: notifications.filter((item) => !item.is_read).length },
         { id: "tournaments", icon: <DashboardIcon name="tournaments" />, label: t(lang, "Tournaments", "\u0627\u0644\u0628\u0637\u0648\u0644\u0627\u062a") },
-        { id: "admins", icon: <DashboardIcon name="admins" />, label: t(lang, "Admin Team", "إضافة مشرف") },
+        { id: "admins", icon: <DashboardIcon name="admins" />, label: t(lang, "Admin Team", "فريق المشرفين") },
         { id: "reports", icon: <DashboardIcon name="reports" />, label: t(lang, "Reports", "التقارير") },
-    ].filter((item) => item.id !== "admins" || isHeadAdmin);
+    ];
 
     const renderSection = () => {
         switch (activeSection) {
@@ -2125,9 +1640,9 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
             case "tournaments":
                 return <TournamentsSection lang={lang} sports={sports} courts={courts} showFeedback={showFeedback} />;
             case "admins":
-                return isHeadAdmin ? <AdminsSection showFeedback={showFeedback} lang={lang} /> : null;
+                return <AdminsSection showFeedback={showFeedback} lang={lang} isHeadAdmin={isHeadAdmin} currentUserId={currentUserId} />;
             case "reports":
-                return <ReportsSection courts={courts} plans={plans} lang={lang} />;
+                return <AdminReportsSection courts={courts} plans={plans} lang={lang} />;
             default:
                 return null;
         }

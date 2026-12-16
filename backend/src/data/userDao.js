@@ -319,10 +319,10 @@ export async function createAdminInDb({ creatorAdminId, passwordHash, email, sal
         }
     }
 
-    // The in-memory development fallback observes the same head-admin rule.
+    // Any existing admin can create additional admin accounts.
     const creator = devFallbackUsers.find((user) => user.user_id === creatorAdminId && user.role === 'admin');
-    if (!creator || creator.user_name !== 'headadmin') {
-        const err = new Error('UNAUTHORIZED_HEAD_ADMIN');
+    if (!creator) {
+        const err = new Error('UNAUTHORIZED_ADMIN');
         err.code = 'UNAUTHORIZED_ADMIN';
         throw err;
     }
@@ -349,6 +349,55 @@ export async function createAdminInDb({ creatorAdminId, passwordHash, email, sal
     };
     devFallbackUsers.push(newAdmin);
     return newAdmin;
+}
+
+/**
+ * 6b. Delete a non-head Admin (Head Admin only)
+ * Calls Stored Procedure: dbo.sp_delete_admin
+ */
+export async function deleteAdminFromDb(requestingAdminId, targetAdminId) {
+    const pool = await getDbPool();
+
+    if (pool) {
+        try {
+            const result = await pool.request()
+                .input('requesting_admin_id', sql.Int, requestingAdminId)
+                .input('target_admin_id', sql.Int, targetAdminId)
+                .execute('dbo.sp_delete_admin');
+            return result.recordset?.[0] || { deleted_user_id: targetAdminId };
+        } catch (error) {
+            if (error.number === 51021 || error.message?.includes('UNAUTHORIZED_HEAD_ADMIN')) error.code = 'UNAUTHORIZED_HEAD_ADMIN';
+            else if (error.number === 51022 || error.message?.includes('CANNOT_DELETE_HEAD_ADMIN')) error.code = 'CANNOT_DELETE_HEAD_ADMIN';
+            else if (error.number === 51023 || error.message?.includes('ADMIN_NOT_FOUND')) error.code = 'ADMIN_NOT_FOUND';
+            else if (error.number === 2812 || error.message?.includes('sp_delete_admin')) error.code = 'ADMIN_DB_PROCEDURE_MISSING';
+            throw error;
+        }
+    }
+
+    const requester = devFallbackUsers.find((u) => u.user_id === Number(requestingAdminId) && u.role === 'admin');
+    if (!requester || requester.hired_by_admin_id != null) {
+        const err = new Error('UNAUTHORIZED_HEAD_ADMIN');
+        err.code = 'UNAUTHORIZED_HEAD_ADMIN';
+        throw err;
+    }
+    const targetIdx = devFallbackUsers.findIndex((u) => u.user_id === Number(targetAdminId) && u.role === 'admin');
+    if (targetIdx < 0) {
+        const err = new Error('ADMIN_NOT_FOUND');
+        err.code = 'ADMIN_NOT_FOUND';
+        throw err;
+    }
+    if (devFallbackUsers[targetIdx].hired_by_admin_id == null || devFallbackUsers[targetIdx].user_id === Number(requestingAdminId)) {
+        const err = new Error('CANNOT_DELETE_HEAD_ADMIN');
+        err.code = 'CANNOT_DELETE_HEAD_ADMIN';
+        throw err;
+    }
+    const [removed] = devFallbackUsers.splice(targetIdx, 1);
+    for (const u of devFallbackUsers) {
+        if (u.role === 'admin' && u.hired_by_admin_id === removed.user_id) {
+            u.hired_by_admin_id = requester.user_id;
+        }
+    }
+    return { deleted_user_id: removed.user_id, email: removed.email };
 }
 
 /**

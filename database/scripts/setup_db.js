@@ -81,6 +81,12 @@ async function setupDatabase() {
             }
         }
 
+        const coachRatingMigration = fs.readFileSync(
+            path.join(__dirname, '..', 'schema', '016_coach_rating_composite_primary_key.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of coachRatingMigration) await pool.request().batch(batch);
+
         // Remove retired profile fields from databases initialized before this change.
         const profileFieldMigration = fs.readFileSync(
             path.join(__dirname, '..', 'schema', '012_remove_gender_and_date_of_birth.sql'),
@@ -133,7 +139,7 @@ async function setupDatabase() {
         ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of adminOnboardingMigration) await pool.request().batch(batch);
 
-        for (const sqlFile of ['sp_create_admin.sql', 'sp_admin_list.sql']) {
+        for (const sqlFile of ['sp_create_admin.sql', 'sp_admin_list.sql', 'sp_delete_admin.sql', 'sp_admin_reports.sql']) {
             const adminProcedure = fs.readFileSync(path.join(__dirname, '..', 'procedures', sqlFile), 'utf8')
                 .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
             for (const batch of adminProcedure) await pool.request().batch(batch);

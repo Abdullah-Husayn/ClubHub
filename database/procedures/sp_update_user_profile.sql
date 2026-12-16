@@ -28,8 +28,10 @@ BEGIN
     WHERE user_id = @user_id;
     IF @@ROWCOUNT = 0 THROW 55404, 'USER_NOT_FOUND', 1;
 
-    SELECT user_id, user_name, first_name, last_name, email, phone, user_type AS role
-    FROM dbo.[user] WHERE user_id = @user_id;
+    SELECT u.user_id, u.user_name, u.first_name, u.last_name, u.email, u.phone, u.user_type AS role, a.hired_by_admin_id
+    FROM dbo.[user] u
+    LEFT JOIN dbo.[admin] a ON a.user_id = u.user_id
+    WHERE u.user_id = @user_id;
 END;
 GO
 

@@ -160,6 +160,20 @@ export async function fetchAdminTeam() {
     return data.admins || [];
 }
 
+export async function deleteAdminAccount(adminId) {
+    const res = await fetch(`${API_BASE_URL}/admin/admins/${adminId}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+    });
+    return handleResponse(res);
+}
+
+export async function fetchAdminReports() {
+    const res = await fetch(`${API_BASE_URL}/admin/reports`, { headers: getAuthHeaders() });
+    const data = await handleResponse(res);
+    return data.reports || {};
+}
+
 // 4. Sports & Courts Management
 export async function fetchSports() {
     const res = await fetch(`${API_BASE_URL}/courts/sports`, {

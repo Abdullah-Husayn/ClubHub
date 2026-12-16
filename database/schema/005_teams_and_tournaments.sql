@@ -73,7 +73,7 @@ BEGIN
         CONSTRAINT FK_TT_Tournament FOREIGN KEY (tournament_id) 
             REFERENCES dbo.[tournament](tournament_id) ON DELETE CASCADE,
         CONSTRAINT FK_TT_Team FOREIGN KEY (team_id) 
-            REFERENCES dbo.[team](team_id) ON DELETE CASCADE
+            REFERENCES dbo.[team](team_id) ON DELETE NO ACTION
     );
 END
 GO

@@ -162,7 +162,7 @@ export async function getMemberDashboardFromDb(memberId) {
             ORDER BY u.first_name ASC
         `),
         pool.request().input('member_id', sql.Int, memberId).query(`
-            SELECT cr.rating_id, cr.coach_id, u.first_name + ' ' + u.last_name AS coach_name,
+            SELECT cr.member_id, cr.coach_id, u.first_name + ' ' + u.last_name AS coach_name,
                    cr.score, cr.comment, CONVERT(VARCHAR(10), cr.created_at, 23) AS rating_date
             FROM dbo.[coach_rating] cr
             JOIN dbo.[user] u ON cr.coach_id = u.user_id
@@ -267,7 +267,7 @@ export async function getMemberDashboardFromDb(memberId) {
     }));
 
     const ratings = ratingsRes.recordset.map((r) => ({
-        id: r.rating_id,
+        id: `${r.member_id}-${r.coach_id}`,
         coachId: r.coach_id,
         coachName: r.coach_name,
         score: r.score,

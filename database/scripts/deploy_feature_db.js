@@ -53,6 +53,7 @@ async function run() {
         await executeSqlFile(pool, 'schema/008_teams_tournaments_referee_updates.sql');
         await executeSqlFile(pool, 'schema/008_team_lifecycle.sql');
         await executeSqlFile(pool, 'schema/009_team_join_requests.sql');
+        await executeSqlFile(pool, 'schema/016_coach_rating_composite_primary_key.sql');
 
         // 2. Run booking, team, tournament, and referee procedures
         await executeSqlFile(pool, 'procedures/sp_team_lifecycle.sql');

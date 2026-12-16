@@ -169,6 +169,8 @@ export async function login(req, res) {
                 role: user.role,
                 status: user.status,
                 walletBalance: user.wallet_balance,
+                hiredByAdminId: user.hired_by_admin_id ?? null,
+                isHeadAdmin: user.role === 'admin' && user.hired_by_admin_id == null,
                 profileComplete,
                 mustCompleteProfile: user.role === 'admin' && !profileComplete,
             },
@@ -213,6 +215,8 @@ export async function getProfile(req, res) {
                 isAccepted: profile.coach_is_accepted,
                 salary: profile.admin_salary,
                 hireDate: profile.admin_hire_date,
+                hiredByAdminId: profile.hired_by_admin_id ?? null,
+                isHeadAdmin: profile.role === 'admin' && profile.hired_by_admin_id == null,
                 profileComplete,
                 mustCompleteProfile: profile.role === 'admin' && !profileComplete,
             },
@@ -237,7 +241,7 @@ export async function updateProfile(req, res) {
     try {
         const user = await updateUserProfileInDb({ userId: req.user.userId, firstName, lastName, phone, initialUsername });
         if (!user) return res.status(404).json({ code: 'USER_NOT_FOUND', message: 'User not found.' });
-        return res.status(200).json({ user: { userId: user.user_id, username: user.user_name, firstName: user.first_name, lastName: user.last_name, fullName: `${user.first_name} ${user.last_name}`, name: `${user.first_name} ${user.last_name}`, email: user.email, phone: user.phone, role: user.role, profileComplete: true, mustCompleteProfile: false } });
+        return res.status(200).json({ user: { userId: user.user_id, username: user.user_name, firstName: user.first_name, lastName: user.last_name, fullName: `${user.first_name} ${user.last_name}`, name: `${user.first_name} ${user.last_name}`, email: user.email, phone: user.phone, role: user.role, hiredByAdminId: user.hired_by_admin_id ?? null, isHeadAdmin: user.role === 'admin' && user.hired_by_admin_id == null, profileComplete: true, mustCompleteProfile: false } });
     } catch (error) {
         if (error.code === 'USERNAME_TAKEN' || error.message.includes('USERNAME_TAKEN')) return res.status(409).json({ code: 'USERNAME_TAKEN', message: 'This username is already in use.' });
         if (error.code === 'USERNAME_REQUIRED' || error.message.includes('USERNAME_REQUIRED')) return res.status(400).json({ code: 'USERNAME_REQUIRED', message: 'Choose a username to finish setting up your admin account.' });

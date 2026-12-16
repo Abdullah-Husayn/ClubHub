@@ -137,3 +137,12 @@ html.dark .member-app .member-booking-date{background:var(--bg-input)}
 .member-status-badge--cancelled{background:var(--bg-error-subtle);color:var(--color-error)}
 html.dark .member-status-badge--in_progress{color:#fbbf24}
 html.dark .member-status-badge--completed{color:#4ade80}
+
+.member-rating-submitted{display:grid;gap:11px;margin-top:15px;padding:0;border-radius:0;background:transparent}
+.member-rating-submitted>label{display:grid;gap:7px;color:var(--member-muted);font-size:10px;font-weight:600}
+.member-rating-submitted .club-rating-stars{gap:2px}
+.member-rating-submitted .club-rating-star{width:30px;height:34px;font-size:25px}
+.member-rating-submitted .member-rating-comment{min-height:92px;margin:0!important;padding:10px 12px;border:1px solid var(--member-line);border-radius:8px;background:var(--member-canvas);color:var(--member-ink)!important;font-size:11px!important;line-height:1.5}
+.member-rating-submitted>.member-button{justify-self:start}
+.member-app .member-rating-submitted>label{font-size:12.5px}
+.member-app .member-rating-submitted .member-rating-comment{font-size:13.5px!important}

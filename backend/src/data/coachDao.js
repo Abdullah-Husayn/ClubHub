@@ -731,7 +731,7 @@ export async function getCoachRatingsFromDb(coachId) {
         .input('coach_id', sql.Int, coachId)
         .query(`
             SELECT 
-                cr.rating_id,
+                cr.member_id,
                 cr.score,
                 cr.comment,
                 CONVERT(VARCHAR(10), cr.created_at, 23) AS review_date,
@@ -747,7 +747,7 @@ export async function getCoachRatingsFromDb(coachId) {
         `);
 
     return ratingsRes.recordset.map((r) => ({
-        id: `r-${r.rating_id}`,
+        id: `r-${r.member_id}-${coachId}`,
         member: `${r.first_name} ${r.last_name}`.trim(),
         score: r.score,
         comment: r.comment || '',
