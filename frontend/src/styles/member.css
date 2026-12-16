@@ -58,3 +58,6 @@ html.dark .member-booking-date{background:#1b1c1a}
 .member-spinner{width:40px;height:40px;border-radius:50%;border:3px solid color-mix(in srgb,var(--member-green) 22%,transparent);border-top-color:var(--member-green);animation:memberSpin .75s linear infinite}
 .member-btn-spinner{display:inline-block;width:14px;height:14px;margin-inline-end:8px;vertical-align:-2px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:memberSpin .7s linear infinite}
 @keyframes memberSpin{to{transform:rotate(360deg)}}
+.dashboard-shell .member-topbar-brand{flex:1}
+.dashboard-shell .member-header-control{display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:960px){.dashboard-shell .member-topbar{height:54px;padding:0 14px;justify-content:flex-start;gap:8px}.dashboard-shell .member-menu-toggle{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0}.dashboard-shell .member-topbar-actions{margin-inline-start:auto;gap:4px}}
