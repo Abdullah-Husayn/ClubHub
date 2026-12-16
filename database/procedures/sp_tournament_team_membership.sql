@@ -30,7 +30,7 @@ BEGIN
         -- calendar. Keep registration open through the end date unless the
         -- tournament was cancelled or a winner/prize has been recorded.
         IF @tournament_status = 'cancelled' OR @prize_awarded = 1
-           OR @winner_team_id IS NOT NULL OR @end_date < CAST(SYSDATETIME() AS DATE)
+           OR @winner_team_id IS NOT NULL OR @end_date < CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')
             THROW 51405, 'TOURNAMENT_CLOSED', 1;
 
         IF EXISTS (
@@ -123,7 +123,7 @@ BEGIN
         IF @tournament_status IS NULL
             THROW 51404, 'TOURNAMENT_NOT_FOUND', 1;
         IF @tournament_status = 'cancelled' OR @prize_awarded = 1
-           OR @winner_team_id IS NOT NULL OR @tournament_end_date < CAST(SYSDATETIME() AS DATE)
+           OR @winner_team_id IS NOT NULL OR @tournament_end_date < CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')
             THROW 51405, 'TOURNAMENT_CLOSED', 1;
 
         SELECT @team_tournament_id = t.tournament_id,

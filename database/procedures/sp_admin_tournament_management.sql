@@ -11,8 +11,8 @@ BEGIN
     COALESCE(w.name,t.winner_team_name_snapshot) AS winner_team_name,t.prize_awarded,
     CASE WHEN t.status='cancelled' THEN 'cancelled'
       WHEN t.prize_awarded=1 OR t.winner_team_id IS NOT NULL OR t.winner_team_name_snapshot IS NOT NULL THEN 'completed'
-      WHEN CAST(SYSDATETIME() AS date)<t.start_date THEN 'upcoming'
-      WHEN CAST(SYSDATETIME() AS date)>t.end_date THEN 'completed'
+      WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')<t.start_date THEN 'upcoming'
+      WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')>t.end_date THEN 'completed'
       ELSE 'in_progress' END AS status,
     COALESCE(STRING_AGG(CONVERT(varchar(20),tm.team_id), ','), '') AS registered_team_ids_csv
   FROM dbo.tournament t JOIN dbo.sport s ON s.sport_id=t.sport_id
@@ -61,7 +61,7 @@ AS BEGIN SET NOCOUNT ON;
     IF @name IS NULL OR @sport_id IS NULL OR @start_date IS NULL OR @end_date IS NULL OR @format IS NULL OR @entry_fee IS NULL OR @max_teams IS NULL OR @prize IS NULL
       THROW 51001,'Complete all required tournament values.',1;
     IF @end_date<@start_date OR @max_teams<2 OR @entry_fee<0 OR @prize<0 THROW 51001,'Invalid tournament values.',1;
-    DECLARE @today DATE = CAST(SYSDATETIME() AS date);
+    DECLARE @today DATE = CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time');
     DECLARE @initial_status VARCHAR(20) = COALESCE(@status, CASE
       WHEN @today < @start_date THEN 'upcoming'
       WHEN @today <= @end_date THEN 'in_progress'
@@ -92,7 +92,7 @@ AS BEGIN SET NOCOUNT ON;
     BEGIN
       IF @tournament_status='cancelled'
         THROW 51026,'Cannot select a winner for a cancelled tournament.',1;
-      IF COALESCE(@start_date,@tournament_start_date)>CAST(SYSDATETIME() AS date)
+      IF COALESCE(@start_date,@tournament_start_date)>CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')
         THROW 51026,'Tournament winner cannot be selected before the tournament start date.',1;
     END;
     IF @team_size IS NOT NULL AND EXISTS (
@@ -107,8 +107,8 @@ AS BEGIN SET NOCOUNT ON;
         WHEN @status IS NOT NULL THEN @status
         WHEN status='cancelled' THEN 'cancelled'
         WHEN prize_awarded=1 OR (CASE WHEN @set_winner=1 THEN @winner_team_id ELSE winner_team_id END) IS NOT NULL THEN 'completed'
-        WHEN CAST(SYSDATETIME() AS date) < COALESCE(@start_date,start_date) THEN 'upcoming'
-        WHEN CAST(SYSDATETIME() AS date) <= COALESCE(@end_date,end_date) THEN 'in_progress'
+        WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time') < COALESCE(@start_date,start_date) THEN 'upcoming'
+        WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time') <= COALESCE(@end_date,end_date) THEN 'in_progress'
         ELSE 'completed'
       END,
       winner_team_id=CASE WHEN @set_winner=1 THEN @winner_team_id ELSE winner_team_id END
@@ -252,8 +252,8 @@ BEGIN
   SET NOCOUNT ON;
   UPDATE dbo.tournament
   SET status=CASE WHEN prize_awarded=1 OR winner_team_id IS NOT NULL OR winner_team_name_snapshot IS NOT NULL THEN 'completed'
-                  WHEN CAST(SYSDATETIME() AS date)<start_date THEN 'upcoming'
-                  WHEN CAST(SYSDATETIME() AS date)>end_date THEN 'completed'
+                  WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')<start_date THEN 'upcoming'
+                  WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')>end_date THEN 'completed'
                   ELSE 'in_progress' END
   WHERE tournament_id=@tournament_id AND status='cancelled';
   IF @@ROWCOUNT=0

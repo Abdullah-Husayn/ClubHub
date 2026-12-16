@@ -100,8 +100,9 @@ BEGIN
 
         IF @match_date < @t_start_date OR @match_date > @t_end_date
             THROW 51324, 'MATCH_DATE_OUT_OF_RANGE', 1;
-        IF @match_date < CAST(SYSDATETIME() AS DATE)
-           OR (@match_date = CAST(SYSDATETIME() AS DATE) AND @start_time <= CAST(SYSDATETIME() AS TIME))
+        IF @match_date < CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')
+           OR (@match_date = CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')
+               AND @start_time <= CONVERT(time,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time'))
             THROW 51343, 'MATCH_DATE_IN_PAST', 1;
 
         -- Teams belong to exactly one tournament. Roster fullness is not

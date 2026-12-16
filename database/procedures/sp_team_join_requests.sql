@@ -89,7 +89,7 @@ BEGIN
                 FROM dbo.[tournament] WITH (UPDLOCK, HOLDLOCK)
                 WHERE tournament_id = @target_tournament_id;
                 IF @tournament_status NOT IN ('upcoming', 'in_progress') OR @tournament_prize_awarded = 1
-                   OR @tournament_winner_id IS NOT NULL OR @tournament_end_date < CAST(SYSDATETIME() AS DATE)
+                   OR @tournament_winner_id IS NOT NULL OR @tournament_end_date < CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')
                     THROW 51222, 'TOURNAMENT_CLOSED', 1;
             END
 
