@@ -11,11 +11,13 @@ import {
     getCoachTraineesFromDb,
     getCoachRatingsFromDb,
     getCoachWalletDataFromDb,
+    topUpCoachWalletInDb,
     requestCoachWithdrawalInDb,
     getCoachNotificationsFromDb,
     markCoachNotificationsReadInDb,
     saveSessionAttendanceInDb,
     getAvailableCourtsForCoachFromDb,
+    getCoachCourtSlotsFromDb,
 } from '../../data/coachDao.js';
 
 /**
@@ -63,6 +65,25 @@ export async function getCoachCourts(req, res) {
     }
 }
 
+// GET /api/coach/courts/:courtId/slots?date=YYYY-MM-DD
+export async function getCoachCourtSlots(req, res) {
+    const coachId = req.user.userId || req.user.user_id;
+    const courtId = Number(req.params.courtId);
+    const date = req.query.date;
+    if (!Number.isInteger(courtId) || courtId <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) {
+        return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose a valid court and session date.' });
+    }
+    try {
+        const { court, slots } = await getCoachCourtSlotsFromDb(coachId, courtId, date);
+        return res.status(200).json({ success: true, court, slots });
+    } catch (err) {
+        if (err.code === 'COURT_NOT_AVAILABLE_FOR_COACH') return res.status(403).json({ success: false, code: err.code, message: err.message });
+        if (err.number === 51001) return res.status(404).json({ success: false, code: 'COURT_NOT_FOUND', message: 'Court was not found.' });
+        console.error('getCoachCourtSlots error:', err);
+        return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Could not load court availability.' });
+    }
+}
+
 // GET /api/coach/programs
 export async function getCoachPrograms(req, res) {
     try {
@@ -79,7 +100,7 @@ export async function getCoachPrograms(req, res) {
 export async function createCoachProgram(req, res) {
     try {
         const coachId = req.user.userId || req.user.user_id;
-        const { title, price, capacity, startDate, endDate, court, sport, status } = req.body;
+        const { title, price, capacity, startDate, endDate, sport, status } = req.body;
 
         if (!title || !startDate || !endDate) {
             return res.status(400).json({ success: false, code: 'INVALID_INPUT', message: 'Title, start date, and end date are required.' });
@@ -87,7 +108,6 @@ export async function createCoachProgram(req, res) {
 
         const newProg = await createTrainingProgramInDb(coachId, {
             title,
-            courtName: court,
             price: Number(price) || 0,
             capacity: Number(capacity) || 10,
             startDate,
@@ -107,22 +127,29 @@ export async function addCoachSession(req, res) {
     try {
         const coachId = req.user.userId || req.user.user_id;
         const programId = parseInt(req.params.programId.replace('prog-', ''), 10);
-        const { sessionNumber, court, courtId, date, startTime, endTime } = req.body;
+        const { sessionNumber, courtId, date, startTime, durationHours } = req.body;
+
+        if (!Number.isInteger(Number(courtId)) || Number(courtId) <= 0 || !Number.isInteger(Number(sessionNumber)) || Number(sessionNumber) <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) || !/^\d{2}:00$/.test(String(startTime || '')) || !Number.isInteger(Number(durationHours)) || Number(durationHours) < 1 || Number(durationHours) > 16) {
+            return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose a court, date, start hour, and valid session length.' });
+        }
 
         const session = await addProgramSessionInDb(coachId, programId, {
             sessionNumber,
-            courtName: court,
-            courtId,
+            courtId: Number(courtId),
             date,
             startTime,
-            endTime,
+            durationHours: Number(durationHours),
         });
 
         res.status(201).json({ success: true, session });
     } catch (err) {
         console.error('addCoachSession error:', err);
-        if (['COURT_UNDER_MAINTENANCE', 'COURT_ALREADY_BOOKED', 'COURT_SESSION_OVERLAP', 'COURT_MATCH_OVERLAP', 'COURT_CLOSED'].includes(err.code)) {
-            return res.status(409).json({ success: false, code: err.code, message: err.message });
+        const sqlCodes = { 51001: 'PROGRAM_NOT_FOUND', 51002: 'COURT_NOT_FOUND', 51003: 'COURT_NOT_AVAILABLE', 51004: 'COURT_UNDER_MAINTENANCE', 51005: 'COURT_ALREADY_BOOKED', 51006: 'COURT_SESSION_OVERLAP', 51007: 'COURT_MATCH_OVERLAP', 51008: 'INSUFFICIENT_WALLET_BALANCE', 51009: 'INVALID_SESSION_TIME', 51010: 'COURT_NOT_AVAILABLE_FOR_COACH' };
+        const code = err.code || sqlCodes[err.number];
+        if (code === 'INSUFFICIENT_WALLET_BALANCE') return res.status(402).json({ success: false, code, message: 'Your wallet does not have enough funds to book this session.' });
+        if (code === 'PROGRAM_NOT_FOUND') return res.status(404).json({ success: false, code, message: 'Training program was not found.' });
+        if (code && code !== 'SERVER_ERROR') {
+            return res.status(409).json({ success: false, code, message: err.message || 'This session could not be booked. Check the selected court and time.' });
         }
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
     }
@@ -249,6 +276,24 @@ export async function requestCoachWithdrawal(req, res) {
             return res.status(400).json({ success: false, code: 'INSUFFICIENT_BALANCE', message: 'Cannot withdraw an amount greater than available balance.' });
         }
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
+    }
+}
+
+// POST /api/coach/wallet/topup
+export async function topUpCoachWallet(req, res) {
+    const coachId = req.user.userId || req.user.user_id;
+    const amount = Number(req.body?.amount);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 99999999.99 || Math.round(amount * 100) !== amount * 100) {
+        return res.status(400).json({ success: false, code: 'INVALID_AMOUNT', message: 'Enter a positive amount with no more than two decimal places.' });
+    }
+    try {
+        const topup = await topUpCoachWalletInDb(coachId, amount);
+        return res.status(201).json({ success: true, topup });
+    } catch (err) {
+        console.error('topUpCoachWallet error:', err);
+        if (err.number === 51021) return res.status(404).json({ success: false, code: 'COACH_NOT_FOUND', message: 'Coach wallet was not found.' });
+        if (err.number === 51020) return res.status(400).json({ success: false, code: 'INVALID_AMOUNT', message: 'Enter a valid positive amount.' });
+        return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Could not add money to your wallet.' });
     }
 }
 

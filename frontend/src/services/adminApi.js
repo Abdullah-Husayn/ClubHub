@@ -68,6 +68,19 @@ export async function adjustAdminWallet({ amount, action, note }) {
     return handleResponse(res);
 }
 
+export async function fetchAdminWalletUsers(search = "") {
+    const params = new URLSearchParams();
+    if (search.trim()) params.set("search", search.trim());
+    const res = await fetch(`${API_BASE_URL}/wallet/admin/users?${params}`, { headers: getAuthHeaders() });
+    const data = await handleResponse(res);
+    return data.users || [];
+}
+
+export async function creditUserWallet({ userId, amount, note }) {
+    const res = await fetch(`${API_BASE_URL}/wallet/admin/credit`, { method: "POST", headers: getAuthHeaders(), body: JSON.stringify({ userId, amount, note }) });
+    return handleResponse(res);
+}
+
 export async function editAdminWalletTransaction(transactionId, { amount, note }) {
     const res = await fetch(`${API_BASE_URL}/wallet/admin/history/${transactionId}`, {
         method: "PATCH",

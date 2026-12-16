@@ -4,6 +4,7 @@ import {
     getCoachProfile,
     updateCoachProfile,
     getCoachCourts,
+    getCoachCourtSlots,
     getCoachPrograms,
     createCoachProgram,
     addCoachSession,
@@ -15,6 +16,7 @@ import {
     getCoachRatings,
     getCoachWallet,
     requestCoachWithdrawal,
+    topUpCoachWallet,
     getCoachNotifications,
     markAllCoachNotificationsRead,
     markCoachNotificationRead,
@@ -33,6 +35,7 @@ router.put('/profile', updateCoachProfile);
 
 // 2. Courts & Availability
 router.get('/courts', getCoachCourts);
+router.get('/courts/:courtId/slots', getCoachCourtSlots);
 
 // 3. Programs & Sessions
 router.get('/programs', getCoachPrograms);
@@ -49,6 +52,7 @@ router.get('/ratings', getCoachRatings);
 
 // 5. Wallet & Withdrawals
 router.get('/wallet', getCoachWallet);
+router.post('/wallet/topup', topUpCoachWallet);
 router.post('/wallet/withdraw', requestCoachWithdrawal);
 
 // 6. Notifications

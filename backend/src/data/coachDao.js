@@ -1,4 +1,5 @@
 import { getDbPool, sql } from '../config/db.js';
+import { getCourtSlotsFromDb } from './courtSlotDao.js';
 
 /**
  * ============================================================================
@@ -216,14 +217,14 @@ export async function getCoachProgramsFromDb(coachId) {
             court: sess.court_name,
             date: sess.session_date,
             startTime: sess.start_time,
-            endTime: sess.end_time,
+            endTime: String(sess.end_time).startsWith('23:59:59') ? '24:00' : sess.end_time,
             status: sess.status,
         });
     }
 
     return programs.map((p) => {
         const progSessions = sessionsByProg[p.program_id] || [];
-        const firstCourt = progSessions[0]?.court || 'Center Court (Clay)';
+        const firstCourt = progSessions[0]?.court || '';
         return {
             id: `prog-${p.program_id}`,
             rawId: p.program_id,
@@ -402,6 +403,7 @@ export async function getAvailableCourtsForCoachFromDb(coachId, { date, startTim
             id: c.court_id,
             name: c.name,
             status: c.status,
+            pricePerHour: Number(c.price_per_hour),
             available: c.status === 'available',
         }));
     }
@@ -423,10 +425,22 @@ export async function getAvailableCourtsForCoachFromDb(coachId, { date, startTim
     return result;
 }
 
+export async function getCoachCourtSlotsFromDb(coachId, courtId, date) {
+    const courts = await getAvailableCourtsForCoachFromDb(coachId, {});
+    const court = courts.find((item) => Number(item.id) === Number(courtId));
+    if (!court) {
+        const err = new Error('Choose a court assigned to your sport.');
+        err.code = 'COURT_NOT_AVAILABLE_FOR_COACH';
+        throw err;
+    }
+    const slots = await getCourtSlotsFromDb({ courtId: Number(courtId), playDate: date, currentUserId: coachId });
+    return { court, slots };
+}
+
 /**
  * 6. Create a Training Program
  */
-export async function createTrainingProgramInDb(coachId, { title, sportId, courtId, price, capacity, startDate, endDate, status = 'pending', courtName = '' }) {
+export async function createTrainingProgramInDb(coachId, { title, sportId, price, capacity, startDate, endDate, status = 'pending' }) {
     const pool = await getDbPool();
     if (!pool) return null;
 
@@ -437,21 +451,6 @@ export async function createTrainingProgramInDb(coachId, { title, sportId, court
             .input('coach_id', sql.Int, coachId)
             .query(`SELECT sport_id FROM dbo.coach WHERE user_id = @coach_id`);
         resolvedSportId = coachSportRes.recordset[0]?.sport_id || 3;
-    }
-
-    // Resolve courtId if not passed
-    let resolvedCourtId = courtId;
-    if (!resolvedCourtId && courtName) {
-        const courtRes = await pool.request()
-            .input('court_name', sql.NVarChar(100), courtName)
-            .query(`SELECT court_id FROM dbo.court WHERE name = @court_name`);
-        resolvedCourtId = courtRes.recordset[0]?.court_id;
-    }
-    if (!resolvedCourtId) {
-        const courtRes = await pool.request()
-            .input('sport_id', sql.Int, resolvedSportId)
-            .query(`SELECT TOP 1 court_id FROM dbo.court WHERE sport_id = @sport_id ORDER BY court_id`);
-        resolvedCourtId = courtRes.recordset[0]?.court_id || 4;
     }
 
     const insertRes = await pool.request()
@@ -494,8 +493,7 @@ export async function createTrainingProgramInDb(coachId, { title, sportId, court
         startDate,
         endDate,
         status,
-        court: courtName || 'Center Court (Clay)',
-        courtId: resolvedCourtId,
+        court: '',
         sessions: [],
     };
 }
@@ -503,70 +501,51 @@ export async function createTrainingProgramInDb(coachId, { title, sportId, court
 /**
  * 7. Add a Session to a Program (Books Court & Checks Availability)
  */
-export async function addProgramSessionInDb(coachId, programId, { sessionNumber, courtId, courtName, date, startTime, endTime }) {
+export async function addProgramSessionInDb(coachId, programId, { sessionNumber, courtId, date, startTime, durationHours }) {
     const pool = await getDbPool();
     if (!pool) return null;
-
-    // Verify program belongs to coach
-    const progRes = await pool.request()
-        .input('program_id', sql.Int, programId)
+    const result = await pool.request()
         .input('coach_id', sql.Int, coachId)
-        .query(`SELECT program_id, sport_id, title FROM dbo.training_program WHERE program_id = @program_id AND coach_id = @coach_id`);
-
-    if (progRes.recordset.length === 0) {
-        const err = new Error('PROGRAM_NOT_FOUND');
-        err.code = 'PROGRAM_NOT_FOUND';
-        throw err;
-    }
-    const prog = progRes.recordset[0];
-
-    // Determine courtId
-    let resolvedCourtId = courtId;
-    if (!resolvedCourtId && courtName) {
-        const cRes = await pool.request().input('name', sql.NVarChar(100), courtName).query(`SELECT court_id, name FROM dbo.court WHERE name = @name`);
-        resolvedCourtId = cRes.recordset[0]?.court_id;
-    }
-    if (!resolvedCourtId) {
-        const cRes = await pool.request().input('sport_id', sql.Int, prog.sport_id).query(`SELECT TOP 1 court_id FROM dbo.court WHERE sport_id = @sport_id ORDER BY court_id`);
-        resolvedCourtId = cRes.recordset[0]?.court_id || 4;
-    }
-
-    // Determine sessionNumber if not given
-    let resolvedNum = sessionNumber;
-    if (!resolvedNum) {
-        const maxNumRes = await pool.request().input('program_id', sql.Int, programId).query(`SELECT ISNULL(MAX(session_number), 0) + 1 AS next_num FROM dbo.training_session WHERE program_id = @program_id`);
-        resolvedNum = maxNumRes.recordset[0].next_num;
-    }
-
-    // STRICT COURT AVAILABILITY CHECK & BOOKING
-    const availabilityCheck = await checkCourtAvailabilityInDb({
-        courtId: resolvedCourtId,
-        sessionDate: date,
-        startTime,
-        endTime,
-    });
-
-    // Book court by inserting training session
-    await pool.request()
         .input('program_id', sql.Int, programId)
-        .input('session_number', sql.Int, resolvedNum)
-        .input('court_id', sql.Int, resolvedCourtId)
+        .input('session_number', sql.Int, sessionNumber)
+        .input('court_id', sql.Int, courtId)
         .input('session_date', sql.Date, date)
-        .input('start_time', sql.VarChar(10), startTime)
-        .input('end_time', sql.VarChar(10), endTime)
-        .query(`
-            INSERT INTO dbo.training_session (program_id, session_number, court_id, session_date, start_time, end_time, status)
-            VALUES (@program_id, @session_number, @court_id, @session_date, @start_time, @end_time, 'scheduled');
-        `);
+        .input('start_time', sql.VarChar(5), startTime)
+        .input('duration_hours', sql.Int, durationHours)
+        .execute('dbo.sp_add_coach_training_session');
+
+    const row = result.recordset[0];
 
     return {
-        sessionNumber: resolvedNum,
-        courtId: resolvedCourtId,
-        court: availabilityCheck.court?.name || courtName || 'Court A',
+        sessionNumber,
+        courtId: row.court_id,
+        court: row.court_name,
         date,
-        startTime,
-        endTime,
+        startTime: row.start_time,
+        endTime: row.end_time,
+        amountCharged: Number(row.amount_charged),
+        walletBalance: Number(row.wallet_balance),
         status: 'scheduled',
+    };
+}
+
+export async function topUpCoachWalletInDb(coachId, amount) {
+    const pool = await getDbPool();
+    if (!pool) throw new Error('DATABASE_UNAVAILABLE');
+    const result = await pool.request()
+        .input('coach_id', sql.Int, coachId)
+        .input('amount', sql.Decimal(10, 2), amount)
+        .execute('dbo.sp_coach_wallet_topup');
+    const row = result.recordset[0];
+    return {
+        id: `w-${row.transaction_id || Date.now()}`,
+        amount: Number(row.amount),
+        date: new Date(row.created_at).toISOString().slice(0, 10),
+        status: 'completed',
+        type: 'topup',
+        description: row.description,
+        descriptionAr: row.description_ar,
+        newBalance: Number(row.wallet_balance),
     };
 }
 
@@ -791,7 +770,7 @@ export async function getCoachWalletDataFromDb(coachId) {
         amount: parseFloat(tx.amount),
         date: tx.tx_date,
         status: tx.status,
-        type: tx.type === 'earning' ? 'earning' : 'withdrawal',
+        type: tx.type === 'earning' ? 'earning' : tx.type === 'booking_fee' ? 'booking_fee' : tx.type === 'topup' ? 'topup' : 'withdrawal',
         description: tx.description || 'Transaction',
         descriptionAr: tx.description_ar || 'معاملة مالية',
     }));

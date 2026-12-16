@@ -67,6 +67,16 @@ export async function fetchCoachCourts(date = '', startTime = '', endTime = '') 
     return data.courts || [];
 }
 
+export async function fetchCoachCourtSlots(courtId, date) {
+    const params = new URLSearchParams({ date });
+    const res = await fetch(`${API_BASE_URL}/coach/courts/${courtId}/slots?${params}`, {
+        method: 'GET',
+        headers: getAuthHeaders(),
+    });
+    const data = await handleResponse(res);
+    return { court: data.court, slots: data.slots || [] };
+}
+
 // 3. Training Programs & Sessions
 export async function fetchCoachPrograms() {
     const res = await fetch(`${API_BASE_URL}/coach/programs`, {
@@ -168,6 +178,16 @@ export async function requestCoachWithdrawal(amount) {
     });
     const data = await handleResponse(res);
     return data.withdrawal;
+}
+
+export async function topUpCoachWallet(amount) {
+    const res = await fetch(`${API_BASE_URL}/coach/wallet/topup`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ amount }),
+    });
+    const data = await handleResponse(res);
+    return data.topup;
 }
 
 // 6. Notifications

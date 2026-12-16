@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { getDbPool } from '../../backend/src/config/db.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const sqlFiles = ['sp_create_admin.sql', 'sp_admin_list.sql', 'sp_delete_admin.sql', 'sp_admin_wallet.sql', 'sp_admin_reports.sql'];
+const sqlFiles = ['sp_create_admin.sql', 'sp_admin_list.sql', 'sp_delete_admin.sql', 'sp_admin_wallet.sql', 'sp_admin_credit_wallet.sql', 'sp_admin_reports.sql'];
 
 async function deploy() {
     const pool = await getDbPool();

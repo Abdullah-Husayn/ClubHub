@@ -785,6 +785,10 @@ html.dark .badge--amber  { background: #422006; color: #fcd34d; }
 .ch-wallet-withdraw .ch-input:focus { border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--ring-focus); }
 .ch-wallet-withdraw .ch-btn--primary { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-text); }
 .ch-wallet-withdraw .ch-btn--primary:hover { background: #166534; border-color: #166534; }
+.ch-wallet-topup { display:grid; grid-template-columns:minmax(180px,1fr) auto; align-items:end; gap:10px; padding:16px 24px 20px; border:1px solid var(--border-card); border-top:0; background:var(--bg-page); }
+.ch-wallet-topup .ch-input { background:var(--bg-input); color:var(--text-primary); border-color:var(--border-default); }
+.ch-wallet-topup .ch-wallet-hint { grid-column:1 / -1; margin:0; font-size:12px; }
+.ch-wallet-topup .ch-btn--primary { min-height:42px; }
 .ch-wallet-hint { margin: 0; color: var(--text-secondary); font-size: 13px; text-align: start; }
 .ch-wallet-demo { padding: 10px 12px; background: var(--bg-card); border: 1px solid var(--border-card); border-radius: 8px; }
 .ch-wallet-max { border: 1px solid var(--border-default); font-style: normal; white-space: nowrap; min-height: 42px; }
@@ -793,6 +797,8 @@ html.dark .badge--amber  { background: #422006; color: #fcd34d; }
 @media (max-width: 480px) {
   .ch-withdraw-row { grid-template-columns: 1fr; }
   .ch-withdraw-row .ch-btn, .ch-wallet-input-wrap { width: 100%; }
+  .ch-wallet-topup { grid-template-columns:1fr; padding:16px; }
+  .ch-wallet-topup .ch-wallet-hint { grid-column:auto; }
 }
 
 /* ── Inputs ───────────────────────────────────────────────────── */
@@ -985,6 +991,51 @@ html.dark .ch-alert--info    { background: #172554; color: #93c5fd; }
 .ch-session-block { display: flex; flex-direction: column; gap: 6px; }
 .ch-session-controls { display: flex; gap: 6px; margin-inline-start: auto; flex-wrap: wrap; }
 .ch-session-form-title { margin: 0 0 12px; font-size: 15px; color: var(--text-primary); }
+.ch-session-booking-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-bottom:12px; }
+.ch-session-booking-field { min-width:0; display:grid; align-content:start; gap:6px; color:var(--text-secondary); font-size:11px; font-weight:600; }
+.ch-session-booking-field>span,.ch-session-duration-summary>span { text-transform:uppercase; letter-spacing:.03em; }
+.ch-session-date-options { display:flex; gap:6px; overflow-x:auto; padding:1px 1px 4px; scrollbar-width:thin; }
+.ch-session-date-option { flex:0 0 auto; min-width:72px; display:grid; justify-items:center; gap:2px; padding:7px 9px; border:1px solid var(--border-card); border-radius:8px; background:var(--bg-card); color:var(--text-primary); font:inherit; cursor:pointer; transition:border-color .15s,background .15s,box-shadow .15s; }
+.ch-session-date-option strong { font-size:11px; white-space:nowrap; }
+.ch-session-date-option small { color:var(--text-secondary); font-size:9px; }
+.ch-session-date-option:hover { border-color:#818cf8; }
+.ch-session-date-option.is-selected { border-color:#4f6bff; background:color-mix(in srgb,#4f6bff 13%,var(--bg-card)); box-shadow:0 0 0 2px color-mix(in srgb,#4f6bff 18%,transparent); }
+.ch-session-date-option:focus-visible { outline:2px solid #818cf8; outline-offset:2px; }
+.ch-session-booking-value { min-height:42px; display:flex; align-items:center; padding:10px 12px; border:1px solid var(--border-card); border-radius:8px; background:var(--bg-card); color:var(--text-primary); font-size:13px; font-weight:650; font-variant-numeric:tabular-nums; }
+.ch-session-duration-summary { min-height:68px; display:grid; align-content:center; gap:4px; padding:10px 12px; border:1px solid var(--border-card); border-radius:9px; background:var(--bg-card); }
+.ch-session-duration-summary>span { color:var(--text-secondary); font-size:10px; }
+.ch-session-duration-summary>strong { color:#16a34a; font-size:14px; }
+.ch-session-duration-summary>small { color:var(--text-secondary); font-size:10px; line-height:1.4; }
+.ch-session-slot-picker { display:grid; gap:10px; margin:12px 0; }
+.ch-session-slot-legend { display:flex; flex-wrap:wrap; gap:8px 14px; color:var(--text-secondary); font-size:11px; }
+.ch-session-slot-legend span { display:inline-flex; align-items:center; gap:6px; }
+.ch-slot-dot { width:8px; height:8px; border-radius:50%; background:#64748b; }
+.ch-slot-dot--available { background:#22c55e; }
+.ch-slot-dot--booked { background:#ef4444; }
+.ch-slot-dot--maintenance { background:#eab308; }
+.ch-slot-dot--training { background:#3b82f6; }
+.ch-slot-dot--match { background:#8b5cf6; }
+.ch-session-slot-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.ch-session-slot { position:relative; min-width:0; min-height:66px; display:grid; align-content:center; gap:7px; padding:10px; border:1px solid color-mix(in srgb,var(--slot-color) 38%,var(--border-card)); border-inline-start:3px solid var(--slot-color); border-radius:9px; background:color-mix(in srgb,var(--slot-color) 9%,var(--bg-card)); color:var(--text-primary); font:inherit; text-align:start; }
+.ch-session-slot strong { font-size:12px; white-space:nowrap; }
+.ch-session-slot span { color:var(--slot-color); font-size:11px; }
+.ch-session-slot--available { --slot-color:#16a34a; cursor:pointer; }
+.ch-session-slot--booked { --slot-color:#dc2626; }
+.ch-session-slot--maintenance { --slot-color:#ca8a04; }
+.ch-session-slot--training { --slot-color:#2563eb; }
+.ch-session-slot--match { --slot-color:#7c3aed; }
+.ch-session-slot--past,.ch-session-slot--unavailable { --slot-color:#64748b; opacity:.6; }
+.ch-session-slot:disabled { cursor:not-allowed; }
+.ch-session-slot:not(:disabled):hover { transform:translateY(-1px); box-shadow:0 5px 14px #0002; }
+.ch-session-slot.is-selected { padding-block-start:23px; border:2px solid #4ade80; border-inline-start-width:4px; background:linear-gradient(145deg,#14532d 0%,color-mix(in srgb,#16a34a 30%,var(--bg-card)) 100%); box-shadow:0 0 0 2px #22c55e55,0 0 18px #22c55e38; }
+.ch-session-slot.is-selected::after { content:"✓"; position:absolute; inset-block-start:5px; inset-inline-end:7px; width:16px; height:16px; display:grid; place-items:center; border-radius:50%; background:#4ade80; color:#052e16; font-size:11px; font-weight:900; }
+.ch-session-slot.is-selected strong { color:#f0fdf4; }
+.ch-session-slot.is-selected span { color:#86efac; }
+.ch-session-cost-summary { display:grid; grid-template-columns:1fr auto; gap:8px 14px; align-items:center; margin:10px 0 14px; padding:12px; border:1px solid var(--border-card); border-radius:9px; background:var(--bg-card); color:var(--text-secondary); font-size:12px; }
+.ch-session-cost-summary strong { color:var(--text-primary); }
+.ch-session-cost-summary small { grid-column:1/-1; }
+@media(max-width:760px) { .ch-session-slot-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:520px) { .ch-session-slot-grid,.ch-session-booking-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .ch-attendance-panel { padding: 12px; background: var(--bg-card); border: 1px solid var(--border-card); border-radius: 10px; }
 .ch-attendance-summary { margin-bottom: 8px; color: var(--text-secondary); font-size: 12px; }
 .ch-attendance-locked-note { margin: 0 0 4px; color: #92400e; font-size: 11px; }
