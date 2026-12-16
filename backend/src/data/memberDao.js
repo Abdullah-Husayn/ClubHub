@@ -119,7 +119,7 @@ export async function getMemberDashboardFromDb(memberId) {
                    CONVERT(VARCHAR(5), b.start_time, 108) AS start_time,
                    CONVERT(VARCHAR(5), b.end_time, 108) AS end_time,
                    b.duration, b.final_price, b.status,
-                   CONVERT(VARCHAR(19), b.created_at, 126) AS created_at,
+                   CONVERT(VARCHAR(19), b.booked_at, 126) AS created_at,
                    bc.cancelled_at
             FROM dbo.[booking] b
             JOIN dbo.[court] c ON b.court_id = c.court_id
