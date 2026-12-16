@@ -5,7 +5,6 @@ import { getDbPool } from '../../backend/src/config/db.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const files = [
-    '../schema/007_slot_holds_and_booking_updates.sql',
     '../schema/008_teams_tournaments_referee_updates.sql',
     '../schema/008_team_lifecycle.sql',
     '../schema/009_team_join_requests.sql',
@@ -48,7 +47,17 @@ async function deploy() {
                 }
             }
         }
-        console.log('Tournament and team lifecycle database updates deployed.');
+        const workspace = await pool.request().execute('dbo.sp_admin_get_tournament_data');
+        if (!workspace.recordsets || workspace.recordsets.length < 4) {
+            throw new Error('Tournament workspace verification failed: expected four data sets.');
+        }
+        console.log(JSON.stringify({
+            message: 'Tournament and team lifecycle database updates deployed and verified.',
+            tournaments: workspace.recordsets[0].length,
+            teams: workspace.recordsets[1].length,
+            matches: workspace.recordsets[2].length,
+            referees: workspace.recordsets[3].length,
+        }));
     } finally {
         await pool.close();
     }
