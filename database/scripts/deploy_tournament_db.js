@@ -17,6 +17,7 @@ const files = [
     '../schema/017_match_result_outcomes.sql',
     '../schema/018_remove_team_creator_column.sql',
     '../procedures/sp_team_lifecycle.sql',
+    '../procedures/sp_team_join.sql',
     '../procedures/sp_team_list_for_member.sql',
     '../procedures/sp_team_join_requests.sql',
     '../procedures/sp_admin_tournament_management.sql',
