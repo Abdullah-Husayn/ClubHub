@@ -57,6 +57,13 @@ async function run() {
         await executeSqlFile(pool, 'schema/008_teams_tournaments_referee_updates.sql');
         await executeSqlFile(pool, 'schema/008_team_lifecycle.sql');
         await executeSqlFile(pool, 'schema/009_team_join_requests.sql');
+        await executeSqlFile(pool, 'schema/011_wallet_transactions.sql');
+        await executeSqlFile(pool, 'schema/012_tournament_scoped_teams.sql');
+        await executeSqlFile(pool, 'schema/013_tournament_team_size.sql');
+        await executeSqlFile(pool, 'schema/014_tournament_wallet_fee.sql');
+        await executeSqlFile(pool, 'schema/015_tournament_winner_archive.sql');
+        await executeSqlFile(pool, 'schema/016_tournament_owned_teams.sql');
+        await executeSqlFile(pool, 'schema/017_match_result_outcomes.sql');
 
         // 2. Run booking, team, tournament, and referee procedures
         await executeSqlFile(pool, 'procedures/sp_team_lifecycle.sql');
@@ -72,11 +79,13 @@ async function run() {
         await executeSqlFile(pool, 'procedures/sp_team_join.sql');
         await executeSqlFile(pool, 'procedures/sp_team_list_for_member.sql');
         await executeSqlFile(pool, 'procedures/sp_team_join_requests.sql');
+        await executeSqlFile(pool, 'procedures/sp_admin_tournament_management.sql');
         await executeSqlFile(pool, 'procedures/sp_tournament_create.sql');
         await executeSqlFile(pool, 'procedures/sp_tournament_get.sql');
         await executeSqlFile(pool, 'procedures/sp_tournament_list.sql');
         await executeSqlFile(pool, 'procedures/sp_tournament_matches_and_admin.sql');
         await executeSqlFile(pool, 'procedures/sp_tournament_register_team.sql');
+        await executeSqlFile(pool, 'procedures/sp_tournament_team_membership.sql');
         await executeSqlFile(pool, 'procedures/sp_referee_ops.sql');
 
         console.log('\n🎉 All database schema updates and stored procedures deployed successfully!');

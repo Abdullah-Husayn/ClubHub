@@ -324,8 +324,14 @@ IF OBJECT_ID('dbo.[team]', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.[team] (
         team_id INT IDENTITY(1,1) PRIMARY KEY,
-        name NVARCHAR(100) NOT NULL UNIQUE,
-        created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+        tournament_id INT NOT NULL,
+        name NVARCHAR(100) NOT NULL,
+        head_member_id INT NOT NULL,
+        amount_paid DECIMAL(10,2) NOT NULL DEFAULT 0.00 CONSTRAINT CK_Team_AmountPaid CHECK (amount_paid >= 0),
+        created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        registered_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        CONSTRAINT UQ_Team_Tournament_Name UNIQUE (tournament_id, name),
+        CONSTRAINT FK_Team_HeadMember FOREIGN KEY (head_member_id) REFERENCES dbo.[member](user_id)
     );
 END
 GO
@@ -364,27 +370,14 @@ BEGIN
             CHECK (status IN ('upcoming', 'in_progress', 'completed', 'cancelled')),
         CONSTRAINT FK_Tournament_Sport FOREIGN KEY (sport_id) 
             REFERENCES dbo.sport(sport_id),
-        CONSTRAINT FK_Tournament_Winner FOREIGN KEY (winner_team_id) 
-            REFERENCES dbo.[team](team_id) ON DELETE SET NULL,
         CONSTRAINT CK_Tournament_Dates CHECK (end_date >= start_date)
     );
 END
 GO
 
--- 19. [tournament_team] (Relationship: Register In)
-IF OBJECT_ID('dbo.[tournament_team]', 'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.[tournament_team] (
-        tournament_id INT NOT NULL,
-        team_id INT NOT NULL,
-        registered_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-        CONSTRAINT PK_TournamentTeam PRIMARY KEY (tournament_id, team_id),
-        CONSTRAINT FK_TT_Tournament FOREIGN KEY (tournament_id) 
-            REFERENCES dbo.[tournament](tournament_id) ON DELETE CASCADE,
-        CONSTRAINT FK_TT_Team FOREIGN KEY (team_id) 
-            REFERENCES dbo.[team](team_id) ON DELETE NO ACTION
-    );
-END
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_Team_Tournament')
+    ALTER TABLE dbo.[team] ADD CONSTRAINT FK_Team_Tournament
+        FOREIGN KEY (tournament_id) REFERENCES dbo.[tournament](tournament_id) ON DELETE CASCADE;
 GO
 
 -- 20. [match]

@@ -2,7 +2,6 @@ import express from 'express';
 import { authenticateToken, requireMember } from '../../middleware/authMiddleware.js';
 import {
     allTeams,
-    createTeam,
     createTournamentScopedTeam,
     decideTeamJoinRequest,
     joinTeam,
@@ -24,7 +23,6 @@ router.patch('/:teamId/join-requests/:requestId', requireMember, decideTeamJoinR
 router.post('/tournaments/:tournamentId/teams', requireMember, createTournamentScopedTeam);
 router.post('/tournaments/:tournamentId/teams/:teamId/join', requireMember, requestJoinTournamentTeam);
 router.get('/:teamId', teamDetail);
-router.post('/', requireMember, createTeam);
 router.post('/:teamId/members', requireMember, joinTeam);
 router.delete('/:teamId/members/me', requireMember, leaveTeam);
 router.delete('/:teamId/members/:memberId', requireMember, removeTeamMember);

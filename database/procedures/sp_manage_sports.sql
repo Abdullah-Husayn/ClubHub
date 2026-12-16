@@ -39,14 +39,11 @@ BEGIN
         JOIN dbo.[court] c ON m.court_id = c.court_id
         WHERE c.sport_id = @sport_id;
 
-        DELETE FROM dbo.[match]
-        WHERE team1_id IN (SELECT team_id FROM dbo.[team] WHERE sport_id = @sport_id)
-           OR team2_id IN (SELECT team_id FROM dbo.[team] WHERE sport_id = @sport_id)
-           OR winner_team_id IN (SELECT team_id FROM dbo.[team] WHERE sport_id = @sport_id);
-
         -- 3. Delete tournaments and teams of this sport
+        -- Clear the winner reference first; deleting the tournament then
+        -- cascades to its teams through team.tournament_id.
+        UPDATE dbo.[tournament] SET winner_team_id = NULL WHERE sport_id = @sport_id;
         DELETE FROM dbo.[tournament] WHERE sport_id = @sport_id;
-        DELETE FROM dbo.[team] WHERE sport_id = @sport_id;
 
         -- 4. Delete training sessions on courts of this sport, then training programs of this sport
         DELETE ts

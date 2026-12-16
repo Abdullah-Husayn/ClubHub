@@ -1,7 +1,6 @@
 import express from 'express';
 import { getPendingCoaches, acceptCoach, createAdmin, deleteAdmin, getAdminNotifications, getAdminReports, getAdminTeam, markAdminNotificationsRead } from './adminController.js';
 import { authenticateToken, requireAdmin } from '../../middleware/authMiddleware.js';
-import { adminTeamRoutes } from '../teams/teamRoutes.js';
 import {
     addAdminReferee,
     createTournamentMatch,
@@ -51,6 +50,5 @@ router.post('/tournaments/:tournamentId/matches', createTournamentMatch);
 router.patch('/tournaments/matches/:matchId/result', recordTournamentMatchResult);
 router.post('/referees', addAdminReferee);
 router.patch('/referees/:refereeId/availability', updateAdminRefereeAvailability);
-router.use('/teams', adminTeamRoutes);
 
 export default router;

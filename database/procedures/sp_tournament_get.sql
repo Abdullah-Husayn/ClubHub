@@ -3,7 +3,7 @@
 -- Purpose: Get tournament details, registered teams, and scheduled/completed matches.
 -- Parameters: @tournament_id INT
 -- Tables Touched: [tournament], [sport], [team], [team_member], [user],
---                 [tournament_team], [match], [court], [referee]
+--                 [match], [court], [referee]
 -- Caller: Backend tournament API
 -- ============================================================================
 CREATE OR ALTER PROCEDURE dbo.sp_tournament_get
@@ -46,7 +46,7 @@ BEGIN
         t.winner_team_id,
         COALESCE(w.name,t.winner_team_name_snapshot) AS winner_team_name,
         t.status,
-        (SELECT COUNT(*) FROM dbo.[tournament_team] tt WHERE tt.tournament_id = t.tournament_id) AS registered_teams
+        (SELECT COUNT(*) FROM dbo.[team] tm WHERE tm.tournament_id = t.tournament_id) AS registered_teams
     FROM dbo.[tournament] t
     JOIN dbo.sport s ON s.sport_id = t.sport_id
     LEFT JOIN dbo.[team] w ON w.team_id = t.winner_team_id
@@ -56,20 +56,17 @@ BEGIN
     SELECT
         tm.team_id,
         tm.name AS team_name,
-        tm.created_by_member_id,
         tm.tournament_id,
-        tm.max_members,
-        tm.status AS team_status,
-        ISNULL(LTRIM(RTRIM(CONCAT(u.first_name, N' ', u.last_name))), N'Club Seeded') AS leader_name,
+        tr.team_size AS max_members,
+        LTRIM(RTRIM(CONCAT(u.first_name, N' ', u.last_name))) AS leader_name,
         (SELECT COUNT(*) FROM dbo.[team_member] mem WHERE mem.team_id = tm.team_id) AS member_count,
-        tt.registered_at,
-        tt.amount_paid,
-        CONVERT(BIT, CASE WHEN tt.team_id IS NULL THEN 0 ELSE 1 END) AS is_registered
+        tm.registered_at,
+        tm.amount_paid,
+        CONVERT(BIT, 1) AS is_registered
     FROM dbo.[team] tm
-    LEFT JOIN dbo.[tournament_team] tt
-      ON tt.team_id = tm.team_id AND tt.tournament_id = @tournament_id
-    LEFT JOIN dbo.[user] u ON u.user_id = COALESCE(tm.head_member_id, tm.created_by_member_id)
-    WHERE tm.tournament_id = @tournament_id OR tt.tournament_id = @tournament_id
+    JOIN dbo.[tournament] tr ON tr.tournament_id=tm.tournament_id
+    LEFT JOIN dbo.[user] u ON u.user_id = tm.head_member_id
+    WHERE tm.tournament_id = @tournament_id
     ORDER BY tm.name ASC;
 
     -- 3. Tournament Matches
@@ -87,6 +84,7 @@ BEGIN
         m.team2_id,
         t2.name AS team2_name,
         m.winner_team_id,
+        m.is_tie,
         tw.name AS winner_team_name,
         m.court_id,
         c.name AS court_name,

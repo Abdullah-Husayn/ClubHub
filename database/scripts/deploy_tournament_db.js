@@ -5,6 +5,8 @@ import { getDbPool } from '../../backend/src/config/db.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const files = [
+    '../schema/007_slot_holds_and_booking_updates.sql',
+    '../schema/008_teams_tournaments_referee_updates.sql',
     '../schema/008_team_lifecycle.sql',
     '../schema/009_team_join_requests.sql',
     '../schema/011_wallet_transactions.sql',
@@ -12,6 +14,9 @@ const files = [
     '../schema/013_tournament_team_size.sql',
     '../schema/014_tournament_wallet_fee.sql',
     '../schema/015_tournament_winner_archive.sql',
+    '../schema/016_tournament_owned_teams.sql',
+    '../schema/017_match_result_outcomes.sql',
+    '../schema/018_remove_team_creator_column.sql',
     '../procedures/sp_team_lifecycle.sql',
     '../procedures/sp_team_list_for_member.sql',
     '../procedures/sp_team_join_requests.sql',

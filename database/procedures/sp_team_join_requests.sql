@@ -16,7 +16,7 @@ BEGIN
 
     IF NOT EXISTS (
         SELECT 1 FROM dbo.[team]
-        WHERE team_id = @team_id AND created_by_member_id = @leader_member_id
+        WHERE team_id = @team_id AND head_member_id = @leader_member_id
     )
         THROW 51216, 'TEAM_LEADER_REQUIRED', 1;
 
@@ -52,7 +52,7 @@ BEGIN
 
     IF NOT EXISTS (
         SELECT 1 FROM dbo.[team]
-        WHERE team_id = @team_id AND created_by_member_id = @leader_member_id
+        WHERE team_id = @team_id AND head_member_id = @leader_member_id
     )
         THROW 51216, 'TEAM_LEADER_REQUIRED', 1;
 
@@ -72,8 +72,9 @@ BEGIN
                 THROW 51212, 'ALREADY_TEAM_MEMBER', 1;
 
             DECLARE @target_tournament_id INT, @team_capacity INT, @tournament_status VARCHAR(20);
-            SELECT @target_tournament_id = tournament_id, @team_capacity = max_members
-            FROM dbo.[team] WITH (UPDLOCK, HOLDLOCK) WHERE team_id = @team_id;
+            SELECT @target_tournament_id = t.tournament_id, @team_capacity = tr.team_size
+            FROM dbo.[team] t WITH (UPDLOCK, HOLDLOCK)
+            JOIN dbo.tournament tr ON tr.tournament_id=t.tournament_id WHERE t.team_id = @team_id;
 
             IF (SELECT COUNT(*) FROM dbo.[team_member] WHERE team_id = @team_id) >= @team_capacity
                 THROW 51221, 'TEAM_CAPACITY_FULL', 1;
@@ -97,12 +98,9 @@ BEGIN
                 FROM dbo.team_member tm WITH (UPDLOCK, HOLDLOCK)
                 JOIN dbo.[team] current_team ON current_team.team_id = tm.team_id
                 JOIN dbo.[team] target_team ON target_team.team_id = @team_id
-                WHERE tm.member_id = @member_id
-                  AND (
-                      (target_team.tournament_id IS NOT NULL AND current_team.tournament_id = target_team.tournament_id)
-                      OR (target_team.tournament_id IS NULL AND current_team.tournament_id IS NULL
-                          AND target_team.sport_id IS NOT NULL AND current_team.sport_id = target_team.sport_id)
-                  )
+                JOIN dbo.tournament current_tournament ON current_tournament.tournament_id=current_team.tournament_id
+                JOIN dbo.tournament target_tournament ON target_tournament.tournament_id=target_team.tournament_id
+                WHERE tm.member_id = @member_id AND current_tournament.sport_id=target_tournament.sport_id
             )
                 THROW 51220, 'SPORT_TEAM_MEMBERSHIP_EXISTS', 1;
 

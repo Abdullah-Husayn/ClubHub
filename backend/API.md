@@ -72,12 +72,11 @@ Member team routes require a `member` bearer token and use `teamDao` plus `datab
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/teams` | Load team directory, member teams, join requests, and upcoming tournaments |
-| POST | `/api/teams` | Create a team pending admin approval |
-| POST | `/api/teams/:teamId/join` | Request to join an approved team |
-| DELETE | `/api/teams/:teamId/members/me` | Leave a team; leaving as leader deletes the team unless match history prevents it |
+| POST | `/api/teams/:teamId/join` | Request to join a tournament-owned team |
+| DELETE | `/api/teams/:teamId/members/me` | Leave a team; a leader cannot delete a team already used in a match |
 | POST | `/api/teams/join-requests/:requestId/decision` | Team head approves or declines a join request |
-| POST | `/api/member/tournaments/:tournamentId/teams` | Team head enters a full, approved team into a tournament |
+| POST | `/api/teams/tournaments/:tournamentId/teams` | Create a tournament-owned team and pay the entry fee |
 
-To apply the additive team lifecycle migration and tournament procedures to the configured database, run `npm run deploy-tournament-db` from `backend/` after checking `backend/.env` points at the intended database.
+To migrate tournament registrations into `team.tournament_id` and deploy the team and tournament procedures, run `npm run deploy-tournament-db` from `backend/` after checking `backend/.env` points at the intended database. The migration stops if teams are unassigned or registered to multiple tournaments so those rows can be reviewed first.
 
 To deploy maintenance procedures, including active deadline and early return actions, run `npm run deploy-maintenance-db` from `backend/`.
