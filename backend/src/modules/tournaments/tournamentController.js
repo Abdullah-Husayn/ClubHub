@@ -397,7 +397,7 @@ export async function joinTeam(req, res) {
             ALREADY_TEAM_MEMBER: [409, 'ALREADY_TEAM_MEMBER', 'You already belong to this team.'],
             JOIN_REQUEST_PENDING: [409, 'JOIN_REQUEST_PENDING', 'Your request to join this team is already waiting for the leader.'],
             MEMBER_NOT_FOUND: [403, 'MEMBER_NOT_FOUND', 'Only member accounts can join teams.'],
-            SPORT_TEAM_MEMBERSHIP_EXISTS: [409, 'SPORT_TEAM_MEMBERSHIP_EXISTS', 'Leave your current team in this sport before joining another one.'],
+            MEMBER_ALREADY_ON_TOURNAMENT_TEAM: [409, 'MEMBER_ALREADY_ON_TOURNAMENT_TEAM', 'You already belong to a team in this tournament.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         console.error('Team join failed:', error.message);
@@ -448,7 +448,7 @@ export async function decideTeamJoinRequest(req, res) {
             TEAM_LEADER_REQUIRED: [403, 'TEAM_LEADER_REQUIRED', 'Only this team’s leader can review join requests.'],
             JOIN_REQUEST_NOT_PENDING: [409, 'JOIN_REQUEST_NOT_PENDING', 'This join request has already been reviewed.'],
             ALREADY_TEAM_MEMBER: [409, 'ALREADY_TEAM_MEMBER', 'This member already belongs to the team.'],
-            SPORT_TEAM_MEMBERSHIP_EXISTS: [409, 'SPORT_TEAM_MEMBERSHIP_EXISTS', 'This member already belongs to a team in this sport.'],
+            MEMBER_ALREADY_ON_TOURNAMENT_TEAM: [409, 'MEMBER_ALREADY_ON_TOURNAMENT_TEAM', 'This member already belongs to a team in this tournament.'],
             TEAM_CAPACITY_FULL: [409, 'TEAM_CAPACITY_FULL', 'This team has reached its member limit.'],
             TOURNAMENT_CLOSED: [409, 'TOURNAMENT_CLOSED', 'This tournament is no longer accepting team changes.'],
         });
