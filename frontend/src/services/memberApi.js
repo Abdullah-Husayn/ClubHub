@@ -23,7 +23,7 @@ function getAuthHeaders() {
 async function handleResponse(response) {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-        const error = new Error(data.message || 'API_ERROR');
+        const error = new Error(response.status >= 500 ? 'Something went wrong. Please try again in a moment.' : (data.message || 'The request could not be completed.'));
         error.code = data.code || 'API_ERROR';
         error.status = response.status;
         throw error;

@@ -26,7 +26,7 @@ const COPY = {
             passwordRequired: "Enter your password",
             invalidCredentials: "Invalid email/username or password",
             accountPending: "Your coach account is pending admin approval. You'll receive access once activated.",
-            networkError: "Can't reach ClubHub. Start the backend server and try again.",
+            networkError: "We couldn’t connect right now. Check your internet connection and try again.",
             serverError: "ClubHub couldn't complete the login. Please try again.",
         },
         loggedInBadge: "Authenticated",
