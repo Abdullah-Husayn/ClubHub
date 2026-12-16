@@ -15,6 +15,7 @@ import {
     getCoachRatings,
     getCoachWallet,
     requestCoachWithdrawal,
+    topUpCoachWallet,
     getCoachNotifications,
     markAllCoachNotificationsRead,
     markCoachNotificationRead,
@@ -49,6 +50,7 @@ router.get('/ratings', getCoachRatings);
 
 // 5. Wallet & Withdrawals
 router.get('/wallet', getCoachWallet);
+router.post('/wallet/topup', topUpCoachWallet);
 router.post('/wallet/withdraw', requestCoachWithdrawal);
 
 // 6. Notifications

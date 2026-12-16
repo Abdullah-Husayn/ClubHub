@@ -7,6 +7,7 @@ import DashboardSidebar from "../../components/DashboardSidebar";
 import DashboardWelcome from "../../components/DashboardWelcome";
 import RatingStars from "../../components/RatingStars";
 import SharedNotificationCenter from "../../components/SharedNotificationCenter";
+import { walletTransactionText } from "../../utils/walletTransactionText";
 import { useConfirm } from "../../components/ConfirmProvider";
 import MemberTeamsTournaments from "./MemberTeamsTournaments";
 import {
@@ -1500,9 +1501,7 @@ export default function MemberDashboard({
                                     </span>
                                     <span>
                                         <strong>
-                                            {lang === "ar"
-                                                ? transaction.descriptionAr || transaction.description
-                                                : transaction.description}
+                                            {walletTransactionText(transaction.type, transaction.description, lang)}
                                         </strong>
                                         <small>
                                             {dateLabel(transaction.date, lang)}

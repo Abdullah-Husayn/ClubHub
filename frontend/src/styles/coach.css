@@ -308,7 +308,14 @@ html.dark .ch-logout-btn:hover { background: #2d1515; }
   padding: 36px 28px 72px;
   animation: ch-slide-up 0.28s cubic-bezier(0.4,0,0.2,1);
 }
+.ch-section--notifications {
+  width: 100%;
+  max-width: 1450px;
+  box-sizing: border-box;
+  padding: 34px clamp(22px, 4vw, 60px) 20px;
+}
 @media (max-width: 600px) { .ch-section { padding: 20px 16px 56px; } }
+@media (max-width: 760px) { .ch-section--notifications { padding: 24px 18px 18px; } }
 
 @keyframes ch-slide-up {
   from { opacity: 0; transform: translateY(14px); }

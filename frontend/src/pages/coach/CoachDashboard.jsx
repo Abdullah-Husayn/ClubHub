@@ -15,6 +15,7 @@ import {
     fetchCoachRatings,
     fetchCoachWallet,
     requestCoachWithdrawal,
+    topUpCoachWallet,
     fetchCoachNotifications,
     markAllCoachNotificationsRead,
     markCoachNotificationRead,
@@ -28,6 +29,7 @@ import DashboardWelcome from "../../components/DashboardWelcome";
 import DashboardSidebar from "../../components/DashboardSidebar";
 import SharedNotificationCenter from "../../components/SharedNotificationCenter";
 import RatingStars from "../../components/RatingStars";
+import { walletTransactionText } from "../../utils/walletTransactionText";
 
 /* ─── Available sports & courts ───────────────────────────────── */
 const COURTS_BY_SPORT = {
@@ -754,9 +756,44 @@ function RatingsSection({ ratings, lang, onRefresh, refreshing, error }) {
 /* ─── Section: Wallet ─────────────────────────────────────────── */
 function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
     const [amount, setAmount]   = useState("");
+    const [topUpAmount, setTopUpAmount] = useState("");
+    const [savingTopUp, setSavingTopUp] = useState(false);
+    const [topUpSuccess, setTopUpSuccess] = useState("");
+    const [topUpError, setTopUpError] = useState("");
+    const topUpSuccessTimer = useRef(null);
     const [success, setSuccess] = useState("");
     const [error, setError]     = useState("");
     const sortedActivity = [...(activity || [])].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    useEffect(() => () => clearTimeout(topUpSuccessTimer.current), []);
+
+    const handleTopUp = async (e) => {
+        e.preventDefault();
+        const val = Number(topUpAmount);
+        if (!Number.isFinite(val) || val <= 0 || Math.abs(val * 100 - Math.round(val * 100)) > 1e-7) {
+            setTopUpError(t(lang, "Enter an amount greater than zero, with up to two decimal places.", "أدخل مبلغًا أكبر من صفر وبحد أقصى منزلتين عشريتين."));
+            setTopUpSuccess("");
+            return;
+        }
+        setSavingTopUp(true);
+        setTopUpError("");
+        clearTimeout(topUpSuccessTimer.current);
+        setTopUpSuccess("");
+        try {
+            const tx = await topUpCoachWallet(val);
+            setBalance(typeof tx?.newBalance === "number" ? tx.newBalance : Math.round((balance + val) * 100) / 100);
+            setActivity((prev) => [tx, ...prev]);
+            setTopUpAmount("");
+            setTopUpSuccess(t(lang, `${fmtMoney(val)} was added to your wallet.`, `تمت إضافة ${fmtMoney(val)} إلى محفظتك.`));
+            topUpSuccessTimer.current = setTimeout(() => setTopUpSuccess(""), 10000);
+        } catch (err) {
+            setTopUpError(err.code === "INVALID_AMOUNT"
+                ? t(lang, "Enter an amount greater than zero, with up to two decimal places.", "أدخل مبلغًا أكبر من صفر وبحد أقصى منزلتين عشريتين.")
+                : err.message || t(lang, "Wallet top-up failed.", "تعذر شحن المحفظة."));
+        } finally {
+            setSavingTopUp(false);
+        }
+    };
 
     const handleWithdraw = async (e) => {
         e.preventDefault();
@@ -802,6 +839,16 @@ function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
                     <p className="ch-wallet-label">{t(lang, "Available Balance", "الرصيد المتاح")}</p>
                     <p className="ch-wallet-amount" dir="ltr">{fmtMoney(balance)}</p>
                 </div>
+                <form className="ch-wallet-withdraw" onSubmit={handleTopUp}>
+                    <h3 className="ch-card-title" style={{ margin: 0 }}>{t(lang, "Add money to wallet", "إضافة أموال إلى المحفظة")}</h3>
+                    {topUpSuccess && <div className="ch-alert ch-alert--success" role="status"><span><DashboardIcon name="check" /></span> {topUpSuccess}</div>}
+                    {topUpError && <div className="ch-alert ch-alert--error" role="alert"><span><DashboardIcon name="close" /></span> {topUpError}</div>}
+                    <div className="ch-withdraw-row">
+                        <label className="ch-wallet-input-wrap"><span>{t(lang, "Amount (EGP)", "المبلغ (ج.م)")}</span><input className="ch-input" type="number" min="0.01" step="0.01" required placeholder="0.00" dir="ltr" value={topUpAmount} onChange={(e) => { setTopUpAmount(e.target.value); setTopUpError(""); setTopUpSuccess(""); }} /></label>
+                        <button className="ch-btn ch-btn--primary" type="submit" disabled={savingTopUp}>{savingTopUp ? t(lang, "Adding…", "جارٍ الإضافة…") : t(lang, "Add money", "إضافة أموال")}</button>
+                    </div>
+                    <p className="ch-wallet-hint">{t(lang, "Money is added directly to your ClubHub wallet balance.", "تُضاف الأموال مباشرة إلى رصيد محفظتك في كلوب هب.")}</p>
+                </form>
                 <form className="ch-wallet-withdraw" onSubmit={handleWithdraw}>
                     {success && <div className="ch-alert ch-alert--success"><span><DashboardIcon name="check" /></span> {success}</div>}
                     {error   && <div className="ch-alert ch-alert--error"><span><DashboardIcon name="close" /></span> {error}</div>}
@@ -826,9 +873,9 @@ function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
                     <tbody>
                         {sortedActivity.length === 0 ? <tr><td className="ch-td-muted" colSpan="5">{t(lang, "No wallet activity yet.", "لا توجد عمليات في المحفظة حتى الآن.")}</td></tr> : sortedActivity.map((item) => (
                             <tr key={item.id}>
-                                <td><span className={`ch-activity-type ${item.type === "earning" ? "ch-activity-type--credit" : "ch-activity-type--debit"}`}>{item.type === "earning" ? t(lang, "Earning", "إيداع أرباح") : t(lang, "Withdrawal", "سحب")}</span></td>
-                                <td>{lang === "ar" ? item.descriptionAr || item.description || t(lang, "Withdrawal request", "طلب سحب") : item.description || "Withdrawal request"}</td>
-                                <td><span className={`ch-td-money ${item.type === "earning" ? "ch-amount-credit" : "ch-amount-debit"}`} dir="ltr">{item.type === "earning" ? "+" : "−"}{fmtMoney(item.amount)}</span></td>
+                                <td><span className={`ch-activity-type ${item.type === "earning" || item.type === "topup" ? "ch-activity-type--credit" : "ch-activity-type--debit"}`}>{item.type === "earning" ? t(lang, "Earning", "إيداع أرباح") : item.type === "topup" ? t(lang, "Top-up", "شحن") : t(lang, "Withdrawal", "سحب")}</span></td>
+                                <td>{walletTransactionText(item.type, item.description, lang)}</td>
+                                <td><span className={`ch-td-money ${item.type === "earning" || item.type === "topup" ? "ch-amount-credit" : "ch-amount-debit"}`} dir="ltr">{item.type === "earning" || item.type === "topup" ? "+" : "−"}{fmtMoney(item.amount)}</span></td>
                                 <td className="ch-td-muted">{fmtDate(item.date, lang)}</td>
                                 <td><span className={`ch-badge ${STATUS_CSS[item.status] || "badge--gray"}`}>{item.type === "withdrawal" && item.status === "pending" ? t(lang, "Pending", "قيد المراجعة") : statusText(item.status, lang)}</span></td>
                             </tr>
@@ -915,7 +962,13 @@ function ProfileSection({ profile, setProfile, coachName, lang }) {
 function NotificationsSection({ notifications, setNotifications, lang }) {
     const markAll = async () => { await markAllCoachNotificationsRead(); setNotifications((rows) => rows.map((item) => ({ ...item, read: true }))); };
     const markOne = async (id) => { await markCoachNotificationRead(id); setNotifications((rows) => rows.map((item) => item.id === id ? { ...item, read: true } : item)); };
-    return <SharedNotificationCenter lang={lang} items={(notifications || []).map((item) => ({ id: item.id, title: item.type, body: lang === "ar" ? item.messageAr || item.message : item.message, date: item.sentAt, read: item.read }))} onRead={markOne} onReadAll={markAll} />;
+    const titleFor = (type) => {
+        if (type === "program") return t(lang, "Program update", "تحديث البرنامج");
+        if (type === "training") return t(lang, "Training", "التدريب");
+        if (type === "wallet") return t(lang, "Wallet", "المحفظة");
+        return t(lang, "ClubHub update", "تحديث من ClubHub");
+    };
+    return <div className="ch-section ch-section--notifications"><SharedNotificationCenter lang={lang} items={(notifications || []).map((item) => ({ id: item.id, title: titleFor(item.type), body: lang === "ar" ? item.messageAr || item.message : item.message, date: item.sentAt, read: item.read }))} onRead={markOne} onReadAll={markAll} /></div>;
 }
 /* ═══ MAIN COACH DASHBOARD ══════════════════════════════════════ */
 export default function CoachDashboard({ user, onLogout, lang, onToggleLang, darkMode, onToggleDark, onUserUpdated }) {

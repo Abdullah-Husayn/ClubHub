@@ -3,6 +3,7 @@
 ## Coach Ratings
 - `POST /api/member/ratings` — member; create or update the authenticated member's rating for an accepted coach (`{ "coachId", "score": 1-5, "comment" }`).
 - `GET /api/coach/ratings` — coach; read ratings submitted by members for the authenticated coach.
+- `POST /api/coach/wallet/topup` — coach; add a positive EGP amount to the authenticated coach's wallet (`{ "amount" }`).
 
 ## Tournaments & Matches
 - `GET /api/tournaments?status=upcoming|in_progress|completed|cancelled` — public; list tournaments with sport, winner, registered team count, and match count.
