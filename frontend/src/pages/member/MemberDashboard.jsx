@@ -949,7 +949,7 @@ export default function MemberDashboard({
 
     const renderContent = () => {
         if (section === "tournaments") {
-            return <MemberTeamsTournaments mode="tournaments" lang={lang} onDataChanged={refreshDashboard} />;
+            return <MemberTeamsTournaments lang={lang} onDataChanged={refreshDashboard} />;
         }
         if (section === "notifications")
             return (

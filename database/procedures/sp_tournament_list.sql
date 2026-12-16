@@ -2,7 +2,7 @@
 -- Procedure: dbo.sp_tournament_list
 -- Purpose: List tournaments with sport name, winner team name, and team/match counts.
 -- Parameters: @status VARCHAR(20) = NULL
--- Tables Touched: [tournament], [sport], [team], [tournament_team], [match]
+-- Tables Touched: [tournament], [sport], [team], [match]
 -- Caller: Backend tournament API
 -- ============================================================================
 CREATE OR ALTER PROCEDURE dbo.sp_tournament_list
@@ -43,7 +43,7 @@ BEGIN
         t.winner_team_id,
         COALESCE(w.name,t.winner_team_name_snapshot) AS winner_team_name,
         t.status,
-        (SELECT COUNT(*) FROM dbo.[tournament_team] tt WHERE tt.tournament_id = t.tournament_id) AS registered_teams,
+        (SELECT COUNT(*) FROM dbo.[team] tm WHERE tm.tournament_id = t.tournament_id) AS registered_teams,
         (SELECT COUNT(*) FROM dbo.[match] m WHERE m.tournament_id = t.tournament_id) AS match_count
     FROM dbo.[tournament] t
     JOIN dbo.sport s ON s.sport_id = t.sport_id

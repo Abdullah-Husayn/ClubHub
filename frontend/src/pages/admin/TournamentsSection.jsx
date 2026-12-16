@@ -67,8 +67,8 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
 
     const selectedTournament = data.tournaments.find((x) => Number(x.tournament_id) === Number(matchForm.tournamentId));
     const registeredIds = selectedTournament?.registered_team_ids || [];
-    // The tournament registration table is authoritative for this list. The
-    // match scheduling procedure still checks that each team is active/full.
+    // Each team belongs directly to one tournament. Match eligibility does
+    // not depend on the roster being full.
     const registeredTeams = data.teams.filter((x) => Number(x.tournament_id) === Number(selectedTournament?.tournament_id)
         && registeredIds.map(Number).includes(Number(x.team_id)));
     const tournamentStartDate = selectedTournament?.start_date ? String(selectedTournament.start_date).slice(0, 10) : "";

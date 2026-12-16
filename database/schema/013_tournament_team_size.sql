@@ -30,8 +30,8 @@ FROM dbo.team tm
 JOIN dbo.tournament tr ON tr.tournament_id = tm.tournament_id;
 GO
 
--- Team names are unique within a tournament; members may reuse a name in a
--- different tournament. NULL tournament_id retains legacy club-team uniqueness.
+-- Team names are unique within each tournament; the same name is allowed in
+-- a different tournament.
 DECLARE @unique_name_constraint SYSNAME;
 SELECT TOP (1) @unique_name_constraint = kc.name
 FROM sys.key_constraints kc

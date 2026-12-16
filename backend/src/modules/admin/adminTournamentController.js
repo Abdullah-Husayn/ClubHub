@@ -13,6 +13,7 @@ const positiveId = value => /^\d+$/.test(String(value)) && Number(value) > 0;
 const numberOrNull = value => value === '' || value === undefined || value === null ? null : Number(value);
 const sendFailure = (res, error, message) => {
     const dbNumber = Number(error.number);
+    if (dbNumber === 51325) return res.status(400).json({ code: 'TEAM_NOT_IN_TOURNAMENT', message: 'Choose teams that belong to this tournament.' });
     const knownRule = dbNumber >= 51001 && dbNumber <= 51029;
     if ([51014, 51008, 51010].includes(dbNumber)) return res.status(404).json({ code: 'NOT_FOUND', message: error.message });
     if (knownRule) return res.status(400).json({ code: 'BUSINESS_RULE', message: error.message });

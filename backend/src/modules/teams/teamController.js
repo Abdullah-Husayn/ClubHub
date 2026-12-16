@@ -28,17 +28,6 @@ export async function getMemberTeamDashboard(req, res) {
     try { return res.json(await dao.getTeamDashboard(req.user.userId)); }
     catch (error) { return sendError(res, error); }
 }
-export async function createMemberTeam(req, res) {
-    const { name, sportId, maxMembers } = req.body;
-    if (typeof name !== 'string' || !name.trim() || name.trim().length > 100 || !idIsValid(sportId) ||
-        !Number.isInteger(Number(maxMembers)) || Number(maxMembers) < 2 || Number(maxMembers) > 50) {
-        return badInput(res, 'Enter a team name, choose a sport, and set a team size between 2 and 50.');
-    }
-    try {
-        const team = await dao.createTeam({ memberId: req.user.userId, name: name.trim(), sportId: Number(sportId), maxMembers: Number(maxMembers) });
-        return res.status(201).json({ team, message: 'Team request sent to the club admin for approval.' });
-    } catch (error) { return sendError(res, error); }
-}
 export async function requestTeamJoin(req, res) {
     if (!idIsValid(req.params.teamId)) return badInput(res, 'Choose a valid team.');
     try {
@@ -50,7 +39,8 @@ export async function decideTeamJoin(req, res) {
     const { decision } = req.body;
     if (!idIsValid(req.params.requestId) || !['approved', 'rejected'].includes(decision)) return badInput(res, 'Choose approve or reject for a valid request.');
     try {
-        const request = await dao.decideJoinRequest({ headMemberId: req.user.userId, requestId: Number(req.params.requestId), decision });
+        if (!idIsValid(req.body.teamId)) return badInput(res, 'Choose a valid team.');
+        const request = await dao.decideJoinRequest({ teamId: Number(req.body.teamId), headMemberId: req.user.userId, requestId: Number(req.params.requestId), decision });
         return res.json({ request });
     } catch (error) { return sendError(res, error); }
 }
@@ -59,24 +49,5 @@ export async function leaveMemberTeam(req, res) {
     try {
         const result = await dao.leaveTeam({ memberId: req.user.userId, teamId: Number(req.params.teamId) });
         return res.json({ result });
-    } catch (error) { return sendError(res, error); }
-}
-export async function getPendingTeams(req, res) {
-    try { const teams = await dao.getPendingTeams(); return res.json({ teams }); }
-    catch (error) { return sendError(res, error); }
-}
-export async function decideTeamApproval(req, res) {
-    const { decision } = req.body;
-    if (!idIsValid(req.params.teamId) || !['active', 'rejected'].includes(decision)) return badInput(res, 'Choose approve or reject for a valid team.');
-    try {
-        const team = await dao.decideTeam({ adminId: req.user.userId, teamId: Number(req.params.teamId), decision });
-        return res.json({ team });
-    } catch (error) { return sendError(res, error); }
-}
-export async function registerTeamForTournament(req, res) {
-    if (!idIsValid(req.params.tournamentId) || !idIsValid(req.body.teamId)) return badInput(res, 'Choose a valid tournament and team.');
-    try {
-        const registration = await dao.registerTeamForTournament({ memberId: req.user.userId, tournamentId: Number(req.params.tournamentId), teamId: Number(req.body.teamId) });
-        return res.status(201).json({ registration, message: 'Your complete team is registered for the tournament.' });
     } catch (error) { return sendError(res, error); }
 }

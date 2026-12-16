@@ -3,7 +3,7 @@
 --             dbo.sp_match_record_result
 -- Purpose: Admin tournament lifecycle, match scheduling with an explicitly
 --          selected sport-matched referee, and match result recording.
--- Tables Touched: [admin], [tournament], [tournament_team], [team], [court],
+-- Tables Touched: [admin], [tournament], [team], [court],
 --                 [court_maintenance], [booking], [training_session],
 --                 [slot_hold], [referee], [match]
 -- Caller: Backend tournament API (admin)
@@ -104,10 +104,11 @@ BEGIN
            OR (@match_date = CAST(SYSDATETIME() AS DATE) AND @start_time <= CAST(SYSDATETIME() AS TIME))
             THROW 51343, 'MATCH_DATE_IN_PAST', 1;
 
-        -- Verify both teams are registered in this tournament
-        IF NOT EXISTS (SELECT 1 FROM dbo.[tournament_team] WHERE tournament_id = @tournament_id AND team_id = @team1_id)
-           OR NOT EXISTS (SELECT 1 FROM dbo.[tournament_team] WHERE tournament_id = @tournament_id AND team_id = @team2_id)
-            THROW 51325, 'TEAM_NOT_REGISTERED', 1;
+        -- Teams belong to exactly one tournament. Roster fullness is not
+        -- required, so newly created teams can be scheduled for testing.
+        IF NOT EXISTS (SELECT 1 FROM dbo.team WHERE tournament_id=@tournament_id AND team_id=@team1_id)
+           OR NOT EXISTS (SELECT 1 FROM dbo.team WHERE tournament_id=@tournament_id AND team_id=@team2_id)
+            THROW 51325, 'TEAM_NOT_IN_TOURNAMENT', 1;
 
         -- Validate court (must exist, be available, and belong to tournament sport)
         DECLARE @c_sport_id INT;

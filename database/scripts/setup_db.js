@@ -82,6 +82,12 @@ async function setupDatabase() {
         }
 
         // Upgrade team lifecycle tables before deploying team/tournament procedures.
+        const teamTournamentCompat = fs.readFileSync(
+            path.join(__dirname, '..', 'schema', '008_teams_tournaments_referee_updates.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of teamTournamentCompat) await pool.request().batch(batch);
+
         const teamMigration = fs.readFileSync(
             path.join(__dirname, '..', 'schema', '008_team_lifecycle.sql'),
             'utf8',
@@ -109,6 +115,18 @@ async function setupDatabase() {
         const walletMigration = fs.readFileSync(path.join(__dirname, '..', 'schema', '011_wallet_transactions.sql'), 'utf8')
             .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of walletMigration) await pool.request().batch(batch);
+
+        for (const migrationFile of [
+            '012_tournament_scoped_teams.sql',
+            '013_tournament_team_size.sql',
+            '014_tournament_wallet_fee.sql',
+            '015_tournament_winner_archive.sql',
+            '016_tournament_owned_teams.sql',
+        ]) {
+            const batches = fs.readFileSync(path.join(__dirname, '..', 'schema', migrationFile), 'utf8')
+                .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+            for (const batch of batches) await pool.request().batch(batch);
+        }
 
         const membershipProcedures = fs.readFileSync(
             path.join(__dirname, '..', 'procedures', 'sp_manage_membership_plan.sql'),

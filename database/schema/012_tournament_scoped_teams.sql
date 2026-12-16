@@ -1,5 +1,5 @@
--- Tournament teams are formed for one specific tournament.
--- Nullable keeps existing club-wide teams and their tournament history intact.
+-- Every team belongs to exactly one tournament. The final relationship is
+-- enforced as NOT NULL with ON DELETE CASCADE by migration 016.
 IF COL_LENGTH('dbo.team', 'tournament_id') IS NULL
     ALTER TABLE dbo.team ADD tournament_id INT NULL;
 GO
@@ -14,7 +14,7 @@ GO
 
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
-    WHERE name = 'IX_Team_Tournament_Status' AND object_id = OBJECT_ID('dbo.team')
+    WHERE name = 'IX_Team_Tournament' AND object_id = OBJECT_ID('dbo.team')
 )
-    CREATE INDEX IX_Team_Tournament_Status ON dbo.team(tournament_id, status);
+    CREATE INDEX IX_Team_Tournament ON dbo.team(tournament_id);
 GO

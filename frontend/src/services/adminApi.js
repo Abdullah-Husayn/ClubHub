@@ -418,21 +418,6 @@ export async function fetchTournamentsData() {
     return { tournaments: data.tournaments || [], teams: data.teams || [], matches: data.matches || [], referees: data.referees || [] };
 }
 
-export async function fetchPendingTeamApprovals() {
-    const response = await fetch(`${API_BASE_URL}/admin/teams/pending`, { headers: getAuthHeaders() });
-    const data = await handleResponse(response);
-    return data.teams || [];
-}
-
-export async function decideTeamApproval(teamId, decision) {
-    const response = await fetch(`${API_BASE_URL}/admin/teams/${teamId}/decision`, {
-        method: "PATCH",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ decision }),
-    });
-    return handleResponse(response);
-}
-
 export async function createTournament(payload) {
     const body = {
         name: payload.name?.trim(),

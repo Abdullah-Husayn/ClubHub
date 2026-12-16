@@ -1,6 +1,6 @@
 /*
   Purpose: Admin tournament workspace reads and writes.
-  Tables: tournament, sport, tournament_team, team, [match], court, referee.
+  Tables: tournament, sport, team, team_member, [match], court, referee.
   Caller: backend tournamentDao only.
 */
 CREATE OR ALTER PROCEDURE dbo.sp_admin_get_tournament_data AS
@@ -14,31 +14,24 @@ BEGIN
       WHEN CAST(SYSDATETIME() AS date)<t.start_date THEN 'upcoming'
       WHEN CAST(SYSDATETIME() AS date)>t.end_date THEN 'completed'
       ELSE 'in_progress' END AS status,
-    COALESCE(STRING_AGG(CONVERT(varchar(20),tt.team_id), ','), '') AS registered_team_ids_csv
+    COALESCE(STRING_AGG(CONVERT(varchar(20),tm.team_id), ','), '') AS registered_team_ids_csv
   FROM dbo.tournament t JOIN dbo.sport s ON s.sport_id=t.sport_id
   LEFT JOIN dbo.team w ON w.team_id=t.winner_team_id
-  LEFT JOIN dbo.tournament_team tt ON tt.tournament_id=t.tournament_id
+  LEFT JOIN dbo.team tm ON tm.tournament_id=t.tournament_id
   GROUP BY t.tournament_id,t.name,t.sport_id,s.name,t.start_date,t.end_date,t.format,t.entry_fee,t.max_teams,t.team_size,t.prize,t.winner_team_id,w.name,t.winner_team_name_snapshot,t.prize_awarded,t.status
   ORDER BY t.start_date DESC;
-  SELECT tm.team_id,tm.name,team_tournaments.tournament_id,tr.name AS tournament_name,
-    tm.sport_id,s.name AS sport_name,tm.head_member_id,
-    CONCAT(u.first_name,' ',u.last_name) AS head_name,tm.max_members,tm.status,
-    CONVERT(bit,CASE WHEN registered.team_id IS NULL THEN 0 ELSE 1 END) AS is_registered,
+  SELECT tm.team_id,tm.name,tr.tournament_id,tr.name AS tournament_name,
+    tr.sport_id,s.name AS sport_name,tm.head_member_id,
+    CONCAT(u.first_name,' ',u.last_name) AS head_name,tr.team_size AS max_members,
+    CONVERT(bit,1) AS is_registered,
     COUNT(DISTINCT ttm.member_id) AS member_count
-  FROM (
-    SELECT tournament_id,team_id FROM dbo.tournament_team
-    UNION
-    SELECT tournament_id,team_id FROM dbo.team WHERE tournament_id IS NOT NULL
-  ) team_tournaments
-  JOIN dbo.team tm ON tm.team_id=team_tournaments.team_id
-  JOIN dbo.tournament tr ON tr.tournament_id=team_tournaments.tournament_id
-  LEFT JOIN dbo.tournament_team registered
-    ON registered.team_id=team_tournaments.team_id AND registered.tournament_id=team_tournaments.tournament_id
-  LEFT JOIN dbo.sport s ON s.sport_id=tm.sport_id
+  FROM dbo.team tm
+  JOIN dbo.tournament tr ON tr.tournament_id=tm.tournament_id
+  JOIN dbo.sport s ON s.sport_id=tr.sport_id
   LEFT JOIN dbo.member hm ON hm.user_id=tm.head_member_id LEFT JOIN dbo.[user] u ON u.user_id=hm.user_id
   LEFT JOIN dbo.team_member ttm ON ttm.team_id=tm.team_id
-  GROUP BY tm.team_id,tm.name,team_tournaments.tournament_id,tr.name,tm.sport_id,s.name,
-    tm.head_member_id,u.first_name,u.last_name,tm.max_members,tm.status,registered.team_id
+  GROUP BY tm.team_id,tm.name,tr.tournament_id,tr.name,tr.sport_id,s.name,
+    tm.head_member_id,u.first_name,u.last_name,tr.team_size
   ORDER BY tr.name,tm.name;
   SELECT m.match_id,m.tournament_id,m.court_id,c.name AS court_name,m.referee_id,
     CONCAT(r.first_name,' ',r.last_name) AS referee_name,m.team1_id,t1.name AS team1_name,
@@ -122,18 +115,17 @@ AS BEGIN SET NOCOUNT ON;
       WHERE tournament_id=@tournament_id;
     IF @@ROWCOUNT=0 THROW 51014,'Tournament not found.',1;
     IF @set_winner=1 AND @winner_team_id IS NOT NULL AND NOT EXISTS(
-      SELECT 1 FROM dbo.tournament_team WHERE tournament_id=@tournament_id AND team_id=@winner_team_id)
+      SELECT 1 FROM dbo.team WHERE tournament_id=@tournament_id AND team_id=@winner_team_id)
       THROW 51015,'The tournament winner must be a registered team.',1;
     IF EXISTS(SELECT 1 FROM dbo.tournament WHERE tournament_id=@tournament_id AND (end_date<start_date OR max_teams<2 OR entry_fee<0 OR prize<0))
       THROW 51001,'Invalid tournament values.',1;
-    IF EXISTS(SELECT 1 FROM dbo.tournament tr WHERE tr.tournament_id=@tournament_id AND tr.max_teams<(SELECT COUNT(*) FROM dbo.tournament_team tt WHERE tt.tournament_id=@tournament_id))
+    IF EXISTS(SELECT 1 FROM dbo.tournament tr WHERE tr.tournament_id=@tournament_id AND tr.max_teams<(SELECT COUNT(*) FROM dbo.team tm WHERE tm.tournament_id=@tournament_id))
       THROW 51001,'Team limit cannot be lower than teams already registered.',1;
     IF @set_winner=1 AND @winner_team_id IS NOT NULL AND @existing_prize_awarded=0
     BEGIN
-      SELECT @winner_team_name=t.name,@winner_leader_id=COALESCE(t.head_member_id,t.created_by_member_id)
+      SELECT @winner_team_name=t.name,@winner_leader_id=t.head_member_id
       FROM dbo.team t WITH (UPDLOCK,HOLDLOCK)
-      WHERE t.team_id=@winner_team_id
-        AND (t.tournament_id=@tournament_id OR EXISTS(SELECT 1 FROM dbo.tournament_team tt WHERE tt.tournament_id=@tournament_id AND tt.team_id=t.team_id));
+      WHERE t.team_id=@winner_team_id AND t.tournament_id=@tournament_id;
       IF @winner_leader_id IS NULL THROW 51024,'Winning team has no leader account.',1;
 
       IF @tournament_prize>0
@@ -178,20 +170,9 @@ AS BEGIN SET NOCOUNT ON;
         ) recipients;
       END;
 
-      IF EXISTS (
-        SELECT 1 FROM dbo.team scoped
-        WHERE scoped.tournament_id=@tournament_id
-          AND (EXISTS(SELECT 1 FROM dbo.tournament_team tt WHERE tt.team_id=scoped.team_id AND tt.tournament_id<>@tournament_id)
-            OR EXISTS(SELECT 1 FROM dbo.[match] m WHERE m.tournament_id<>@tournament_id AND (m.team1_id=scoped.team_id OR m.team2_id=scoped.team_id)))
-      )
-        THROW 51021,'A tournament team is also referenced by another tournament. Remove those other references first.',1;
-
       UPDATE dbo.tournament
       SET winner_team_name_snapshot=@winner_team_name,prize_awarded=1,winner_team_id=NULL,status='completed'
       WHERE tournament_id=@tournament_id;
-      DELETE dbo.[match] WHERE tournament_id=@tournament_id;
-      DELETE dbo.tournament_team WHERE tournament_id=@tournament_id;
-      DELETE dbo.team WHERE tournament_id=@tournament_id;
     END;
     COMMIT TRANSACTION;
     END TRY
@@ -218,30 +199,15 @@ BEGIN
     SELECT @tournament_name=name FROM dbo.tournament WITH(UPDLOCK,HOLDLOCK) WHERE tournament_id=@tournament_id;
 
     INSERT @team_ids(team_id)
-    SELECT team_id FROM dbo.tournament_team WHERE tournament_id=@tournament_id
-    UNION
     SELECT team_id FROM dbo.team WHERE tournament_id=@tournament_id;
 
     INSERT @refunds(team_id,leader_id,team_name,amount)
-    SELECT tt.team_id,COALESCE(t.head_member_id,t.created_by_member_id),t.name,tt.amount_paid
-    FROM dbo.tournament_team tt
-    JOIN dbo.team t ON t.team_id=tt.team_id
-    WHERE tt.tournament_id=@tournament_id AND tt.amount_paid>0;
+    SELECT t.team_id,t.head_member_id,t.name,t.amount_paid
+    FROM dbo.team t
+    WHERE t.tournament_id=@tournament_id AND t.amount_paid>0;
 
     IF EXISTS(SELECT 1 FROM @refunds WHERE leader_id IS NULL)
       THROW 51025,'A registered team has no leader account to refund.',1;
-
-    -- A tournament-scoped team should only be referenced by this tournament.
-    -- Protect unrelated registrations/matches if old or manual data violates that rule.
-    IF EXISTS (
-      SELECT 1 FROM dbo.team scoped
-      WHERE scoped.tournament_id=@tournament_id
-        AND (
-          EXISTS (SELECT 1 FROM dbo.tournament_team tt WHERE tt.team_id=scoped.team_id AND tt.tournament_id<>@tournament_id)
-          OR EXISTS (SELECT 1 FROM dbo.[match] m WHERE m.tournament_id<>@tournament_id AND (m.team1_id=scoped.team_id OR m.team2_id=scoped.team_id))
-        )
-    )
-      THROW 51021,'A tournament team is also referenced by another tournament. Remove those other references first.',1;
 
     UPDATE u SET wallet_balance=u.wallet_balance+refund_totals.total_amount
     FROM dbo.[user] u
@@ -266,11 +232,9 @@ BEGIN
       FROM dbo.team_member tm JOIN @team_ids affected ON affected.team_id=tm.team_id;
     END;
 
-    -- Remove dependent rows before the scoped teams: the team-to-tournament FK
-    -- intentionally preserves tournament teams unless this procedure deletes them.
+    -- Delete matches first; the tournament's team FK then cascades to its teams.
     DELETE FROM dbo.[match] WHERE tournament_id=@tournament_id;
-    DELETE FROM dbo.tournament_team WHERE tournament_id=@tournament_id;
-    DELETE FROM dbo.team WHERE tournament_id=@tournament_id;
+    UPDATE dbo.tournament SET winner_team_id=NULL WHERE tournament_id=@tournament_id;
     DELETE FROM dbo.tournament WHERE tournament_id=@tournament_id;
 
     COMMIT TRANSACTION;
@@ -302,21 +266,6 @@ BEGIN
 END;
 GO
 
-CREATE OR ALTER PROCEDURE dbo.sp_admin_register_tournament_team @tournament_id int,@team_id int AS
-BEGIN SET NOCOUNT ON; SET XACT_ABORT ON; BEGIN TRANSACTION;
-  IF NOT EXISTS(SELECT 1 FROM dbo.tournament WITH(UPDLOCK,HOLDLOCK) WHERE tournament_id=@tournament_id AND status='upcoming') THROW 51002,'Tournament is unavailable for registration.',1;
-  IF NOT EXISTS(SELECT 1 FROM dbo.team WHERE team_id=@team_id) THROW 51003,'Team not found.',1;
-  IF EXISTS(SELECT 1 FROM dbo.tournament_team WHERE tournament_id=@tournament_id AND team_id=@team_id) THROW 51004,'Team is already registered.',1;
-  IF (SELECT COUNT(*) FROM dbo.tournament_team WHERE tournament_id=@tournament_id)>=(SELECT max_teams FROM dbo.tournament WHERE tournament_id=@tournament_id) THROW 51005,'Tournament has reached its team limit.',1;
-  INSERT dbo.tournament_team(tournament_id,team_id) VALUES(@tournament_id,@team_id); COMMIT;
-END;
-GO
-CREATE OR ALTER PROCEDURE dbo.sp_admin_remove_tournament_team @tournament_id int,@team_id int AS
-BEGIN SET NOCOUNT ON; DELETE dbo.tournament_team WHERE tournament_id=@tournament_id AND team_id=@team_id; END;
-GO
-CREATE OR ALTER PROCEDURE dbo.sp_admin_create_team @name nvarchar(100) AS
-BEGIN SET NOCOUNT ON; INSERT dbo.team(name) VALUES(@name); SELECT team_id,name FROM dbo.team WHERE team_id=SCOPE_IDENTITY(); END;
-GO
 CREATE OR ALTER PROCEDURE dbo.sp_admin_create_tournament_match
   @admin_user_id int,@tournament_id int,@court_id int,@referee_id int,@team1_id int,@team2_id int,
   @round nvarchar(50),@match_date date,@start_time time,@end_time time

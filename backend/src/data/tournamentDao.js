@@ -169,16 +169,6 @@ export async function updateTournamentStatus({ adminUserId, tournamentId, status
     return result.recordset[0];
 }
 
-export async function registerTeam({ tournamentId, teamId, memberId }) {
-    const pool = requirePool(await getDbPool());
-    const result = await pool.request()
-        .input('tournament_id', sql.Int, tournamentId)
-        .input('team_id', sql.Int, teamId)
-        .input('member_id', sql.Int, memberId)
-        .execute('dbo.sp_tournament_register_team');
-    return result.recordset[0];
-}
-
 export async function createTournamentTeam({ tournamentId, memberId, name }) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
@@ -269,16 +259,6 @@ export async function getTeam(teamId) {
         ...result.recordsets[0][0],
         members: result.recordsets[1] || [],
     };
-}
-
-export async function createTeam({ name, sportId, memberId }) {
-    const pool = requirePool(await getDbPool());
-    const result = await pool.request()
-        .input('name', sql.NVarChar(100), name)
-        .input('sport_id', sql.Int, sportId)
-        .input('member_id', sql.Int, memberId)
-        .execute('dbo.sp_team_create');
-    return result.recordset[0];
 }
 
 export async function joinTeam({ teamId, memberId }) {
