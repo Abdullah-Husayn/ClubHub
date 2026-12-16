@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import logo from "../../assets/logo.svg";
 import AnimatedBackground from "../../components/AnimatedBackground";
+import DashboardIcon from "../../components/DashboardIcon";
+import DashboardSidebar from "../../components/DashboardSidebar";
 import MemberTeamsTournaments from "./MemberTeamsTournaments";
 import {
     fetchMemberDashboard,
@@ -15,6 +17,7 @@ import {
     markMemberNotificationRead,
 } from "../../services/memberApi";
 import "../../styles/member.css";
+import "../../styles/dashboard-shell.css";
 
 const labels = {
     en: {
@@ -512,6 +515,7 @@ export default function MemberDashboard({
     onToggleLang,
     darkMode,
     onToggleDark,
+    onUserUpdated,
 }) {
     const [section, setSection] = useState("overview");
     const [menuOpen, setMenuOpen] = useState(false);
@@ -549,7 +553,11 @@ export default function MemberDashboard({
         : data.transactions.slice(0, 5);
     const t = labels[lang] || labels.en;
     const isRtl = lang === "ar";
-    const displayName = user?.name || "ClubHub Member";
+    const displayName =
+        user?.name ||
+        `${user?.firstName || ""} ${user?.lastName || ""}`.trim() ||
+        user?.username ||
+        "ClubHub Member";
     const firstName = displayName.trim().split(/\s+/)[0];
     const nav = [
         "overview",
@@ -2037,104 +2045,64 @@ export default function MemberDashboard({
     };
 
     return (
-        <div className="member-app" dir={isRtl ? "rtl" : "ltr"}>
+        <div className="member-app dashboard-shell" dir={isRtl ? "rtl" : "ltr"} lang={lang}>
             <AnimatedBackground />
-            {menuOpen && (
-                <button
-                    className="member-sidebar-scrim"
-                    aria-label="Close navigation"
-                    onClick={() => setMenuOpen(false)}
-                />
-            )}
-            <aside
-                className={`member-sidebar ${menuOpen ? "member-sidebar--open" : ""}`}
-            >
-                <div className="member-brand">
-                    <img src={logo} alt="" />
-                    <strong>ClubHub</strong>
-                </div>
-                <div className="member-user">
-                    <span className="member-avatar">
-                        {displayName
-                            .split(" ")
-                            .map((part) => part[0])
-                            .slice(0, 2)
-                            .join("")
-                            .toUpperCase()}
-                    </span>
-                    <span>
-                        <strong>{displayName}</strong>
-                        <small>{t.member}</small>
-                    </span>
-                </div>
-                <span className="member-nav-label">
-                    {lang === "ar" ? "القائمة" : "MENU"}
-                </span>
-                <nav
-                    className="member-nav"
-                    aria-label={
-                        lang === "ar" ? "تنقل العضو" : "Member navigation"
-                    }
-                >
-                    {nav.map((item) => (
-                        <button
-                            key={item}
-                            className={`member-nav-item ${section === item ? "member-nav-item--active" : ""}`}
-                            onClick={() => {
-                                setSection(item);
-                                setMenuOpen(false);
-                            }}
-                        >
-                            <Icon name={item} />
-                            <span>{t[item]}</span>
-                            {item === "notifications" &&
-                                unreadNotificationCount > 0 && (
-                                    <span className="member-nav-badge">
-                                        {unreadNotificationCount}
-                                    </span>
-                                )}
-                        </button>
-                    ))}
-                </nav>
-                <div className="member-sidebar-bottom">
-                    <div className="member-utility-controls">
-                        <button onClick={onToggleLang}>
-                            <span>◎</span>
-                            {lang === "en" ? "العربية" : "English"}
-                        </button>
-                        <button onClick={onToggleDark}>
-                            <span>{darkMode ? "☼" : "☾"}</span>
-                            {darkMode
-                                ? lang === "ar"
-                                    ? "الوضع الفاتح"
-                                    : "Light mode"
-                                : lang === "ar"
-                                  ? "الوضع الداكن"
-                                  : "Dark mode"}
-                        </button>
-                    </div>
-                    <button className="member-logout" onClick={onLogout}>
-                        <span>↪</span>
-                        {t.signOut}
-                    </button>
-                </div>
-            </aside>
+            <DashboardSidebar
+                role="member"
+                roleLabel={t.member}
+                displayName={displayName}
+                items={nav.map((id) => ({
+                    id,
+                    label: t[id],
+                    icon: <DashboardIcon name={id} />,
+                    badge: id === "notifications" ? unreadNotificationCount : 0,
+                }))}
+                activeId={section}
+                open={menuOpen}
+                lang={lang}
+                onNavigate={setSection}
+                onToggleLang={onToggleLang}
+                darkMode={darkMode}
+                onToggleDark={onToggleDark}
+                onLogout={onLogout}
+                onClose={() => setMenuOpen(false)}
+                onUserUpdated={onUserUpdated}
+            />
             <div className="member-main-wrap">
                 <header className="member-topbar">
                     <button
+                        type="button"
                         className="member-menu-toggle"
-                        onClick={() => setMenuOpen(true)}
-                        aria-label="Open navigation"
+                        onClick={() => setMenuOpen((p) => !p)}
+                        aria-label={lang === "ar" ? "فتح القائمة" : "Open navigation"}
                     >
-                        ☰
+                        <DashboardIcon name="menu" />
                     </button>
-                    <div className="member-breadcrumb">
-                        <span>ClubHub</span>
-                        <b>/</b>
-                        <strong>{t[section]}</strong>
+                    <div className="member-brand member-topbar-brand">
+                        <img src={logo} alt="ClubHub" />
+                        <strong>ClubHub</strong>
                     </div>
                     <div className="member-topbar-actions">
                         <button
+                            type="button"
+                            className="member-header-control"
+                            onClick={onToggleLang}
+                            aria-label={lang === "en" ? "Change language to Arabic" : "Change language to English"}
+                            title={lang === "en" ? "العربية" : "English"}
+                        >
+                            <DashboardIcon name="globe" />
+                        </button>
+                        <button
+                            type="button"
+                            className="member-header-control"
+                            onClick={onToggleDark}
+                            aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+                            title={darkMode ? (lang === "ar" ? "الوضع الفاتح" : "Light mode") : (lang === "ar" ? "الوضع الداكن" : "Dark mode")}
+                        >
+                            <DashboardIcon name={darkMode ? "sun" : "moon"} />
+                        </button>
+                        <button
+                            type="button"
                             className="member-notification-button"
                             aria-label={t.notifications}
                             onClick={() => {
@@ -2142,7 +2110,7 @@ export default function MemberDashboard({
                                 setMenuOpen(false);
                             }}
                         >
-                            <Icon name="notifications" />
+                            <DashboardIcon name="notifications" />
                             {unreadNotificationCount > 0 && (
                                 <i aria-label={`${unreadNotificationCount} ${t.unread}`} />
                             )}
