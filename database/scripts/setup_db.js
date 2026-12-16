@@ -122,6 +122,7 @@ async function setupDatabase() {
             '014_tournament_wallet_fee.sql',
             '015_tournament_winner_archive.sql',
             '016_tournament_owned_teams.sql',
+            '017_match_result_outcomes.sql',
         ]) {
             const batches = fs.readFileSync(path.join(__dirname, '..', 'schema', migrationFile), 'utf8')
                 .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);

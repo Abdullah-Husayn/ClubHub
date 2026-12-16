@@ -252,18 +252,22 @@ export async function scheduleMatch(req, res) {
 
 export async function recordMatchResult(req, res) {
     const { matchId } = req.params;
-    const { result = null, winnerTeamId = null, status = 'completed' } = req.body || {};
+    const { result = null, winnerTeamId = null, isTie = false, status = 'completed' } = req.body || {};
+    const hasWinner = winnerTeamId !== null && winnerTeamId !== '';
+    const hasResult = typeof result === 'string' && Boolean(result.trim());
+    const validOutcome = typeof isTie === 'boolean' && (isTie ? !hasWinner : positiveId(winnerTeamId));
 
-    if (!positiveId(matchId) || !matchStatuses.has(status) || (winnerTeamId !== null && winnerTeamId !== '' && !positiveId(winnerTeamId))) {
-        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Valid matchId, status, and optional winnerTeamId are required.' });
+    if (!positiveId(matchId) || !matchStatuses.has(status) || !hasResult || !validOutcome || (hasWinner && !positiveId(winnerTeamId))) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a result and select the winning team or a tie.' });
     }
 
     try {
         const match = await recordMatchResultInDb({
             adminUserId: req.user.userId,
             matchId: Number(matchId),
-            result: typeof result === 'string' ? result.trim() : null,
-            winnerTeamId: winnerTeamId ? Number(winnerTeamId) : null,
+            result: result.trim(),
+            winnerTeamId: hasWinner ? Number(winnerTeamId) : null,
+            isTie,
             status,
         });
         return res.json({ match });
@@ -272,6 +276,7 @@ export async function recordMatchResult(req, res) {
             UNAUTHORIZED_ADMIN: [403, 'FORBIDDEN', 'Admin privileges required.'],
             MATCH_NOT_FOUND: [404, 'MATCH_NOT_FOUND', 'Match not found.'],
             INVALID_MATCH_WINNER: [400, 'INVALID_MATCH_WINNER', 'Winner must be one of the two teams playing in this match.'],
+            MATCH_RESULT_REQUIRES_WINNER_OR_TIE: [400, 'MATCH_RESULT_REQUIRES_WINNER_OR_TIE', 'Enter a result and select the winning team or a tie.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         console.error('Match result update failed:', error.message);

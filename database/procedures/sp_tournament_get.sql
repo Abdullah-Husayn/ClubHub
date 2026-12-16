@@ -84,6 +84,7 @@ BEGIN
         m.team2_id,
         t2.name AS team2_name,
         m.winner_team_id,
+        m.is_tie,
         tw.name AS winner_team_name,
         m.court_id,
         c.name AS court_name,

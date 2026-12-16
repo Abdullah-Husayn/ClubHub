@@ -49,6 +49,7 @@ async function run() {
         await executeSqlFile(pool, 'schema/014_tournament_wallet_fee.sql');
         await executeSqlFile(pool, 'schema/015_tournament_winner_archive.sql');
         await executeSqlFile(pool, 'schema/016_tournament_owned_teams.sql');
+        await executeSqlFile(pool, 'schema/017_match_result_outcomes.sql');
 
         // 2. Run booking, team, tournament, and referee procedures
         await executeSqlFile(pool, 'procedures/sp_team_lifecycle.sql');

@@ -35,7 +35,7 @@ BEGIN
   ORDER BY tr.name,tm.name;
   SELECT m.match_id,m.tournament_id,m.court_id,c.name AS court_name,m.referee_id,
     CONCAT(r.first_name,' ',r.last_name) AS referee_name,m.team1_id,t1.name AS team1_name,
-    m.team2_id,t2.name AS team2_name,m.winner_team_id,tw.name AS winner_team_name,
+    m.team2_id,t2.name AS team2_name,m.winner_team_id,m.is_tie,tw.name AS winner_team_name,
     m.round,m.match_date,m.start_time,m.end_time,m.result,m.status
   FROM dbo.[match] m JOIN dbo.court c ON c.court_id=m.court_id
   JOIN dbo.team t1 ON t1.team_id=m.team1_id JOIN dbo.team t2 ON t2.team_id=m.team2_id
@@ -171,7 +171,7 @@ AS BEGIN SET NOCOUNT ON;
       END;
 
       UPDATE dbo.tournament
-      SET winner_team_name_snapshot=@winner_team_name,prize_awarded=1,winner_team_id=NULL,status='completed'
+      SET winner_team_name_snapshot=@winner_team_name,prize_awarded=1,status='completed'
       WHERE tournament_id=@tournament_id;
     END;
     COMMIT TRANSACTION;
@@ -278,9 +278,16 @@ AS BEGIN SET NOCOUNT ON;
     @start_time=@start_time,@end_time=@end_time,@referee_id=@referee_id;
 END;
 GO
-CREATE OR ALTER PROCEDURE dbo.sp_admin_record_match_result @match_id int,@result nvarchar(100),@winner_team_id int=NULL,@status varchar(20) AS
+CREATE OR ALTER PROCEDURE dbo.sp_admin_record_match_result
+  @match_id int,@result nvarchar(100),@winner_team_id int=NULL,@is_tie bit=0,@status varchar(20) AS
 BEGIN SET NOCOUNT ON;
   SET XACT_ABORT ON;
+  DECLARE @clean_result NVARCHAR(100)=NULLIF(LTRIM(RTRIM(@result)),N'');
+  IF (@clean_result IS NULL AND (@winner_team_id IS NOT NULL OR @is_tie=1))
+     OR (@clean_result IS NOT NULL AND ((@winner_team_id IS NULL AND @is_tie=0)
+                                     OR (@winner_team_id IS NOT NULL AND @is_tie=1)))
+     OR (@status='completed' AND @clean_result IS NULL)
+    THROW 51345,'MATCH_RESULT_REQUIRES_WINNER_OR_TIE',1;
   DECLARE @old_winner_id int,@old_status varchar(20),@tournament_id int,@round nvarchar(50),
           @team_name nvarchar(100),@tournament_name nvarchar(150),@notification_id int;
   SELECT @old_winner_id=winner_team_id,@old_status=status,@tournament_id=tournament_id,@round=round
@@ -289,7 +296,7 @@ BEGIN SET NOCOUNT ON;
 
   BEGIN TRANSACTION;
   BEGIN TRY
-  UPDATE dbo.[match] SET result=@result,winner_team_id=@winner_team_id,status=@status
+  UPDATE dbo.[match] SET result=@clean_result,winner_team_id=@winner_team_id,is_tie=@is_tie,status=@status
   WHERE match_id=@match_id AND (@winner_team_id IS NULL OR @winner_team_id IN(team1_id,team2_id));
   IF @@ROWCOUNT=0 THROW 51008,'Match not found or winner is not playing.',1;
 

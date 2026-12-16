@@ -460,8 +460,8 @@ export async function createTournamentMatch(tournamentId, payload) {
     return handleResponse(res);
 }
 
-export async function recordMatchResult(matchId, { result, winnerTeamId, status = "completed" }) {
-    const res = await fetch(`${API_BASE_URL}/admin/tournaments/matches/${matchId}/result`, { method: "PATCH", headers: getAuthHeaders(), body: JSON.stringify({ result, winnerTeamId, status }) });
+export async function recordMatchResult(matchId, { result, winnerTeamId, isTie = false, status = "completed" }) {
+    const res = await fetch(`${API_BASE_URL}/admin/tournaments/matches/${matchId}/result`, { method: "PATCH", headers: getAuthHeaders(), body: JSON.stringify({ result, winnerTeamId, isTie, status }) });
     return handleResponse(res);
 }
 

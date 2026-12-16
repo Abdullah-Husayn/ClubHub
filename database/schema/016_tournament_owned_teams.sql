@@ -39,8 +39,8 @@ IF EXISTS (SELECT 1 FROM dbo.team WHERE tournament_id IS NULL)
 GO
 
 IF COL_LENGTH('dbo.team', 'created_by_member_id') IS NOT NULL
-  UPDATE dbo.team SET head_member_id=created_by_member_id
-  WHERE head_member_id IS NULL AND created_by_member_id IS NOT NULL;
+  EXEC(N'UPDATE dbo.team SET head_member_id=created_by_member_id
+        WHERE head_member_id IS NULL AND created_by_member_id IS NOT NULL');
 IF EXISTS (SELECT 1 FROM dbo.team WHERE head_member_id IS NULL)
   THROW 51604, 'A team has no leader. Assign a head member before applying this migration.', 1;
 GO
