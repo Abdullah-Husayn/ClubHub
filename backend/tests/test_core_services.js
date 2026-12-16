@@ -277,7 +277,6 @@ async function runTests() {
                 playDate,
                 startTime,
                 duration: 60,
-                requestReferee: false,
             },
         });
         assert(bookRes.status === 201 && bookRes.data.booking.status === 'confirmed',

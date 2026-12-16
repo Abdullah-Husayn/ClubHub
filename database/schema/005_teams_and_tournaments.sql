@@ -86,7 +86,7 @@ BEGIN
         match_id INT IDENTITY(1,1) PRIMARY KEY,
         tournament_id INT NOT NULL,
         court_id INT NOT NULL,
-        referee_id INT NULL,
+        referee_id INT NOT NULL,
         team1_id INT NOT NULL,
         team2_id INT NOT NULL,
         winner_team_id INT NULL,
@@ -103,7 +103,7 @@ BEGIN
         CONSTRAINT FK_Match_Court FOREIGN KEY (court_id) 
             REFERENCES dbo.[court](court_id),
         CONSTRAINT FK_Match_Referee FOREIGN KEY (referee_id) 
-            REFERENCES dbo.[referee](referee_id) ON DELETE SET NULL,
+            REFERENCES dbo.[referee](referee_id) ON DELETE NO ACTION,
         CONSTRAINT FK_Match_Team1 FOREIGN KEY (team1_id) 
             REFERENCES dbo.[team](team_id),
         CONSTRAINT FK_Match_Team2 FOREIGN KEY (team2_id) 
