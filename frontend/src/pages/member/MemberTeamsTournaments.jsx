@@ -407,25 +407,9 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
         }
     };
 
-    const statusBadgeStyle = (status) => {
-        const map = {
-            upcoming: { bg: "#dbeafe", color: "#1e40af" },
-            in_progress: { bg: "#fef3c7", color: "#92400e" },
-            completed: { bg: "#dcfce7", color: "#166534" },
-            cancelled: { bg: "#fee2e2", color: "#991b1b" },
-            scheduled: { bg: "#dbeafe", color: "#1e40af" },
-        };
-        const c = map[status] || { bg: "#e2e8f0", color: "#334155" };
-        return {
-            display: "inline-block",
-            padding: "3px 10px",
-            borderRadius: "999px",
-            fontSize: "12px",
-            fontWeight: 700,
-            textTransform: "capitalize",
-            background: c.bg,
-            color: c.color,
-        };
+    const statusBadgeClass = (status) => {
+        const known = ["upcoming", "in_progress", "completed", "cancelled", "scheduled"];
+        return `member-status-badge${known.includes(status) ? ` member-status-badge--${status}` : ""}`;
     };
 
     const tournamentTeams = selectedTournament?.teams || [];
@@ -509,7 +493,7 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                                         <strong>
                                             {team.name}{" "}
                                             {team.is_leader && (
-                                                <span style={statusBadgeStyle("completed")}>
+                                                <span className={statusBadgeClass("completed")}>
                                                     {say("Leader", "قائد")}
                                                 </span>
                                             )}
@@ -604,11 +588,11 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                                                 </button>
                                             )}
                                             {team.is_member ? (
-                                                <span style={statusBadgeStyle("upcoming")}>
+                                                <span className={statusBadgeClass("upcoming")}>
                                                     {say("Joined", "منضم")}
                                                 </span>
                                             ) : team.is_pending ? (
-                                                <span style={statusBadgeStyle("in_progress")}>
+                                                <span className={statusBadgeClass("in_progress")}>
                                                     {say("Request pending", "الطلب قيد المراجعة")}
                                                 </span>
                                             ) : (
@@ -695,7 +679,7 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                                             <strong>
                                                 {m.full_name}{" "}
                                                 {m.is_leader && (
-                                                    <span style={statusBadgeStyle("completed")}>
+                                                    <span className={statusBadgeClass("completed")}>
                                                         {say("Leader", "قائد")}
                                                     </span>
                                                 )}
@@ -781,7 +765,7 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                                 <div className="member-booking-info">
                                     <strong>
                                         {tr.name}{" "}
-                                        <span style={statusBadgeStyle(displayStatus)}>
+                                        <span className={statusBadgeClass(displayStatus)}>
                                             {displayStatus.replace("_", " ")}
                                         </span>
                                     </strong>
@@ -822,7 +806,7 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                         <div>
                             <h2>
                                 {selectedTournament.name}{" "}
-                                <span style={statusBadgeStyle(selectedStatus)}>
+                                <span className={statusBadgeClass(selectedStatus)}>
                                     {selectedStatus.replace("_", " ")}
                                 </span>
                             </h2>
@@ -885,7 +869,7 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                                 return (
                                     <div className="member-booking-row" key={tm.team_id}>
                                         <div className="member-booking-info">
-                                            <strong>{tm.team_name} {tm.is_registered && <span style={statusBadgeStyle("completed")}>{say("Registered", "مسجل")}</span>}</strong>
+                                            <strong>{tm.team_name} {tm.is_registered && <span className={statusBadgeClass("completed")}>{say("Registered", "مسجل")}</span>}</strong>
                                             <span>{say("Leader", "القائد")}: {tm.leader_name} · {tm.member_count}/{tm.max_members || "—"} {say("members", "أعضاء")}</span>
                                             {isLeader && <span>{say("You lead this team.", "أنت قائد هذا الفريق.")}</span>}
                                             {isMember && !isLeader && <span>{say("You are on this team.", "أنت عضو في هذا الفريق.")}</span>}
@@ -928,7 +912,7 @@ export default function MemberTeamsTournaments({ mode, lang, onDataChanged }) {
                                     <div className="member-booking-info">
                                         <strong>
                                             [{m.round}] {m.team1_name} vs {m.team2_name}{" "}
-                                            <span style={statusBadgeStyle(m.status)}>{m.status}</span>
+                                            <span className={statusBadgeClass(m.status)}>{m.status}</span>
                                         </strong>
                                         <span>
                                             {fmtDate(m.match_date, lang)} · {m.start_time}–{m.end_time} ·{" "}

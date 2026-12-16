@@ -61,3 +61,77 @@ html.dark .member-booking-date{background:#1b1c1a}
 .dashboard-shell .member-topbar-brand{flex:1}
 .dashboard-shell .member-header-control{display:inline-flex;align-items:center;justify-content:center}
 @media(max-width:960px){.dashboard-shell .member-topbar{height:54px;padding:0 14px;justify-content:flex-start;gap:8px}.dashboard-shell .member-menu-toggle{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0}.dashboard-shell .member-topbar-actions{margin-inline-start:auto;gap:4px}}
+
+/* Align Member typography with Coach and Admin dashboards */
+.member-app{font-family:var(--font-en)}
+.member-app[dir="rtl"]{font-family:var(--font-ar);line-height:1.7;letter-spacing:0}
+.member-app :is(button,input,select,textarea){font-family:inherit}
+.member-app[dir="rtl"] :is(h1,h2,h3,strong,.member-eyebrow,.member-program-sport){letter-spacing:0}
+.member-app .member-page-title h2{font-size:22px;font-weight:700;letter-spacing:-0.02em}
+.member-app .member-page-title p{font-size:13.5px}
+.member-app .member-panel-heading p{font-size:12.5px}
+.member-app .member-date-chip{font-size:12px;font-weight:500}
+.member-app .member-welcome .member-eyebrow{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.member-app .member-welcome h1{font-size:clamp(23px,3vw,31px);font-weight:700;letter-spacing:-0.03em;line-height:1.2}
+.member-app .member-welcome p{font-size:13px;line-height:1.65}
+.member-app .member-button{font-size:13px;font-weight:600}
+.member-app .member-welcome .member-button--light{font-size:12px;font-weight:700}
+.member-app .member-eyebrow{font-size:11px;font-weight:700;letter-spacing:.04em}
+.member-app .member-stat-card>strong{font-size:clamp(19px,2vw,24px);font-weight:700}
+.member-app .member-stat-card .member-stat-plan{font-size:18px}
+.member-app .member-text-button,.member-app .member-stat-card>button{font-size:12px;font-weight:600}
+.member-app .member-booking-date strong{font-size:15px}
+.member-app .member-booking-date span{font-size:10px;font-weight:600}
+.member-app .member-booking-info strong,.member-app .member-booking-payment-text strong{font-size:13px;font-weight:600}
+.member-app .member-booking-info span{font-size:12px}
+.member-app .member-booking-payment small{font-size:11px}
+.member-app .member-training-row strong{font-size:13px;font-weight:600}
+.member-app .member-training-row small{font-size:11.5px}
+.member-app .member-updates strong{font-size:13px;font-weight:600}
+.member-app .member-updates p{font-size:12px}
+.member-app .member-updates-count{font-size:11px}
+.member-app .member-footer{font-size:12px}
+.member-app .member-wallet-detail p,.member-app .member-membership-detail p{font-size:13px}
+.member-app .member-membership-detail>strong{font-size:16px}
+.member-app .member-membership-detail>strong span{font-size:12px}
+.member-app .member-program-sport{font-size:11px}
+.member-app .member-program-card h3,.member-app .member-plan-card h3,.member-app .member-rating-card h3{font-size:15px;font-weight:600}
+.member-app .member-program-card p,.member-app .member-program-card>span:last-child,.member-app .member-rating-card>div>p{font-size:12px}
+.member-app .member-program-next small,.member-app .member-program-action>div small,.member-app .member-enrolled-status>span:last-child{font-size:11px}
+.member-app .member-program-next span,.member-app .member-program-action>div strong,.member-app .member-enrolled-status strong{font-size:12.5px}
+.member-app .member-empty{font-size:13px}
+.member-app .member-feature-form>label,.member-app .member-inline-form>label,.member-app .member-rating-form label{font-size:12.5px;font-weight:600}
+.member-app .member-feature-form input,.member-app .member-feature-form select,.member-app .member-inline-form input,.member-app .member-rating-form select,.member-app .member-rating-form textarea,.member-app .member-time-picker-trigger{font-size:13.5px}
+.member-app .member-price-summary>div,.member-app .member-feedback,.member-app .member-cancel-dialog>p,.member-app .member-refund-summary{font-size:13px}
+.member-app .member-form-hint{font-size:12px}
+.member-app .member-transaction-row strong,.member-app .member-transaction-row>b{font-size:13px}
+.member-app .member-transaction-row small{font-size:11.5px}
+.member-app .member-plan-card .member-plan-price{font-size:20px}
+.member-app .member-plan-card>strong{font-size:13px}
+.member-app .member-plan-card>strong small{font-size:11.5px}
+.member-app .member-plan-card ul{font-size:12.5px;line-height:1.75}
+.member-app .member-rating-submitted p{font-size:13px!important}
+.member-app .member-rating-submitted small{font-size:11.5px}
+.member-app .member-booking-group h3{font-size:14px}
+.member-app .member-notification-copy h3{font-size:13.5px}
+.member-app .member-notification-copy p{font-size:12px}
+.member-app .member-notification-new{font-size:11px}
+
+/* Align Member colors, container width, inputs, and status badges with Coach and Admin */
+.dashboard-shell .member-main{max-width:1060px}
+.dashboard-shell .dashboard-welcome+.member-stat-grid{margin:20px 0 18px}
+.member-app .member-stat-icon--green,.member-app .member-enrolled-check,.member-app .member-transaction-mark--plus,.member-app .member-feedback--success{background:color-mix(in srgb,var(--color-primary) 12%,var(--bg-card));color:var(--color-primary)}
+.member-app .member-transaction-mark,.member-app .member-feedback--error{background:var(--bg-error-subtle);color:var(--color-error)}
+.member-app .member-feedback{border-color:var(--border-card)}
+.member-app .member-button--danger{background:var(--color-error);color:#fff}
+.member-app .member-booking-date{background:var(--bg-page)}
+html.dark .member-app .member-booking-date{background:var(--bg-input)}
+.member-app .member-panel :is(input,select,textarea){min-height:44px;border-radius:12px;border-color:var(--border-default);background-color:var(--bg-input);color:var(--text-primary)}
+.member-app .member-panel textarea{min-height:92px}
+.member-status-badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;text-transform:capitalize;background:var(--bg-page);color:var(--text-secondary)}
+.member-status-badge--upcoming,.member-status-badge--scheduled{background:color-mix(in srgb,var(--color-primary) 13%,var(--bg-card));color:var(--color-primary)}
+.member-status-badge--in_progress{background:color-mix(in srgb,#d97706 14%,var(--bg-card));color:#b45309}
+.member-status-badge--completed{background:color-mix(in srgb,#16a34a 14%,var(--bg-card));color:#15803d}
+.member-status-badge--cancelled{background:var(--bg-error-subtle);color:var(--color-error)}
+html.dark .member-status-badge--in_progress{color:#fbbf24}
+html.dark .member-status-badge--completed{color:#4ade80}
