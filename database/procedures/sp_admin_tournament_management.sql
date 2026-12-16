@@ -288,6 +288,32 @@ BEGIN SET NOCOUNT ON;
                                      OR (@winner_team_id IS NOT NULL AND @is_tie=1)))
      OR (@status='completed' AND @clean_result IS NULL)
     THROW 51345,'MATCH_RESULT_REQUIRES_WINNER_OR_TIE',1;
+  DECLARE @team1_id int,@team2_id int,@score_text nvarchar(100),@separator_pos int,
+          @score_team1 int,@score_team2 int;
+  SELECT @team1_id=team1_id,@team2_id=team2_id
+  FROM dbo.[match] WHERE match_id=@match_id;
+  IF @team1_id IS NULL THROW 51008,'Match not found.',1;
+  IF @winner_team_id IS NOT NULL AND @winner_team_id NOT IN (@team1_id,@team2_id)
+    THROW 51325,'INVALID_MATCH_WINNER',1;
+
+  -- Validate ordinary two-number scores (for example 2-1 or 2–2). Other
+  -- sport-specific formats remain free text and are still paired with an
+  -- explicitly selected winner or tie.
+  SET @score_text=REPLACE(REPLACE(REPLACE(@clean_result,N' ',N''),N'-',N'|'),N'–',N'|');
+  SET @score_text=REPLACE(@score_text,N'—',N'|');
+  SET @separator_pos=CHARINDEX(N'|',@score_text);
+  IF @separator_pos>1 AND @separator_pos<LEN(@score_text)
+  BEGIN
+    SET @score_team1=TRY_CONVERT(int,LEFT(@score_text,@separator_pos-1));
+    SET @score_team2=TRY_CONVERT(int,SUBSTRING(@score_text,@separator_pos+1,100));
+    IF @score_team1 IS NOT NULL AND @score_team2 IS NOT NULL
+       AND ((@is_tie=1 AND @score_team1<>@score_team2)
+         OR (@is_tie=0 AND (@score_team1=@score_team2
+           OR (@score_team1>@score_team2 AND @winner_team_id<>@team1_id)
+           OR (@score_team2>@score_team1 AND @winner_team_id<>@team2_id))))
+      THROW 51346,'MATCH_SCORE_OUTCOME_MISMATCH',1;
+  END;
+
   DECLARE @old_winner_id int,@old_status varchar(20),@tournament_id int,@round nvarchar(50),
           @team_name nvarchar(100),@tournament_name nvarchar(150),@notification_id int;
   SELECT @old_winner_id=winner_team_id,@old_status=status,@tournament_id=tournament_id,@round=round
