@@ -204,8 +204,6 @@ export async function getProfile(req, res) {
                 name: fullName || (profile.role === 'admin' ? 'Administrator' : profile.email),
                 email: profile.email,
                 phone: profile.phone,
-                gender: profile.gender,
-                dateOfBirth: profile.date_of_birth,
                 walletBalance: profile.wallet_balance,
                 role: profile.role,
                 createdAt: profile.created_at,

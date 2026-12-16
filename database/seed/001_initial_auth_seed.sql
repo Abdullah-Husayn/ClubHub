@@ -47,7 +47,6 @@ BEGIN
         last_name,
         email,
         phone,
-        gender,
         wallet_balance,
         user_type
     )
@@ -58,7 +57,6 @@ BEGIN
         N'Admin',
         'admin@clubhub.com',
         '+201000000001',
-        'Male',
         0.00,
         'admin'
     );
@@ -100,7 +98,6 @@ BEGIN
         last_name,
         email,
         phone,
-        gender,
         wallet_balance,
         user_type
     )
@@ -111,7 +108,6 @@ BEGIN
         N'Khaled',
         'coach@clubhub.com',
         '+201100000002',
-        'Male',
         0.00,
         'coach'
     );
@@ -156,7 +152,6 @@ BEGIN
         last_name,
         email,
         phone,
-        gender,
         wallet_balance,
         user_type
     )
@@ -167,7 +162,6 @@ BEGIN
         N'Johnson',
         'alex@clubhub.com',
         '+201200000003',
-        'Male',
         500.00, -- Initial wallet balance for testing court booking
         'member'
     );

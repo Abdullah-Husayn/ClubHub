@@ -81,6 +81,13 @@ async function setupDatabase() {
             }
         }
 
+        // Remove retired profile fields from databases initialized before this change.
+        const profileFieldMigration = fs.readFileSync(
+            path.join(__dirname, '..', 'schema', '012_remove_gender_and_date_of_birth.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of profileFieldMigration) await pool.request().batch(batch);
+
         // Upgrade team lifecycle tables before deploying team/tournament procedures.
         const teamMigration = fs.readFileSync(
             path.join(__dirname, '..', 'schema', '008_team_lifecycle.sql'),

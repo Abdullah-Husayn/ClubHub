@@ -8,25 +8,18 @@
 --   @last_name       NVARCHAR(50)
 --   @email           VARCHAR(100)
 --   @phone           VARCHAR(25)
---   @gender          VARCHAR(10) (optional)
---   @date_of_birth   DATE (optional)
 -- Output: Returns the newly created user_id.
 -- Tables Touched: [user], [member]
 -- Caller: Auth Module (POST /api/auth/register with role='member')
 -- ============================================================================
-
-USE clubhub;
-GO
-
+-- revison DONE: 2024-06-15
 CREATE OR ALTER PROCEDURE dbo.sp_register_member
     @user_name      VARCHAR(50),
     @password_hash  VARCHAR(255),
     @first_name     NVARCHAR(50),
     @last_name      NVARCHAR(50),
     @email          VARCHAR(100),
-    @phone          VARCHAR(25),
-    @gender         VARCHAR(10) = NULL,
-    @date_of_birth  DATE = NULL
+    @phone          VARCHAR(25)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -54,8 +47,6 @@ BEGIN
             last_name,
             email,
             phone,
-            gender,
-            date_of_birth,
             wallet_balance,
             user_type
         )
@@ -66,8 +57,6 @@ BEGIN
             @last_name,
             @email,
             @phone,
-            @gender,
-            @date_of_birth,
             0.00,
             'member'
         );
