@@ -158,7 +158,10 @@ export async function getMemberDashboardFromDb(memberId) {
             ORDER BY u.first_name ASC
         `),
         pool.request().input('member_id', sql.Int, memberId).query(`
-            SELECT cr.rating_id, cr.coach_id, u.first_name + ' ' + u.last_name AS coach_name,
+            -- Older deployments store one rating per member/coach pair without a
+            -- surrogate rating_id. coach_id is the stable identifier for this
+            -- member's unique rating row.
+            SELECT cr.coach_id AS rating_id, cr.coach_id, u.first_name + ' ' + u.last_name AS coach_name,
                    cr.score, cr.comment, CONVERT(VARCHAR(10), cr.created_at, 23) AS rating_date
             FROM dbo.[coach_rating] cr
             JOIN dbo.[user] u ON cr.coach_id = u.user_id
