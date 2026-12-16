@@ -81,6 +81,12 @@ async function setupDatabase() {
             }
         }
 
+        const coachRatingMigration = fs.readFileSync(
+            path.join(__dirname, '..', 'schema', '016_coach_rating_composite_primary_key.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of coachRatingMigration) await pool.request().batch(batch);
+
         // Upgrade team lifecycle tables before deploying team/tournament procedures.
         const teamMigration = fs.readFileSync(
             path.join(__dirname, '..', 'schema', '008_team_lifecycle.sql'),
@@ -100,7 +106,7 @@ async function setupDatabase() {
         ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of adminOnboardingMigration) await pool.request().batch(batch);
 
-        for (const sqlFile of ['sp_create_admin.sql', 'sp_admin_list.sql']) {
+        for (const sqlFile of ['sp_create_admin.sql', 'sp_admin_list.sql', 'sp_delete_admin.sql', 'sp_admin_reports.sql']) {
             const adminProcedure = fs.readFileSync(path.join(__dirname, '..', 'procedures', sqlFile), 'utf8')
                 .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
             for (const batch of adminProcedure) await pool.request().batch(batch);

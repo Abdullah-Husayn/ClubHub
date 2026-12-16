@@ -1,5 +1,5 @@
 import express from 'express';
-import { getPendingCoaches, acceptCoach, createAdmin, getAdminNotifications, getAdminTeam, markAdminNotificationsRead } from './adminController.js';
+import { getPendingCoaches, acceptCoach, createAdmin, deleteAdmin, getAdminNotifications, getAdminReports, getAdminTeam, markAdminNotificationsRead } from './adminController.js';
 import { authenticateToken, requireAdmin } from '../../middleware/authMiddleware.js';
 import { adminTeamRoutes } from '../teams/teamRoutes.js';
 import {
@@ -32,9 +32,11 @@ router.get('/pending-coaches', getPendingCoaches);
 // Approve a coach
 router.post('/accept-coach', acceptCoach);
 
-// Add a new Admin through the app
+// Add / view / remove Admins through the app
 router.post('/create-admin', createAdmin);
 router.get('/admins', getAdminTeam);
+router.delete('/admins/:adminId', deleteAdmin);
+router.get('/reports', getAdminReports);
 router.get('/notifications', getAdminNotifications);
 router.patch('/notifications/read', markAdminNotificationsRead);
 

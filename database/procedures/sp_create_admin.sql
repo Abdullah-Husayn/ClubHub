@@ -29,10 +29,10 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    -- Only the original head administrator can create additional admins.
-    IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @creator_admin_id AND hired_by_admin_id IS NULL)
+    -- Any existing administrator can add a new administrator.
+    IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @creator_admin_id)
     BEGIN
-        THROW 50003, 'UNAUTHORIZED_HEAD_ADMIN', 1;
+        THROW 50003, 'UNAUTHORIZED_ADMIN', 1;
     END
 
     -- 2. Check uniqueness

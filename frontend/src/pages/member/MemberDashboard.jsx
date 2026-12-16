@@ -1664,14 +1664,19 @@ export default function MemberDashboard({
                                         </div>
                                         {existing && editingRatingCoachId !== coach.id ? (
                                             <div className="member-rating-submitted">
-                                                <RatingStars
-                                                    value={existing.score}
-                                                    label={lang === "ar" ? `تقييم ${coach.name}` : `Rating for ${coach.name}`}
-                                                />
-                                                <p>“{existing.comment}”</p>
-                                                <small>{t.alreadyRated}</small>
+                                                <label>
+                                                    {t.rating}
+                                                    <RatingStars
+                                                        value={existing.score}
+                                                        label={lang === "ar" ? `تقييم ${coach.name}` : `Rating for ${coach.name}`}
+                                                    />
+                                                </label>
+                                                <label>
+                                                    {t.comment}
+                                                    <p className="member-rating-comment">{existing.comment || "—"}</p>
+                                                </label>
                                                 <button
-                                                    className="member-text-button"
+                                                    className="member-button member-button--primary"
                                                     type="button"
                                                     onClick={() => {
                                                         setRatingValues((current) => ({

@@ -1115,13 +1115,13 @@ html.dark .adm-coach-avatar {
   background: rgba(21, 128, 61, 0.03);
 }
 .adm-table-group-row td {
-  background: #f0fdf4;
+  background: color-mix(in srgb, var(--color-primary) 9%, var(--bg-card));
   color: var(--color-primary);
   font-weight: 700;
   font-size: 12.5px;
 }
 html.dark .adm-table-group-row td {
-  background: #142219;
+  background: color-mix(in srgb, var(--color-primary) 16%, var(--bg-card));
 }
 
 .adm-row-actions {
@@ -1236,6 +1236,13 @@ html.dark .adm-table-group-row td {
   color: var(--text-secondary);
 }
 
+.adm-reports-stack {
+  display: grid;
+  gap: 16px;
+}
+.adm-reports-stack .adm-stats-grid {
+  margin-bottom: 4px;
+}
 /* ── Reports charts ───────────────────────────────────────────── */
 .adm-bar-list {
   display: flex;
