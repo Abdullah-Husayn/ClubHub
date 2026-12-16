@@ -60,15 +60,27 @@ BEGIN
 
         IF COL_LENGTH('dbo.team', 'reviewed_by_admin_id') IS NOT NULL
         BEGIN
-            UPDATE dbo.[team]
-            SET reviewed_by_admin_id = NULL
-            WHERE reviewed_by_admin_id = @target_admin_id;
+            DECLARE @team_update_sql NVARCHAR(MAX) = N'
+                UPDATE dbo.[team]
+                SET reviewed_by_admin_id = NULL
+                WHERE reviewed_by_admin_id = @target_admin_id;
+            ';
+            EXEC sys.sp_executesql
+                @team_update_sql,
+                N'@target_admin_id INT',
+                @target_admin_id = @target_admin_id;
         END;
 
         IF OBJECT_ID('dbo.slot_hold', 'U') IS NOT NULL
         BEGIN
-            DELETE FROM dbo.[slot_hold]
-            WHERE user_id = @target_admin_id;
+            DECLARE @slot_hold_delete_sql NVARCHAR(MAX) = N'
+                DELETE FROM dbo.[slot_hold]
+                WHERE user_id = @target_admin_id;
+            ';
+            EXEC sys.sp_executesql
+                @slot_hold_delete_sql,
+                N'@target_admin_id INT',
+                @target_admin_id = @target_admin_id;
         END;
 
         DELETE FROM dbo.[booking]
