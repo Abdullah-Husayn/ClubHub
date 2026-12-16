@@ -5,6 +5,7 @@ import { getDbPool } from '../../backend/src/config/db.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const files = [
+    '../schema/007_slot_holds_and_booking_updates.sql',
     '../schema/008_teams_tournaments_referee_updates.sql',
     '../schema/008_team_lifecycle.sql',
     '../schema/009_team_join_requests.sql',
