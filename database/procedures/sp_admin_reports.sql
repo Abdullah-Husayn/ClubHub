@@ -6,7 +6,7 @@
 -- Tables Touched: [user], [member], [coach], [admin], [referee], [sport],
 --                 [court], [court_maintenance], [booking], [membership_plan],
 --                 [member_membership], [training_program], [program_enrollment],
---                 [coach_rating], [tournament], [tournament_team], [team],
+--                 [coach_rating], [tournament], [team],
 --                 [wallet_transaction]
 -- Caller: Admin Module (GET /api/admin/reports)
 -- ============================================================================
@@ -203,7 +203,8 @@ BEGIN
     JOIN dbo.sport sp ON sp.sport_id = tr.sport_id
     LEFT JOIN (
         SELECT tournament_id, COUNT(*) AS registered_teams
-        FROM dbo.tournament_team
+        FROM dbo.team
+        WHERE tournament_id IS NOT NULL
         GROUP BY tournament_id
     ) tt ON tt.tournament_id = tr.tournament_id
     LEFT JOIN dbo.team wt ON wt.team_id = tr.winner_team_id
