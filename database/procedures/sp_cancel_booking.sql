@@ -9,7 +9,7 @@
 --   @booking_id  INT
 --   @user_id     INT (The member or admin requesting cancellation)
 -- Output: Returns cancellation confirmation and updated wallet balance.
--- Tables Touched: [booking], [user]
+-- Tables Touched: [booking], booking_cancellation, [user], wallet_transaction
 -- ============================================================================
 
 CREATE OR ALTER PROCEDURE dbo.sp_cancel_booking
@@ -55,17 +55,32 @@ BEGIN
     -- 4. Atomic Cancellation & Refund
     BEGIN TRANSACTION;
     BEGIN TRY
+        DECLARE @cancelled_at DATETIME2 = SYSUTCDATETIME();
+
         -- Mark booking as cancelled
         UPDATE dbo.[booking]
-        SET 
-            status = 'cancelled',
-            cancelled_at = SYSUTCDATETIME()
+        SET status = 'cancelled'
         WHERE booking_id = @booking_id;
+
+        INSERT INTO dbo.booking_cancellation
+            (booking_id, cancelled_at, refund_amount, reason)
+        VALUES
+            (@booking_id, @cancelled_at, @final_price, NULLIF(LTRIM(RTRIM(@cancellation_reason)), N''));
 
         -- Refund the amount actually paid to the member's wallet
         UPDATE dbo.[user]
         SET wallet_balance = wallet_balance + @final_price
         WHERE user_id = @member_id;
+
+        IF @final_price > 0
+        BEGIN
+            INSERT INTO dbo.wallet_transaction
+                (user_id, amount, type, status, description, description_ar)
+            VALUES
+                (@member_id, @final_price, 'booking_refund', 'completed',
+                 CONCAT(N'Booking #', @booking_id, N' cancellation refund'),
+                 CONCAT(N'استرداد إلغاء الحجز #', @booking_id));
+        END;
 
         IF @cancellation_reason = N'maintenance' AND @member_id <> @user_id
         BEGIN
@@ -89,10 +104,11 @@ BEGIN
         SELECT 
             b.booking_id,
             b.status,
-            b.cancelled_at,
+            bc.cancelled_at,
             @final_price AS refunded_amount,
             u.wallet_balance AS updated_wallet_balance
         FROM dbo.[booking] b
+        JOIN dbo.booking_cancellation bc ON bc.booking_id = b.booking_id
         JOIN dbo.[user] u ON b.member_id = u.user_id
         WHERE b.booking_id = @booking_id;
 

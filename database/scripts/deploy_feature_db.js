@@ -39,7 +39,10 @@ async function run() {
         }
 
         // 1. Run booking and team/tournament migrations
-        await executeSqlFile(pool, 'schema/007_slot_holds_and_booking_updates.sql');
+        await executeSqlFile(pool, 'schema/007_booking_constraints.sql');
+        await executeSqlFile(pool, 'schema/013_remove_referee_from_booking.sql');
+        await executeSqlFile(pool, 'schema/014_remove_slot_holds.sql');
+        await executeSqlFile(pool, 'schema/015_booking_cancellations.sql');
         await executeSqlFile(pool, 'schema/008_teams_tournaments_referee_updates.sql');
         await executeSqlFile(pool, 'schema/008_team_lifecycle.sql');
         await executeSqlFile(pool, 'schema/009_team_join_requests.sql');
@@ -51,7 +54,11 @@ async function run() {
         await executeSqlFile(pool, 'procedures/sp_schedule_maintenance.sql');
         await executeSqlFile(pool, 'procedures/sp_manage_active_court_maintenance.sql');
         await executeSqlFile(pool, 'procedures/sp_enroll_training_program.sql');
-        await executeSqlFile(pool, 'procedures/sp_slot_holds.sql');
+        await executeSqlFile(pool, 'procedures/sp_get_court_slots.sql');
+        await executeSqlFile(pool, 'procedures/sp_book_court.sql');
+        await executeSqlFile(pool, 'procedures/sp_referee_ops.sql');
+        await executeSqlFile(pool, 'procedures/sp_manage_sports.sql');
+        await executeSqlFile(pool, 'procedures/sp_save_coach_rating.sql');
         await executeSqlFile(pool, 'procedures/sp_team_create.sql');
         await executeSqlFile(pool, 'procedures/sp_team_join.sql');
         await executeSqlFile(pool, 'procedures/sp_team_list_for_member.sql');

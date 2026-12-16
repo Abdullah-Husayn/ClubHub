@@ -1,5 +1,9 @@
 # Tournaments, Teams & Referees API
 
+## Coach Ratings
+- `POST /api/member/ratings` — member; create or update the authenticated member's rating for an accepted coach (`{ "coachId", "score": 1-5, "comment" }`).
+- `GET /api/coach/ratings` — coach; read ratings submitted by members for the authenticated coach.
+
 ## Tournaments & Matches
 - `GET /api/tournaments?status=upcoming|in_progress|completed|cancelled` — public; list tournaments with sport, winner, registered team count, and match count.
 - `GET /api/tournaments/:tournamentId` — public; get tournament details, teams created for or registered in it, and scheduled/completed matches.
@@ -26,4 +30,4 @@
 - `GET /api/referees?sportId=...&availableOnly=true|false` — authenticated; list referees with sport specialization and assignment counts.
 - `POST /api/referees` — admin; add a referee (`firstName`, `lastName`, `phone`, `salary`, `sportId`, `isAvailable`).
 - `PUT /api/referees/:refereeId` — admin; edit referee details, sport specialization, salary, or availability.
-- `POST /api/bookings/book` & `POST /api/holds/:id/confirm` — accept optional `requestReferee: true|false` to assign an available conflict-free referee specializing in the court's sport.
+- `POST /api/member/bookings` — members book and pay for an available court slot directly; the database procedure checks conflicts and charges the wallet atomically.

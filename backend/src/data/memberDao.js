@@ -1,6 +1,5 @@
 import { getDbPool, sql } from '../config/db.js';
-import { cancelBookingInDb } from './bookingDao.js';
-import { holdSlotInDb, confirmHoldInDb, releaseHoldInDb } from './holdDao.js';
+import { bookCourtInDb, cancelBookingInDb } from './bookingDao.js';
 import { subscribeMembershipInDb } from './membershipDao.js';
 
 /**
@@ -10,7 +9,7 @@ import { subscribeMembershipInDb } from './membershipDao.js';
  * Connects MemberDashboard.jsx to the real SQL Server database:
  * - Dashboard snapshot (wallet, active membership, courts, bookings, programs,
  *   rateable coaches, submitted ratings, wallet transactions, notifications)
- * - Available court time slots (respecting bookings, maintenance, training, holds)
+ * - Available court time slots (respecting bookings, maintenance, training, matches)
  * - Booking creation & cancellation (with wallet_transaction & notification logs)
  * - Wallet top-up (with wallet_transaction & notification logs)
  * - Membership subscription (with wallet_transaction & notification logs)
@@ -119,10 +118,12 @@ export async function getMemberDashboardFromDb(memberId) {
                    CONVERT(VARCHAR(10), b.play_date, 23) AS play_date,
                    CONVERT(VARCHAR(5), b.start_time, 108) AS start_time,
                    CONVERT(VARCHAR(5), b.end_time, 108) AS end_time,
-                   b.duration, b.final_price, b.status
+                   b.duration, b.final_price, b.status,
+                   bc.refund_amount, bc.cancelled_at
             FROM dbo.[booking] b
             JOIN dbo.[court] c ON b.court_id = c.court_id
             JOIN dbo.sport s ON c.sport_id = s.sport_id
+            LEFT JOIN dbo.booking_cancellation bc ON bc.booking_id = b.booking_id
             WHERE b.member_id = @member_id
             ORDER BY b.play_date DESC, b.start_time DESC
         `),
@@ -150,7 +151,10 @@ export async function getMemberDashboardFromDb(memberId) {
                    u.first_name + ' ' + u.last_name AS name,
                    ISNULL(s.name, 'General') AS sport_name,
                    ISNULL((SELECT TOP 1 tp.title FROM dbo.[training_program] tp
-                           WHERE tp.coach_id = c.user_id ORDER BY tp.program_id DESC), N'ClubHub Coaching') AS program_name
+                           WHERE tp.coach_id = c.user_id ORDER BY tp.program_id DESC), N'ClubHub Coaching') AS program_name,
+                   ISNULL((SELECT AVG(CAST(cr.score AS DECIMAL(4, 2)))
+                           FROM dbo.coach_rating cr WHERE cr.coach_id = c.user_id), 0) AS average_rating,
+                   (SELECT COUNT(*) FROM dbo.coach_rating cr WHERE cr.coach_id = c.user_id) AS rating_count
             FROM dbo.[coach] c
             JOIN dbo.[user] u ON c.user_id = u.user_id
             LEFT JOIN dbo.sport s ON c.sport_id = s.sport_id
@@ -232,8 +236,9 @@ export async function getMemberDashboardFromDb(memberId) {
         endTime: b.end_time === '23:59' ? '24:00' : b.end_time,
         durationHours: Math.max(1, Math.round((b.duration || 60) / 60)),
         amountPaid: parseFloat(b.final_price),
-        refundAmount: b.status === 'cancelled' ? parseFloat(b.final_price) : 0,
+        refundAmount: b.status === 'cancelled' ? parseFloat(b.refund_amount || 0) : 0,
         status: b.status,
+        cancelledAt: b.cancelled_at || null,
     }));
 
     // 6. Training programs + enrollments + next session
@@ -257,6 +262,8 @@ export async function getMemberDashboardFromDb(memberId) {
         name: c.name,
         sportName: c.sport_name,
         programName: c.program_name,
+        averageRating: Number(c.average_rating),
+        ratingCount: c.rating_count,
     }));
 
     const ratings = ratingsRes.recordset.map((r) => ({
@@ -317,7 +324,7 @@ export async function getMemberAvailableSlotsFromDb({ courtId, playDate, duratio
     const durationMins = durationHours * 60;
 
     // Query existing busy blocks (bookings, maintenance, training sessions, matches, active holds)
-    const [bookingsRes, maintRes, sessionRes, matchesRes, holdRes] = await Promise.all([
+    const [bookingsRes, maintRes, sessionRes, matchesRes] = await Promise.all([
         pool.request()
             .input('court_id', sql.Int, courtId)
             .input('play_date', sql.Date, playDate)
@@ -359,14 +366,6 @@ export async function getMemberAvailableSlotsFromDb({ courtId, playDate, duratio
                 FROM dbo.[match]
                 WHERE court_id = @court_id AND match_date = @play_date AND status IN ('scheduled', 'in_progress')
             `),
-        pool.request()
-            .input('court_id', sql.Int, courtId)
-            .input('play_date', sql.Date, playDate)
-            .query(`
-                SELECT CONVERT(VARCHAR(5), start_time, 108) AS start_time, CONVERT(VARCHAR(5), end_time, 108) AS end_time
-                FROM dbo.[slot_hold]
-                WHERE court_id = @court_id AND play_date = @play_date AND status = 'Active' AND expires_at > SYSDATETIME()
-            `),
     ]);
 
     const toMins = (hhmm) => {
@@ -375,7 +374,7 @@ export async function getMemberAvailableSlotsFromDb({ courtId, playDate, duratio
     };
 
     const busyIntervals = [];
-    for (const r of [...bookingsRes.recordset, ...sessionRes.recordset, ...matchesRes.recordset, ...holdRes.recordset]) {
+    for (const r of [...bookingsRes.recordset, ...sessionRes.recordset, ...matchesRes.recordset]) {
         const s = toMins(r.start_time);
         const e = r.end_time === '23:59' ? 1440 : toMins(r.end_time);
         busyIntervals.push([s, e]);
@@ -407,35 +406,17 @@ export async function getMemberAvailableSlotsFromDb({ courtId, playDate, duratio
 }
 
 /**
- * 3. Book a court for member (race-condition-safe via sp_hold_slot + sp_confirm_hold)
+ * 3. Book a court for member (race-condition-safe via sp_book_court)
  *    & log transaction + notification
  */
 export async function bookMemberCourtInDb({ memberId, courtId, playDate, startTime, duration = 60 }) {
-    const [sh, sm] = String(startTime).split(':').map(Number);
-    const totalEndMins = sh * 60 + (sm || 0) + duration;
-    const endHour = Math.floor(totalEndMins / 60);
-    const endMin = totalEndMins % 60;
-    const endTime = totalEndMins >= 1440 ? '23:59:59' : `${String(endHour).padStart(2, '0')}:${String(endMin).padStart(2, '0')}`;
-
-    const hold = await holdSlotInDb({
-        userId: memberId,
+    const booking = await bookCourtInDb({
+        memberId,
         courtId,
         playDate,
         startTime,
-        endTime,
-        holdSeconds: 60,
+        duration,
     });
-
-    let booking;
-    try {
-        booking = await confirmHoldInDb({
-            holdId: hold.hold_id,
-            userId: memberId,
-        });
-    } catch (err) {
-        await releaseHoldInDb({ holdId: hold.hold_id, userId: memberId }).catch(() => {});
-        throw err;
-    }
 
     const pool = await getDbPool();
     if (pool && booking) {
@@ -458,7 +439,7 @@ export async function bookMemberCourtInDb({ memberId, courtId, playDate, startTi
 }
 
 /**
- * 4. Cancel a booking for member & log refund transaction + notification
+ * 4. Cancel a booking for member & create a notification
  */
 export async function cancelMemberBookingInDb({ memberId, bookingId }) {
     const result = await cancelBookingInDb({ bookingId, userId: memberId });
@@ -466,13 +447,6 @@ export async function cancelMemberBookingInDb({ memberId, bookingId }) {
     const pool = await getDbPool();
     if (pool && result) {
         const refunded = parseFloat(result.refunded_amount || 0);
-        await logWalletTransaction(pool, {
-            userId: memberId,
-            amount: refunded,
-            type: 'booking_refund',
-            description: `Booking #${bookingId} cancellation refund`,
-            descriptionAr: `استرداد إلغاء الحجز #${bookingId}`,
-        });
         await createMemberNotification(
             pool,
             memberId,
@@ -646,23 +620,24 @@ export async function rateCoachInDb({ memberId, coachId, score, comment }) {
     const pool = await getDbPool();
     if (!pool) throw new Error('Database connection not available.');
 
-    await pool.request()
-        .input('member_id', sql.Int, memberId)
-        .input('coach_id', sql.Int, coachId)
-        .input('score', sql.Int, score)
-        .input('comment', sql.NVarChar(500), comment.trim())
-        .query(`
-            MERGE INTO dbo.coach_rating AS target
-            USING (VALUES (@member_id, @coach_id)) AS source (member_id, coach_id)
-            ON target.member_id = source.member_id AND target.coach_id = source.coach_id
-            WHEN MATCHED THEN
-                UPDATE SET score = @score, comment = @comment, created_at = SYSUTCDATETIME()
-            WHEN NOT MATCHED THEN
-                INSERT (member_id, coach_id, score, comment, created_at)
-                VALUES (@member_id, @coach_id, @score, @comment, SYSUTCDATETIME());
-        `);
+    let result;
+    try {
+        result = await pool.request()
+            .input('member_id', sql.Int, memberId)
+            .input('coach_id', sql.Int, coachId)
+            .input('score', sql.Int, score)
+            .input('comment', sql.NVarChar(500), comment)
+            .execute('dbo.sp_save_coach_rating');
+    } catch (error) {
+        if (error.number === 50002) {
+            const notFoundError = new Error('The selected coach was not found or is not available.');
+            notFoundError.code = 'COACH_NOT_FOUND';
+            throw notFoundError;
+        }
+        throw error;
+    }
 
-    return { success: true };
+    return { success: true, rating: result.recordset[0] };
 }
 
 /**

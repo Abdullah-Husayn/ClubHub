@@ -11,7 +11,6 @@ import bookingRoutes from './src/modules/booking/bookingRoutes.js';
 import maintenanceRoutes from './src/modules/maintenance/maintenanceRoutes.js';
 import coachRoutes from './src/modules/coach/coachRoutes.js';
 import memberRoutes from './src/modules/member/memberRoutes.js';
-import holdRoutes from './src/modules/holds/holdRoutes.js';
 import tournamentRoutes from './src/modules/tournaments/tournamentRoutes.js';
 import teamRoutes from './src/modules/tournaments/teamRoutes.js';
 import refereeRoutes from './src/modules/tournaments/refereeRoutes.js';
@@ -79,9 +78,6 @@ app.use('/api/coach', coachRoutes);
 
 // Member Dashboard APIs
 app.use('/api/member', memberRoutes);
-
-// Slot Holds (Book a Court feature)
-app.use('/api/holds', holdRoutes);
 
 // Tournaments, Teams, and Referees
 app.use('/api/tournaments', tournamentRoutes);

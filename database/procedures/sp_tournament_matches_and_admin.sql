@@ -5,7 +5,7 @@
 --          selected sport-matched referee, and match result recording.
 -- Tables Touched: [admin], [tournament], [tournament_team], [team], [court],
 --                 [court_maintenance], [booking], [training_session],
---                 [slot_hold], [referee], [match]
+--                 [referee], [match]
 -- Caller: Backend tournament API (admin)
 -- ============================================================================
 
@@ -164,16 +164,6 @@ BEGIN
         )
             THROW 51332, 'SLOT_BLOCKED_MATCH', 1;
 
-        IF OBJECT_ID('dbo.slot_hold', 'U') IS NOT NULL AND EXISTS (
-            SELECT 1 FROM dbo.[slot_hold]
-            WHERE court_id = @court_id
-              AND play_date = @match_date
-              AND status = 'Active'
-              AND expires_at > SYSDATETIME()
-              AND NOT (end_time <= @start_time OR start_time >= @end_time)
-        )
-            THROW 51333, 'SLOT_ALREADY_HELD', 1;
-
         -- The admin must select the referee for each tournament match.
         DECLARE @final_referee_id INT = @referee_id;
 
@@ -196,12 +186,6 @@ BEGIN
             THROW 51336, 'REFEREE_SPORT_MISMATCH', 1;
 
         IF EXISTS (
-            SELECT 1 FROM dbo.[booking]
-            WHERE referee_id = @final_referee_id
-              AND play_date = @match_date
-              AND status = 'confirmed'
-              AND NOT (end_time <= @start_time OR start_time >= @end_time)
-        ) OR EXISTS (
             SELECT 1 FROM dbo.[match]
             WHERE referee_id = @final_referee_id
               AND match_date = @match_date

@@ -88,6 +88,32 @@ async function setupDatabase() {
         ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of profileFieldMigration) await pool.request().batch(batch);
 
+        const bookingRefereeMigration = fs.readFileSync(
+            path.join(__dirname, '..', 'schema', '013_remove_referee_from_booking.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of bookingRefereeMigration) await pool.request().batch(batch);
+
+        const slotHoldRemoval = fs.readFileSync(
+            path.join(__dirname, '..', 'schema', '014_remove_slot_holds.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of slotHoldRemoval) await pool.request().batch(batch);
+
+        const bookingCancellationMigration = fs.readFileSync(
+            path.join(__dirname, '..', 'schema', '015_booking_cancellations.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of bookingCancellationMigration) await pool.request().batch(batch);
+
+        const bookingProcedure = fs.readFileSync(path.join(__dirname, '..', 'procedures', 'sp_book_court.sql'), 'utf8')
+            .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of bookingProcedure) await pool.request().batch(batch);
+
+        const refereeProcedures = fs.readFileSync(path.join(__dirname, '..', 'procedures', 'sp_referee_ops.sql'), 'utf8')
+            .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of refereeProcedures) await pool.request().batch(batch);
+
         // Upgrade team lifecycle tables before deploying team/tournament procedures.
         const teamMigration = fs.readFileSync(
             path.join(__dirname, '..', 'schema', '008_team_lifecycle.sql'),
@@ -135,12 +161,23 @@ async function setupDatabase() {
         ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of profileProcedures) await pool.request().batch(batch);
 
+        const coachRatingProcedure = fs.readFileSync(
+            path.join(__dirname, '..', 'procedures', 'sp_save_coach_rating.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of coachRatingProcedure) await pool.request().batch(batch);
+
         // Deploy tournament procedures after the base schema has created its tables.
         const tournamentProcedures = fs.readFileSync(
             path.join(__dirname, '..', 'procedures', 'sp_admin_tournament_management.sql'),
             'utf8',
         ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of tournamentProcedures) await pool.request().batch(batch);
+        const tournamentMatchProcedures = fs.readFileSync(
+            path.join(__dirname, '..', 'procedures', 'sp_tournament_matches_and_admin.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of tournamentMatchProcedures) await pool.request().batch(batch);
         const teamProcedures = fs.readFileSync(
             path.join(__dirname, '..', 'procedures', 'sp_team_lifecycle.sql'),
             'utf8',
@@ -162,6 +199,10 @@ async function setupDatabase() {
         const sportProcedures = fs.readFileSync(path.join(__dirname, '..', 'procedures', 'sp_manage_sports.sql'), 'utf8')
             .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of sportProcedures) await pool.request().batch(batch);
+
+        const courtSlotProcedure = fs.readFileSync(path.join(__dirname, '..', 'procedures', 'sp_get_court_slots.sql'), 'utf8')
+            .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of courtSlotProcedure) await pool.request().batch(batch);
 
         const adminWalletProcedures = fs.readFileSync(path.join(__dirname, '..', 'procedures', 'sp_admin_wallet.sql'), 'utf8')
             .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);

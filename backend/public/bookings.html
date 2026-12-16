@@ -74,17 +74,17 @@
                         <th>Court & Sport</th>
                         <th>Play Date</th>
                         <th>Time Slot</th>
-                        <th>Referee</th>
                         <th>Base Price</th>
                         <th>Discount</th>
                         <th>Paid</th>
                         <th>Status</th>
+                        <th>Cancelled At</th>
                         <th>Action</th>
                     </tr>
                 </thead>
                 <tbody id="bookingsTableBody">
                     <tr>
-                        <td colspan="9" class="empty-state">Loading your bookings...</td>
+                        <td colspan="10" class="empty-state">Loading your bookings...</td>
                     </tr>
                 </tbody>
             </table>
@@ -146,6 +146,9 @@
                     if (endTime === '23:59') endTime = '24:00';
 
                     const canCancel = b.status === 'confirmed';
+                    const cancelledAt = b.status === 'cancelled' && b.cancelled_at
+                        ? new Date(b.cancelled_at).toLocaleString()
+                        : '—';
                     const cancelBtn = canCancel 
                         ? `<button class="btn-cancel-booking" onclick="cancelBooking(${b.booking_id})">Cancel & Refund</button>` 
                         : '<span style="color: #94a3b8; font-size: 12px;">—</span>';
@@ -158,11 +161,11 @@
                         </td>
                         <td>${b.play_date ? b.play_date.substring(0, 10) : ''}</td>
                         <td>${startTime} - ${endTime}</td>
-                        <td>${b.referee_name ? `<span style="color:#0369a1;font-weight:600;">${b.referee_name}</span>` : '<span style="color:#94a3b8;">None</span>'}</td>
                         <td>${Number(b.base_price).toFixed(2)} EGP</td>
                         <td style="color: #16a34a;">-${Number(b.discount_applied).toFixed(2)} EGP</td>
                         <td class="price-tag">${Number(b.final_price).toFixed(2)} EGP</td>
                         <td><span class="status-badge status-${b.status}">${b.status}</span></td>
+                        <td>${cancelledAt}</td>
                         <td>${cancelBtn}</td>
                     `;
                     tbody.appendChild(tr);

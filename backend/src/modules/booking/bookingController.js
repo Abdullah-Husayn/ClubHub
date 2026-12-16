@@ -49,7 +49,7 @@ export async function searchCourts(req, res) {
 export async function book(req, res) {
     try {
         const memberId = req.user.userId;
-        const { courtId, playDate, startTime, duration, requestReferee } = req.body;
+        const { courtId, playDate, startTime, duration } = req.body;
 
         if (!courtId || !playDate || !startTime) {
             return res.status(400).json({
@@ -64,7 +64,6 @@ export async function book(req, res) {
             playDate,
             startTime,
             duration: duration ? parseInt(duration, 10) : 60,
-            requestReferee: !!requestReferee,
         });
 
         return res.status(201).json({

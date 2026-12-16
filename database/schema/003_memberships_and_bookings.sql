@@ -55,7 +55,6 @@ BEGIN
         booking_id INT IDENTITY(1,1) PRIMARY KEY,
         member_id INT NOT NULL,
         court_id INT NOT NULL,
-        referee_id INT NULL,
         play_date DATE NOT NULL,
         start_time TIME NOT NULL,
         duration INT NOT NULL CHECK (duration > 0),   -- Duration in minutes
@@ -67,13 +66,25 @@ BEGIN
             CHECK (status IN ('confirmed', 'cancelled', 'completed')),
         request_a_referee BIT NOT NULL DEFAULT 0,
         booked_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-        cancelled_at DATETIME2 NULL,
         CONSTRAINT FK_Booking_Member FOREIGN KEY (member_id) 
             REFERENCES dbo.[member](user_id),
         CONSTRAINT FK_Booking_Court FOREIGN KEY (court_id) 
-            REFERENCES dbo.[court](court_id),
-        CONSTRAINT FK_Booking_Referee FOREIGN KEY (referee_id) 
-            REFERENCES dbo.[referee](referee_id) ON DELETE SET NULL
+            REFERENCES dbo.[court](court_id)
+    );
+END
+GO
+
+-- A cancellation row exists only for a booking that has been cancelled.
+IF OBJECT_ID('dbo.booking_cancellation', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.booking_cancellation (
+        booking_id INT NOT NULL PRIMARY KEY,
+        cancelled_at DATETIME2 NOT NULL,
+        refund_amount DECIMAL(10,2) NOT NULL
+            CONSTRAINT CK_BookingCancellation_Refund CHECK (refund_amount >= 0),
+        reason NVARCHAR(255) NULL,
+        CONSTRAINT FK_BookingCancellation_Booking FOREIGN KEY (booking_id)
+            REFERENCES dbo.[booking](booking_id) ON DELETE CASCADE
     );
 END
 GO

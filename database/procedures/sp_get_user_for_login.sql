@@ -7,7 +7,7 @@
 -- Tables Touched: [user], [coach], [admin], [member]
 -- Caller: Auth Module (POST /api/auth/login)
 -- ============================================================================
-
+-- revison done 
 USE clubhub;
 GO
 
@@ -17,7 +17,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SELECT 
+    SELECT z
         u.user_id,
         u.user_name,
         u.email,

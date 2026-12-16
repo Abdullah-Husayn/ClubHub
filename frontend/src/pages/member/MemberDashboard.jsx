@@ -34,6 +34,7 @@ const labels = {
         upcomingBookings: "Upcoming bookings",
         cancelledBookings: "Cancelled bookings",
         noCancelledBookings: "No cancelled bookings.",
+        cancelledAt: "Cancelled at",
         wallet: "Wallet",
         membership: "Membership",
         training: "Training",
@@ -66,6 +67,8 @@ const labels = {
         trainingSub: "Programs picked for your interests.",
         searchSub: "Choose a sport, date, court and available time.",
         allSports: "All sports",
+        filterRatingsBySport: "Filter coaches by sport",
+        noCoachesForSport: "No coaches found for this sport.",
         date: "Play date",
         court: "Court",
         chooseCourt: "Choose a court",
@@ -115,6 +118,7 @@ const labels = {
         submitRating: "Submit rating",
         editRating: "Edit rating",
         saveRating: "Save changes",
+        savingRating: "Saving...",
         cancelEdit: "Cancel",
         alreadyRated: "You have rated this coach.",
         oneActivePlan: "You can only have one active membership at a time.",
@@ -133,6 +137,8 @@ const labels = {
         enrollmentSuccess: "You are enrolled in the training program.",
         ratingSuccess: "Thanks for sharing your coach feedback.",
         ratingUpdated: "Your coach rating has been updated.",
+        noCoachRatings: "No ratings yet",
+        ratingRequired: "Please choose a rating from 1 to 5 stars.",
     },
     ar: {
         noActivePlan: "لا توجد عضوية نشطة",
@@ -140,6 +146,8 @@ const labels = {
         ratings: "تقييم المدربين",
         searchSub: "اختر الرياضة والتاريخ والملعب والوقت المتاح.",
         allSports: "كل الرياضات",
+        filterRatingsBySport: "تصفية المدربين حسب الرياضة",
+        noCoachesForSport: "لا يوجد مدربون لهذه الرياضة.",
         date: "تاريخ اللعب",
         court: "الملعب",
         chooseCourt: "اختر ملعباً",
@@ -174,13 +182,14 @@ const labels = {
         programsEmpty: "لا توجد برامج جديدة حالياً. تحقق لاحقاً.",
         cancelBooking: "إلغاء الحجز",
         cancelBookingTitle: "هل تريد إلغاء هذا الحجز؟",
-        cancelBookingPrompt: "سيتم إرجاع 50٪ من المبلغ المدفوع إلى محفظتك:",
+        cancelBookingPrompt: "سيتم إرجاع المبلغ المدفوع بالكامل إلى محفظتك:",
         confirmCancellation: "تأكيد الإلغاء",
         keepBooking: "الاحتفاظ بالحجز",
         cancelledStatus: "ملغي",
+        cancelledAt: "وقت الإلغاء",
         refundReceived: "تم استرداد المبلغ",
         cancellationSuccess:
-            "تم إلغاء الحجز وإرجاع نصف المبلغ المدفوع إلى محفظتك.",
+            "تم إلغاء الحجز وإرجاع المبلغ المدفوع إلى محفظتك.",
         spotsLeft: "أماكن متبقية",
         rateCoach: "قيّم هذا المدرب",
         rating: "تقييمك",
@@ -189,6 +198,7 @@ const labels = {
         submitRating: "إرسال التقييم",
         editRating: "تعديل التقييم",
         saveRating: "حفظ التغييرات",
+        savingRating: "جارٍ الحفظ...",
         cancelEdit: "إلغاء",
         alreadyRated: "لقد قيّمت هذا المدرب.",
         oneActivePlan: "يمكنك امتلاك عضوية نشطة واحدة فقط.",
@@ -203,6 +213,8 @@ const labels = {
         enrollmentSuccess: "تم تسجيلك في البرنامج التدريبي.",
         ratingSuccess: "شكراً لمشاركة رأيك عن المدرب.",
         ratingUpdated: "تم تحديث تقييمك للمدرب.",
+        noCoachRatings: "لا توجد تقييمات بعد",
+        ratingRequired: "اختر تقييماً من نجمة إلى 5 نجوم.",
         dashboard: "لوحة التحكم",
         overview: "نظرة عامة",
         bookings: "حجوزاتي",
@@ -248,6 +260,14 @@ const dateLabel = (value, lang) =>
         lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB",
         { weekday: "short", day: "numeric", month: "short" },
     );
+const dateTimeLabel = (value, lang) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
+        dateStyle: "medium",
+        timeStyle: "short",
+    });
+};
 
 const emptyMemberState = {
     walletBalance: 0,
@@ -426,8 +446,12 @@ function BookingRow({
     onCancel,
     cancelLabel,
     cancelledLabel,
+    cancelledAtLabel,
     refundLabel,
 }) {
+    const formattedCancelledAt = booking.cancelledAt
+        ? dateTimeLabel(booking.cancelledAt, lang)
+        : "";
     return (
         <article className="member-booking-row">
             <div className="member-booking-date">
@@ -468,6 +492,11 @@ function BookingRow({
                               ? "مدفوع"
                               : "Paid"}
                     </small>
+                    {booking.status === "cancelled" && formattedCancelledAt && (
+                        <small>
+                            {cancelledAtLabel}: {formattedCancelledAt}
+                        </small>
+                    )}
                 </span>
                 {booking.status === "confirmed" && onCancel && (
                     <button
@@ -544,6 +573,8 @@ export default function MemberDashboard({
     const [topUpAmount, setTopUpAmount] = useState("");
     const [ratingValues, setRatingValues] = useState({});
     const [editingRatingCoachId, setEditingRatingCoachId] = useState(null);
+    const [savingRatingCoachId, setSavingRatingCoachId] = useState(null);
+    const [ratingSportFilter, setRatingSportFilter] = useState("all");
     const [feedback, setFeedback] = useState(null);
     const data = memberData;
     const upcomingBookings = data.upcomingBookings.filter(
@@ -552,6 +583,11 @@ export default function MemberDashboard({
     const cancelledBookings = data.upcomingBookings.filter(
         (booking) => booking.status === "cancelled",
     );
+    const ratingSports = [...new Set(data.rateableCoaches.map((coach) => coach.sportName))];
+    const filteredRateableCoaches =
+        ratingSportFilter === "all"
+            ? data.rateableCoaches
+            : data.rateableCoaches.filter((coach) => coach.sportName === ratingSportFilter);
     const visibleTransactions = showAllTransactions
         ? data.transactions
         : data.transactions.slice(0, 5);
@@ -622,23 +658,7 @@ export default function MemberDashboard({
     }, [refreshDashboard]);
 
     useEffect(() => {
-        if (section !== "notifications") return undefined;
-        void refreshDashboard();
-        const refreshWhenVisible = () => {
-            if (document.visibilityState === "visible") void refreshDashboard();
-        };
-        const timer = window.setInterval(refreshWhenVisible, 15000);
-        window.addEventListener("focus", refreshWhenVisible);
-        document.addEventListener("visibilitychange", refreshWhenVisible);
-        return () => {
-            window.clearInterval(timer);
-            window.removeEventListener("focus", refreshWhenVisible);
-            document.removeEventListener("visibilitychange", refreshWhenVisible);
-        };
-    }, [section, refreshDashboard]);
-
-    useEffect(() => {
-        if (section !== "notifications") return undefined;
+        if (section !== "notifications" && section !== "wallet") return undefined;
         void refreshDashboard();
         const refreshWhenVisible = () => {
             if (document.visibilityState === "visible") void refreshDashboard();
@@ -864,7 +884,9 @@ export default function MemberDashboard({
 
     const submitRating = async (event, coach) => {
         event.preventDefault();
-        const value = ratingValues[coach.id] || { score: "5", comment: "" };
+        const value = ratingValues[coach.id] || { score: "0", comment: "" };
+        if (Number(value.score) < 1 || Number(value.score) > 5)
+            return showFeedback("error", t.ratingRequired);
         if (String(value.comment).trim().length < 5)
             return showFeedback("error", t.commentRequired);
         if (busyAction) return;
@@ -873,18 +895,74 @@ export default function MemberDashboard({
             (rating) => rating.coachId === coach.id,
         );
         setBusyAction(true);
+        setSavingRatingCoachId(coach.id);
         try {
-            await submitMemberCoachRating({
+            const response = await submitMemberCoachRating({
                 coachId: coach.id,
                 score: Number(value.score),
                 comment: value.comment.trim(),
             });
+            const savedRating = response?.rating;
+            if (!savedRating || Number(savedRating.coach_id) !== coach.id) {
+                throw new Error("The updated rating was not returned by the server.");
+            }
+
+            const savedScore = Number(savedRating.score);
+            const savedComment = String(savedRating.comment || "");
+            const savedDate = savedRating.created_at
+                ? new Date(savedRating.created_at)
+                : null;
+            const savedRatingDate =
+                savedDate && Number.isFinite(savedDate.getTime())
+                    ? savedDate.toISOString().slice(0, 10)
+                    : "";
+            const previousCount = Number(coach.ratingCount) || 0;
+            const nextCount = existing ? previousCount : previousCount + 1;
+            const nextAverage = nextCount
+                ? ((Number(coach.averageRating) || 0) * previousCount -
+                    (existing ? Number(existing.score) || 0 : 0) +
+                    savedScore) /
+                  nextCount
+                : savedScore;
+
+            setMemberData((current) => ({
+                ...current,
+                ratings: [
+                    {
+                        id: savedRating.rating_id,
+                        coachId: Number(savedRating.coach_id),
+                        coachName: coach.name,
+                        score: savedScore,
+                        comment: savedComment,
+                        date: savedRatingDate,
+                    },
+                    ...current.ratings.filter(
+                        (rating) => rating.coachId !== coach.id,
+                    ),
+                ],
+                rateableCoaches: current.rateableCoaches.map((item) =>
+                    item.id === coach.id
+                        ? {
+                              ...item,
+                              averageRating: nextAverage,
+                              ratingCount: nextCount,
+                          }
+                        : item,
+                ),
+            }));
+            setRatingValues((current) => ({
+                ...current,
+                [coach.id]: {
+                    score: String(savedScore),
+                    comment: savedComment,
+                },
+            }));
             setEditingRatingCoachId(null);
-            await refreshDashboard();
             showFeedback("success", existing ? t.ratingUpdated : t.ratingSuccess);
         } catch (err) {
             showFeedback("error", err.message || "Rating submission failed.");
         } finally {
+            setSavingRatingCoachId(null);
             setBusyAction(false);
         }
     };
@@ -1345,6 +1423,7 @@ export default function MemberDashboard({
                                                 booking={booking}
                                                 lang={lang}
                                                 cancelledLabel={t.cancelledStatus}
+                                                cancelledAtLabel={t.cancelledAt}
                                                 refundLabel={t.refundReceived}
                                             />
                                         ))
@@ -1635,16 +1714,29 @@ export default function MemberDashboard({
                                 </p>
                             </div>
                         </div>
+                        <label className="member-rating-filter">
+                            <span>{t.filterRatingsBySport}</span>
+                            <select
+                                value={ratingSportFilter}
+                                onChange={(event) => setRatingSportFilter(event.target.value)}
+                            >
+                                <option value="all">{t.allSports}</option>
+                                {ratingSports.map((sport) => (
+                                    <option key={sport} value={sport}>{sport}</option>
+                                ))}
+                            </select>
+                        </label>
                         <div className="member-rating-grid">
-                            {data.rateableCoaches.map((coach) => {
+                            {filteredRateableCoaches.length ? filteredRateableCoaches.map((coach) => {
                                 const existing = data.ratings.find(
                                     (rating) => rating.coachId === coach.id,
                                 );
+                                const isSavingRating = savingRatingCoachId === coach.id;
                                 const value = ratingValues[coach.id] || {
                                     score:
                                         editingRatingCoachId === coach.id && existing
                                             ? String(existing.score)
-                                            : "5",
+                                            : "0",
                                     comment:
                                         editingRatingCoachId === coach.id && existing
                                             ? existing.comment
@@ -1661,6 +1753,21 @@ export default function MemberDashboard({
                                             </span>
                                             <h3>{coach.name}</h3>
                                             <p>{coach.programName}</p>
+                                            {coach.ratingCount > 0 ? (
+                                                <p className="member-coach-rating-summary">
+                                                    <RatingStars
+                                                        value={coach.averageRating}
+                                                        label={lang === "ar" ? `متوسط تقييم ${coach.name}` : `${coach.name}'s average rating`}
+                                                    />
+                                                    <span>
+                                                        {coach.averageRating.toFixed(1)} / 5
+                                                        {" · "}
+                                                        {coach.ratingCount} {lang === "ar" ? "تقييماً" : "ratings"}
+                                                    </span>
+                                                </p>
+                                            ) : (
+                                                <small>{t.noCoachRatings}</small>
+                                            )}
                                         </div>
                                         {existing && editingRatingCoachId !== coach.id ? (
                                             <div className="member-rating-submitted">
@@ -1690,6 +1797,7 @@ export default function MemberDashboard({
                                         ) : (
                                             <form
                                                 className="member-rating-form"
+                                                aria-busy={isSavingRating}
                                                 onSubmit={(event) =>
                                                     submitRating(event, coach)
                                                 }
@@ -1698,6 +1806,7 @@ export default function MemberDashboard({
                                                     {t.rating}
                                                     <RatingStars
                                                         interactive
+                                                        disabled={isSavingRating}
                                                         value={Number(value.score)}
                                                         label={t.rating}
                                                         getStarLabel={(star) =>
@@ -1722,6 +1831,7 @@ export default function MemberDashboard({
                                                         rows="3"
                                                         maxLength="500"
                                                         minLength="5"
+                                                        disabled={isSavingRating}
                                                         placeholder={
                                                             t.commentHint
                                                         }
@@ -1747,15 +1857,25 @@ export default function MemberDashboard({
                                                 <button
                                                     className="member-button member-button--primary"
                                                     type="submit"
+                                                    disabled={isSavingRating}
                                                 >
-                                                    {existing
-                                                        ? t.saveRating
-                                                        : t.submitRating}
+                                                    {isSavingRating && (
+                                                        <span
+                                                            className="member-btn-spinner"
+                                                            aria-hidden="true"
+                                                        />
+                                                    )}
+                                                    {isSavingRating
+                                                        ? t.savingRating
+                                                        : existing
+                                                          ? t.saveRating
+                                                          : t.submitRating}
                                                 </button>
                                                 {existing && (
                                                     <button
                                                         className="member-text-button"
                                                         type="button"
+                                                        disabled={isSavingRating}
                                                         onClick={() => setEditingRatingCoachId(null)}
                                                     >
                                                         {t.cancelEdit}
@@ -1765,7 +1885,9 @@ export default function MemberDashboard({
                                         )}
                                     </article>
                                 );
-                            })}
+                            }) : (
+                                <p className="member-empty">{t.noCoachesForSport}</p>
+                            )}
                         </div>
                     </section>
                 </div>

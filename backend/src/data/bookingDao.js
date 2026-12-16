@@ -54,7 +54,7 @@ export async function searchAvailableCourtsFromDb({ sportId, playDate, startTime
     return [];
 }
 
-export async function bookCourtInDb({ memberId, courtId, playDate, startTime, duration = 60, requestReferee = false }) {
+export async function bookCourtInDb({ memberId, courtId, playDate, startTime, duration = 60 }) {
     const pool = await getDbPool();
     if (pool) {
         try {
@@ -64,16 +64,17 @@ export async function bookCourtInDb({ memberId, courtId, playDate, startTime, du
                 .input('play_date', sql.Date, playDate)
                 .input('start_time', sql.VarChar(10), startTime)
                 .input('duration', sql.Int, duration)
-                .input('request_referee', sql.Bit, requestReferee ? 1 : 0)
                 .execute('dbo.sp_book_court');
             return result.recordset[0];
         } catch (err) {
             const error = new Error(err.message);
             if (err.message.includes('SLOT_ALREADY_BOOKED')) error.code = 'SLOT_ALREADY_BOOKED';
+            else if (err.message.includes('SLOT_BLOCKED_TRAINING')) error.code = 'SLOT_BLOCKED_TRAINING';
+            else if (err.message.includes('SLOT_BLOCKED_MATCH')) error.code = 'SLOT_BLOCKED_MATCH';
             else if (err.message.includes('COURT_UNDER_MAINTENANCE')) error.code = 'COURT_UNDER_MAINTENANCE';
             else if (err.message.includes('INSUFFICIENT_WALLET_BALANCE')) error.code = 'INSUFFICIENT_WALLET_BALANCE';
             else if (err.message.includes('COURT_NOT_AVAILABLE')) error.code = 'COURT_NOT_AVAILABLE';
-            else if (err.message.includes('NO_REFEREE_AVAILABLE')) error.code = 'NO_REFEREE_AVAILABLE';
+            else if (err.message.includes('INVALID_BOOKING_DURATION')) error.code = 'INVALID_BOOKING_DURATION';
             else error.code = 'BOOKING_FAILED';
             throw error;
         }
@@ -123,12 +124,11 @@ export async function getMemberBookingsFromDb(memberId) {
                     b.final_price,
                     b.status,
                     b.booked_at,
-                    b.cancelled_at,
-                    r.first_name + ' ' + r.last_name AS referee_name
+                    bc.cancelled_at
                 FROM dbo.[booking] b
                 JOIN dbo.[court] c ON b.court_id = c.court_id
                 JOIN dbo.sport s ON c.sport_id = s.sport_id
-                LEFT JOIN dbo.[referee] r ON b.referee_id = r.referee_id
+                LEFT JOIN dbo.booking_cancellation bc ON bc.booking_id = b.booking_id
                 WHERE b.member_id = @member_id
                 ORDER BY b.play_date DESC, b.start_time DESC;
             `);

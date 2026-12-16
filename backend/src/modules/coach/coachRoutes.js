@@ -13,7 +13,6 @@ import {
     approveCoachProgram,
     getCoachTrainees,
     getCoachRatings,
-    submitCoachRating,
     getCoachWallet,
     requestCoachWithdrawal,
     getCoachNotifications,
@@ -47,7 +46,6 @@ router.patch('/programs/:programId/approve', approveCoachProgram);
 // 4. Trainees & Ratings
 router.get('/trainees', getCoachTrainees);
 router.get('/ratings', getCoachRatings);
-router.post('/ratings', submitCoachRating);
 
 // 5. Wallet & Withdrawals
 router.get('/wallet', getCoachWallet);

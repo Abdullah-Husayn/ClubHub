@@ -271,17 +271,7 @@
                     if (slot.status === 'available') {
                         badgeClass = 'badge-available';
                         badgeLabel = 'Free Slot';
-                        btnHtml = `<button class="btn-slot btn-slot-available" onclick="placeHold(${slot.court_id}, '${playDate}', '${slot.start_time}', '${slot.end_time}')">Hold & Book</button>`;
-                    } else if (slot.status === 'held') {
-                        if (slot.is_my_hold) {
-                            badgeClass = 'badge-my-hold';
-                            badgeLabel = `Your Hold (${slot.seconds_remaining}s left)`;
-                            btnHtml = `<button class="btn-slot btn-slot-my-hold" onclick="goToCheckout(${slot.my_hold_id})">Resume Checkout (${slot.seconds_remaining}s)</button>`;
-                        } else {
-                            badgeClass = 'badge-held';
-                            badgeLabel = 'Held by other';
-                            btnHtml = `<button class="btn-slot btn-slot-disabled" disabled>Held</button>`;
-                        }
+                        btnHtml = `<button class="btn-slot btn-slot-available" onclick="bookSlot(${slot.court_id}, '${playDate}', '${slot.start_time}')">Book this slot</button>`;
                     } else if (slot.status === 'booked') {
                         badgeClass = 'badge-booked';
                         badgeLabel = 'Booked';
@@ -329,39 +319,35 @@
             }
         }
 
-        async function placeHold(courtId, playDate, startTime, endTime) {
+        async function bookSlot(courtId, playDate, startTime) {
             clearAlert();
+            if (!confirm(`Book this court for ${playDate} at ${startTime}? The fee will be deducted from your wallet.`)) return;
             try {
-                const res = await fetch('/api/holds', {
+                const res = await fetch('/api/member/bookings', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${token}`
                     },
                     body: JSON.stringify({
-                        court_id: courtId,
-                        play_date: playDate,
-                        start_time: startTime,
-                        end_time: endTime
+                        courtId,
+                        playDate,
+                        startTime,
+                        duration: 60
                     })
                 });
 
                 const data = await res.json();
                 if (!res.ok) {
-                    throw new Error(data.message || 'Failed to place hold.');
+                    throw new Error(data.message || 'Failed to book this slot.');
                 }
 
-                // Redirect to checkout with hold ID
-                window.location.href = `/checkout.html?hold=${data.hold.hold_id}`;
+                showAlert('Booking confirmed and paid from your wallet.', false);
+                loadSlots();
             } catch (err) {
                 showAlert(err.message, true);
-                // Refresh slots in case status changed
                 loadSlots();
             }
-        }
-
-        function goToCheckout(holdId) {
-            window.location.href = `/checkout.html?hold=${holdId}`;
         }
 
         init();

@@ -56,12 +56,7 @@ BEGIN
 
         DELETE FROM dbo.[training_program] WHERE sport_id = @sport_id;
 
-        -- 5. Delete slot holds and bookings on courts of this sport
-        DELETE sh
-        FROM dbo.[slot_hold] sh
-        JOIN dbo.[court] c ON sh.court_id = c.court_id
-        WHERE c.sport_id = @sport_id;
-
+        -- 5. Delete bookings on courts of this sport
         DELETE b
         FROM dbo.[booking] b
         JOIN dbo.[court] c ON b.court_id = c.court_id
