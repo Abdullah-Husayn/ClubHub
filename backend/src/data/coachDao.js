@@ -843,11 +843,11 @@ export async function topUpCoachWalletInDb(coachId, amount) {
     return {
         id: `w-${row.transaction_id}`,
         amount: parseFloat(row.amount),
-        date: row.tx_date,
+        date: row.tx_date || new Date(row.created_at || Date.now()).toISOString().slice(0, 10),
         status: 'completed',
         type: 'topup',
         description: 'Wallet top-up',
-        newBalance: parseFloat(row.new_balance),
+        newBalance: parseFloat(row.new_balance ?? row.wallet_balance),
     };
 }
 
