@@ -47,6 +47,11 @@ GO
 
 IF EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name='FK_Team_Tournament' AND parent_object_id=OBJECT_ID('dbo.team'))
   ALTER TABLE dbo.team DROP CONSTRAINT FK_Team_Tournament;
+-- The earlier scoped-team migration added this index while tournament_id
+-- was nullable. SQL Server requires dependent indexes dropped before changing
+-- the column to NOT NULL; the tournament/name unique index is recreated below.
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_Team_Tournament' AND object_id=OBJECT_ID('dbo.team'))
+  DROP INDEX IX_Team_Tournament ON dbo.team;
 IF EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_Team_Tournament_Status' AND object_id=OBJECT_ID('dbo.team'))
   DROP INDEX IX_Team_Tournament_Status ON dbo.team;
 IF EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name='FK_Team_ReviewedByAdmin' AND parent_object_id=OBJECT_ID('dbo.team'))
