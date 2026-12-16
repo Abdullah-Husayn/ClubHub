@@ -1116,7 +1116,7 @@ export default function AdminReportsSection({ courts = [], plans = [], lang = "e
                             accent="#eab308"
                         />
                         <DashboardMetric
-                            label={t(lang, "8. Tournament Prizes", "8. جوائز البطولات")}
+                            label={t(lang, "8. Tournaments", "8. البطولات")}
                             value={fmtMoney(tournamentPrizeStats.sum)}
                             sub={t(lang, `${tournamentRows.length} tournaments · Avg prize ${fmtMoney(tournamentPrizeStats.avg)} · Avg fee ${fmtMoney(tournamentFeeStats.avg)}`, `${tournamentRows.length} بطولة · متوسط الجائزة ${fmtMoney(tournamentPrizeStats.avg)}`)}
                             icon="tournaments"
