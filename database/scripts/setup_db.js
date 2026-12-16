@@ -155,6 +155,12 @@ async function setupDatabase() {
         ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of bookingCancellationReasonMigration) await pool.request().batch(batch);
 
+        const notificationSessionColumnsMigration = fs.readFileSync(
+            path.join(__dirname, '..', 'schema', '018_remove_notification_session_columns.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of notificationSessionColumnsMigration) await pool.request().batch(batch);
+
         const cancellationProcedure = fs.readFileSync(
             path.join(__dirname, '..', 'procedures', 'sp_cancel_booking.sql'),
             'utf8',

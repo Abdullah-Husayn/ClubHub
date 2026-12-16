@@ -45,6 +45,7 @@ async function run() {
         await executeSqlFile(pool, 'schema/015_booking_cancellations.sql');
         await executeSqlFile(pool, 'schema/016_booking_refund_activity_backfill.sql');
         await executeSqlFile(pool, 'schema/017_remove_booking_cancellation_reason.sql');
+        await executeSqlFile(pool, 'schema/018_remove_notification_session_columns.sql');
 
         // Deploy booking cancellations before tournament migrations that may not apply to older databases.
         await executeSqlFile(pool, 'procedures/sp_cancel_booking.sql');

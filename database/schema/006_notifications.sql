@@ -6,18 +6,13 @@
 
 -- 1. Table: [notification]
 -- Messages sent to users (booking confirmation, program schedule change, etc.)
--- Relationship 'Concern': A notification concerns a training session (optional).
 IF OBJECT_ID('dbo.[notification]', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.[notification] (
         notification_id INT IDENTITY(1,1) PRIMARY KEY,
         message NVARCHAR(500) NOT NULL,
         type VARCHAR(50) NOT NULL,                    -- e.g. 'booking', 'session_rescheduled', 'maintenance'
-        session_program_id INT NULL,
-        session_number INT NULL,
-        sent_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-        CONSTRAINT FK_Notification_TrainingSession FOREIGN KEY (session_program_id, session_number) 
-            REFERENCES dbo.[training_session](program_id, session_number) ON DELETE SET NULL
+        sent_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
     );
 END
 GO
