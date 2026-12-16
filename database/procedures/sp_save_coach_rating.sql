@@ -47,7 +47,7 @@ BEGIN
 
     COMMIT TRANSACTION;
 
-    SELECT rating_id, member_id, coach_id, score, comment, created_at
+    SELECT member_id, coach_id, score, comment, created_at
     FROM dbo.coach_rating
     WHERE member_id = @member_id AND coach_id = @coach_id;
 END;

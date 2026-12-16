@@ -63,9 +63,9 @@ BEGIN
         WHERE booking_id = @booking_id;
 
         INSERT INTO dbo.booking_cancellation
-            (booking_id, cancelled_at, refund_amount)
+            (booking_id, cancelled_at)
         VALUES
-            (@booking_id, @cancelled_at, @final_price);
+            (@booking_id, @cancelled_at);
 
         -- Refund the amount actually paid to the member's wallet
         UPDATE dbo.[user]
@@ -105,7 +105,6 @@ BEGIN
             b.booking_id,
             b.status,
             bc.cancelled_at,
-            @final_price AS refunded_amount,
             u.wallet_balance AS updated_wallet_balance
         FROM dbo.[booking] b
         JOIN dbo.booking_cancellation bc ON bc.booking_id = b.booking_id

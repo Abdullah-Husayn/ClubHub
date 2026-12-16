@@ -82,7 +82,7 @@ export async function seedCoachRatings(pool) {
     }
 
     const ratingCountsRes = await pool.request().query(`
-        SELECT c.user_id AS coach_id, COUNT(cr.rating_id) AS rating_count
+        SELECT c.user_id AS coach_id, COUNT(cr.member_id) AS rating_count
         FROM dbo.coach c
         LEFT JOIN dbo.coach_rating cr ON cr.coach_id = c.user_id
         WHERE c.is_accepted = 1

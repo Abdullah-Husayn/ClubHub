@@ -35,6 +35,7 @@ const labels = {
         cancelledBookings: "Cancelled bookings",
         noCancelledBookings: "No cancelled bookings.",
         cancelledAt: "Cancelled at",
+        paidAt: "Paid at",
         wallet: "Wallet",
         membership: "Membership",
         training: "Training",
@@ -186,7 +187,8 @@ const labels = {
         confirmCancellation: "تأكيد الإلغاء",
         keepBooking: "الاحتفاظ بالحجز",
         cancelledStatus: "ملغي",
-        cancelledAt: "وقت الإلغاء",
+        cancelledAt: "أُلغي في",
+        paidAt: "دُفع في",
         refundReceived: "تم استرداد المبلغ",
         cancellationSuccess:
             "تم إلغاء الحجز وإرجاع المبلغ المدفوع إلى محفظتك.",
@@ -447,10 +449,13 @@ function BookingRow({
     cancelLabel,
     cancelledLabel,
     cancelledAtLabel,
-    refundLabel,
+    paidAtLabel,
 }) {
     const formattedCancelledAt = booking.cancelledAt
         ? dateTimeLabel(booking.cancelledAt, lang)
+        : "";
+    const formattedPaidAt = booking.createdAt
+        ? dateTimeLabel(booking.createdAt, lang)
         : "";
     return (
         <article className="member-booking-row">
@@ -479,22 +484,19 @@ function BookingRow({
             <div className="member-booking-payment">
                 <span className="member-booking-payment-text">
                     <strong>{money(booking.amountPaid)}</strong>
-                    <small
-                        className={
-                            booking.status === "cancelled"
-                                ? "member-booking-cancelled"
-                                : ""
-                        }
-                    >
-                        {booking.status === "cancelled"
-                            ? `${cancelledLabel} · ${refundLabel}: ${money(booking.refundAmount || 0)}`
-                            : lang === "ar"
-                              ? "مدفوع"
-                              : "Paid"}
-                    </small>
-                    {booking.status === "cancelled" && formattedCancelledAt && (
+                    {booking.status === "cancelled" ? (
+                        <small className="member-booking-cancelled">
+                            {formattedCancelledAt
+                                ? `${cancelledAtLabel}: ${formattedCancelledAt}`
+                                : cancelledLabel}
+                        </small>
+                    ) : (
                         <small>
-                            {cancelledAtLabel}: {formattedCancelledAt}
+                            {formattedPaidAt
+                                ? `${paidAtLabel}: ${formattedPaidAt}`
+                                : lang === "ar"
+                                  ? "مدفوع"
+                                  : "Paid"}
                         </small>
                     )}
                 </span>
@@ -929,7 +931,7 @@ export default function MemberDashboard({
                 ...current,
                 ratings: [
                     {
-                        id: savedRating.rating_id,
+                        id: `${savedRating.member_id}-${savedRating.coach_id}`,
                         coachId: Number(savedRating.coach_id),
                         coachName: coach.name,
                         score: savedScore,
@@ -1382,7 +1384,7 @@ export default function MemberDashboard({
                                                 onCancel={() => void cancelBooking(booking)}
                                                 cancelLabel={t.cancelBooking}
                                                 cancelledLabel={t.cancelledStatus}
-                                                refundLabel={t.refundReceived}
+                                                paidAtLabel={t.paidAt}
                                             />
                                         ))
                                     ) : (
@@ -1424,7 +1426,6 @@ export default function MemberDashboard({
                                                 lang={lang}
                                                 cancelledLabel={t.cancelledStatus}
                                                 cancelledAtLabel={t.cancelledAt}
-                                                refundLabel={t.refundReceived}
                                             />
                                         ))
                                     ) : (
@@ -1966,15 +1967,15 @@ export default function MemberDashboard({
                                 )
                                 .slice(0, 2)
                                 .map((booking) => (
-                                    <BookingRow
-                                        key={booking.id}
-                                        booking={booking}
-                                        lang={lang}
-                                        onCancel={() => void cancelBooking(booking)}
-                                        cancelLabel={t.cancelBooking}
-                                        cancelledLabel={t.cancelledStatus}
-                                        refundLabel={t.refundReceived}
-                                    />
+                                            <BookingRow
+                                                key={booking.id}
+                                                booking={booking}
+                                                lang={lang}
+                                                onCancel={() => void cancelBooking(booking)}
+                                                cancelLabel={t.cancelBooking}
+                                                cancelledLabel={t.cancelledStatus}
+                                                paidAtLabel={t.paidAt}
+                                            />
                                 ))}
                         </div>
                     </section>

@@ -1,5 +1,6 @@
 IF OBJECT_ID('dbo.booking_cancellation', 'U') IS NULL
    OR OBJECT_ID('dbo.wallet_transaction', 'U') IS NULL
+   OR OBJECT_ID('dbo.booking', 'U') IS NULL
 BEGIN
     ;THROW 51031, 'BOOKING_REFUND_BACKFILL_SCHEMA_MISSING', 1;
 END;
@@ -13,14 +14,14 @@ BEGIN TRY
         (user_id, amount, type, status, description, description_ar)
     SELECT
         b.member_id,
-        bc.refund_amount,
+        b.final_price,
         'booking_refund',
         'completed',
         CONCAT(N'Booking #', b.booking_id, N' cancellation refund'),
         CONCAT(N'استرداد إلغاء الحجز #', b.booking_id)
     FROM dbo.booking_cancellation bc
     JOIN dbo.[booking] b ON b.booking_id = bc.booking_id
-    WHERE bc.refund_amount > 0
+    WHERE b.final_price > 0
       AND NOT EXISTS (
           SELECT 1
           FROM dbo.wallet_transaction wt

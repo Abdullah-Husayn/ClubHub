@@ -114,12 +114,13 @@ export async function getMemberDashboardFromDb(memberId) {
             ORDER BY s.name ASC, c.name ASC
         `),
         pool.request().input('member_id', sql.Int, memberId).query(`
-            SELECT b.booking_id, b.court_id, c.name AS court_name, s.name AS sport_name,
+            SELECT b.booking_id, c.court_id, c.name AS court_name, s.name AS sport_name,
                    CONVERT(VARCHAR(10), b.play_date, 23) AS play_date,
                    CONVERT(VARCHAR(5), b.start_time, 108) AS start_time,
                    CONVERT(VARCHAR(5), b.end_time, 108) AS end_time,
                    b.duration, b.final_price, b.status,
-                   bc.refund_amount, bc.cancelled_at
+                   CONVERT(VARCHAR(19), b.created_at, 126) AS created_at,
+                   bc.cancelled_at
             FROM dbo.[booking] b
             JOIN dbo.[court] c ON b.court_id = c.court_id
             JOIN dbo.sport s ON c.sport_id = s.sport_id
@@ -236,8 +237,8 @@ export async function getMemberDashboardFromDb(memberId) {
         endTime: b.end_time === '23:59' ? '24:00' : b.end_time,
         durationHours: Math.max(1, Math.round((b.duration || 60) / 60)),
         amountPaid: parseFloat(b.final_price),
-        refundAmount: b.status === 'cancelled' ? parseFloat(b.refund_amount || 0) : 0,
         status: b.status,
+        createdAt: b.created_at || null,
         cancelledAt: b.cancelled_at || null,
     }));
 
@@ -447,11 +448,10 @@ export async function cancelMemberBookingInDb({ memberId, bookingId }) {
 
     const pool = await getDbPool();
     if (pool && result) {
-        const refunded = parseFloat(result.refunded_amount || 0);
         await createMemberNotification(
             pool,
             memberId,
-            `Booking #${bookingId} cancelled. EGP ${refunded.toFixed(2)} refunded to your wallet.`,
+            `Booking #${bookingId} cancelled. The amount paid was refunded to your wallet.`,
             'booking',
         );
     }

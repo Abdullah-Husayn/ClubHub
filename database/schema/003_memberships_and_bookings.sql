@@ -80,8 +80,6 @@ BEGIN
     CREATE TABLE dbo.booking_cancellation (
         booking_id INT NOT NULL PRIMARY KEY,
         cancelled_at DATETIME2 NOT NULL,
-        refund_amount DECIMAL(10,2) NOT NULL
-            CONSTRAINT CK_BookingCancellation_Refund CHECK (refund_amount >= 0),
         CONSTRAINT FK_BookingCancellation_Booking FOREIGN KEY (booking_id)
             REFERENCES dbo.[booking](booking_id) ON DELETE CASCADE
     );

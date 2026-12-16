@@ -618,10 +618,9 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
     const cancelMaintenanceConflict = async (booking) => {
         setCancellingConflictId(booking.booking_id);
         try {
-            const result = await cancelBookingAsAdmin(booking.booking_id, "maintenance");
+            await cancelBookingAsAdmin(booking.booking_id, "maintenance");
             setMaintenanceConflicts((current) => current.filter((item) => item.booking_id !== booking.booking_id));
-            const refunded = result.cancellation?.refunded_amount ?? booking.final_price;
-            showFeedback("success", t(lang, `${fmtMoney(refunded)} refunded to ${booking.member_name}; they were notified.`, `تم رد ${fmtMoney(refunded)} إلى ${booking.member_name} وإخطاره بإلغاء الحجز.`));
+            showFeedback("success", t(lang, `Booking cancelled for ${booking.member_name}; they were notified and refunded.`, `تم إلغاء الحجز لـ ${booking.member_name} وإخطاره برد المبلغ.`));
         } catch (err) {
             showFeedback("error", err.message || t(lang, "Could not cancel and refund this booking.", "تعذر إلغاء الحجز ورد المبلغ."));
         } finally { setCancellingConflictId(null); }

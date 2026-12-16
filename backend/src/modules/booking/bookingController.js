@@ -117,7 +117,7 @@ export async function cancel(req, res) {
         });
 
         return res.status(200).json({
-            message: `Booking cancelled successfully. Amount of ${result.refunded_amount} EGP refunded to your wallet.`,
+            message: 'Booking cancelled successfully. The amount paid was refunded to your wallet.',
             cancellation: result,
         });
     } catch (err) {

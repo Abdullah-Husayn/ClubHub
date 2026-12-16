@@ -88,7 +88,7 @@ export async function cancelMemberBooking(req, res) {
 
         const result = await cancelMemberBookingInDb({ memberId, bookingId });
         return res.status(200).json({
-            message: 'Booking cancelled and refunded.',
+            message: 'Booking cancelled successfully. The amount paid was refunded to your wallet.',
             cancellation: result,
         });
     } catch (err) {

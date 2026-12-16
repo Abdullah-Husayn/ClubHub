@@ -7,6 +7,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const tournamentSchemaPath = path.resolve(here, '../schema/005_teams_and_tournaments.sql');
 const tournamentReportSchemaPath = path.resolve(here, '../schema/015_tournament_winner_archive.sql');
 const migrationPath = path.resolve(here, '../schema/016_coach_rating_composite_primary_key.sql');
+const ratingProcedurePath = path.resolve(here, '../procedures/sp_save_coach_rating.sql');
 const reportsProcedurePath = path.resolve(here, '../procedures/sp_admin_reports.sql');
 
 async function deployCoachRatingKey() {
@@ -38,6 +39,12 @@ async function deployCoachRatingKey() {
             .filter(Boolean);
 
         for (const batch of batches) await pool.request().batch(batch);
+
+        const ratingProcedureBatches = fs.readFileSync(ratingProcedurePath, 'utf8')
+            .split(/^\s*GO\s*$/gim)
+            .map((batch) => batch.trim())
+            .filter(Boolean);
+        for (const batch of ratingProcedureBatches) await pool.request().batch(batch);
 
         const reportsBatches = fs.readFileSync(reportsProcedurePath, 'utf8')
             .split(/^\s*GO\s*$/gim)

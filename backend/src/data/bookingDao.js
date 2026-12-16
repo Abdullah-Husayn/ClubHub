@@ -102,7 +102,7 @@ export async function cancelBookingInDb({ bookingId, userId, cancellationReason 
         }
     }
 
-    return { booking_id: bookingId, status: 'cancelled', refunded_amount: 150.00 };
+    return { booking_id: bookingId, status: 'cancelled' };
 }
 
 export async function getMemberBookingsFromDb(memberId) {

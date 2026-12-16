@@ -59,7 +59,9 @@ async function runRatingIntegrationTest() {
                 throw new Error(`Rating submission failed (${response.status}): ${JSON.stringify(await response.json())}`);
             }
             const result = await response.json();
-            if (!result.rating || result.rating.coach_id !== coachId) {
+            if (!result.rating ||
+                result.rating.member_id !== memberId ||
+                result.rating.coach_id !== coachId) {
                 throw new Error('Rating submission did not return the saved rating.');
             }
             return result.rating;

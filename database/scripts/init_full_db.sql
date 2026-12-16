@@ -205,8 +205,6 @@ BEGIN
     CREATE TABLE dbo.booking_cancellation (
         booking_id INT NOT NULL PRIMARY KEY,
         cancelled_at DATETIME2 NOT NULL,
-        refund_amount DECIMAL(10,2) NOT NULL
-            CONSTRAINT CK_BookingCancellation_Refund CHECK (refund_amount >= 0),
         CONSTRAINT FK_BookingCancellation_Booking FOREIGN KEY (booking_id)
             REFERENCES dbo.[booking](booking_id) ON DELETE CASCADE
     );
@@ -225,8 +223,8 @@ BEGIN
             ;THROW 51030, ''CANCELLED_BOOKING_MISSING_TIMESTAMP'', 1;
         END;
 
-        INSERT INTO dbo.booking_cancellation (booking_id, cancelled_at, refund_amount)
-        SELECT b.booking_id, b.cancelled_at, b.final_price
+        INSERT INTO dbo.booking_cancellation (booking_id, cancelled_at)
+        SELECT b.booking_id, b.cancelled_at
         FROM dbo.[booking] b
         WHERE b.status = ''cancelled''
           AND NOT EXISTS (
@@ -915,9 +913,9 @@ BEGIN
         WHERE booking_id = @booking_id;
 
         INSERT INTO dbo.booking_cancellation
-            (booking_id, cancelled_at, refund_amount)
+            (booking_id, cancelled_at)
         VALUES
-            (@booking_id, @cancelled_at, @final_price);
+            (@booking_id, @cancelled_at);
 
         UPDATE dbo.[user]
         SET wallet_balance = wallet_balance + @final_price
@@ -953,7 +951,6 @@ BEGIN
 
         SELECT 
             b.booking_id, b.status, bc.cancelled_at,
-            @final_price AS refunded_amount,
             u.wallet_balance AS updated_wallet_balance
         FROM dbo.[booking] b
         JOIN dbo.booking_cancellation bc ON bc.booking_id = b.booking_id
