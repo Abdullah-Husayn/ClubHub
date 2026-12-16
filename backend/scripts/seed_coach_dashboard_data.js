@@ -1,4 +1,5 @@
 import { getDbPool, sql } from '../src/config/db.js';
+import { seedCoachRatings } from './seed_coach_ratings.js';
 
 async function seedCoachData() {
     console.log('🚀 Seeding realistic data for Coach Dashboard...');
@@ -83,9 +84,9 @@ async function seedCoachData() {
             FROM dbo.[user] u
             JOIN dbo.coach c ON u.user_id = c.user_id
             JOIN dbo.sport s ON c.sport_id = s.sport_id
-            WHERE u.user_type = 'coach'
+            WHERE u.user_type = 'coach' AND c.is_accepted = 1
         `);
-        console.log(`Found ${coachesRes.recordset.length} coaches.`);
+        console.log(`Found ${coachesRes.recordset.length} accepted coaches.`);
         if (coachesRes.recordset.length === 0) {
             console.error('No coaches found in DB.');
             process.exit(1);
@@ -173,7 +174,6 @@ async function seedCoachData() {
         await pool.request().input('coach_id', sql.Int, coachId).query(`
             DELETE FROM dbo.wallet_transaction WHERE user_id = @coach_id;
             DELETE FROM dbo.user_notification WHERE user_id = @coach_id;
-            DELETE FROM dbo.coach_rating WHERE coach_id = @coach_id;
             DELETE FROM dbo.training_program WHERE coach_id = @coach_id;
         `);
 
@@ -332,26 +332,8 @@ async function seedCoachData() {
                 `);
         }
 
-        // 7. Seed Coach Ratings
-        console.log('5️⃣ Seeding Coach Ratings...');
-        const reviews = [
-            { memberIdx: 3, score: 5, comment: 'Amazing coach, very patient and professional!' },
-            { memberIdx: 4, score: 5, comment: 'Learned so much in a short time. Highly recommend!' },
-            { memberIdx: 0, score: 4, comment: 'Great sessions, clear instructions.' },
-            { memberIdx: 1, score: 5, comment: 'Best coach at ClubHub!' },
-            { memberIdx: 2, score: 4, comment: 'Very knowledgeable. Looking forward to the next program.' },
-        ];
-        for (const r of reviews) {
-            await pool.request()
-                .input('member_id', sql.Int, memberUserIds[r.memberIdx].userId)
-                .input('coach_id', sql.Int, coachId)
-                .input('score', sql.Int, r.score)
-                .input('comment', sql.NVarChar(500), r.comment)
-                .query(`
-                    INSERT INTO dbo.coach_rating (member_id, coach_id, score, comment, created_at)
-                    VALUES (@member_id, @coach_id, @score, @comment, DATEADD(day, -${5 + r.score}, SYSUTCDATETIME()));
-                `);
-        }
+        // 7. Seed two demo ratings per accepted coach, preserving member reviews.
+        await seedCoachRatings(pool);
 
         // 8. Seed Notifications
         console.log('6️⃣ Seeding Notifications...');

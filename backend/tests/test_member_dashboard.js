@@ -89,10 +89,35 @@ async function runTests() {
         }
         console.log(`✅ POST /api/member/bookings/${bookingId}/cancel -> 200 OK (refunded=${cancelData.cancellation.refunded_amount})`);
 
+        const updatedDashRes = await fetch(`${baseUrl}/api/member/dashboard`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        const updatedDashData = await updatedDashRes.json();
+        const cancelledBooking = updatedDashData.dashboard?.upcomingBookings?.find(
+            (booking) => booking.id === bookingId,
+        );
+        if (cancelledBooking?.status !== 'cancelled' || !cancelledBooking.cancelledAt) {
+            throw new Error('Cancelled booking details were not returned from booking_cancellation.');
+        }
+        const refundActivity = updatedDashData.dashboard?.transactions?.find(
+            (transaction) => transaction.description === `Booking #${bookingId} cancellation refund`,
+        );
+        if (!refundActivity ||
+            Math.abs(refundActivity.amount - Number(cancelData.cancellation.refunded_amount)) > 0.01) {
+            throw new Error('Booking refund was not added to recent wallet activity.');
+        }
+
         // Clean up test booking & test notifications/transactions created by this test
         await pool.request()
             .input('booking_id', sql.Int, bookingId)
-            .query(`DELETE FROM dbo.[booking] WHERE booking_id = @booking_id`);
+            .input('user_id', sql.Int, member.user_id)
+            .input('description', sql.NVarChar(255), `Booking #${bookingId} cancellation refund`)
+            .query(`
+                DELETE FROM dbo.wallet_transaction
+                WHERE user_id = @user_id AND description = @description;
+                DELETE FROM dbo.booking_cancellation WHERE booking_id = @booking_id;
+                DELETE FROM dbo.[booking] WHERE booking_id = @booking_id;
+            `);
 
         console.log('\n🎉 Member Dashboard backend integration verified!');
     } finally {

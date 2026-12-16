@@ -1,9 +1,8 @@
 -- ============================================================================
 -- Script: 004_court_booking_seed.sql
--- Description: Realistic seed data for testing the court booking & hold system:
+-- Description: Realistic seed data for testing court bookings:
 --   - Sets wallet balance to 5000.00 for Admin, Coach, and Member.
 --   - Inserts a confirmed booking for tomorrow on Court 1 (10:00 - 11:00).
---   - Inserts an expired hold for tomorrow on Court 1 (14:00 - 15:00).
 --   - Inserts a maintenance window for tomorrow on Court 2 (12:00 - 16:00).
 -- Database: Microsoft SQL Server (T-SQL)
 -- ============================================================================
@@ -37,7 +36,6 @@ BEGIN
     INSERT INTO dbo.[booking] (
         member_id,
         court_id,
-        referee_id,
         play_date,
         start_time,
         duration,
@@ -52,7 +50,6 @@ BEGIN
     VALUES (
         @member_id,
         @court1_id,
-        NULL,
         @tomorrow,
         '10:00:00',
         60,
@@ -71,48 +68,7 @@ BEGIN
     PRINT 'Seed confirmed booking on Court 1 already exists.';
 END
 
--- 4. Expired Hold on Court 1 tomorrow at 14:00 - 15:00
-IF NOT EXISTS (
-    SELECT 1 FROM dbo.[slot_hold]
-    WHERE court_id = @court1_id
-      AND play_date = @tomorrow
-      AND start_time = '14:00:00'
-)
-BEGIN
-    INSERT INTO dbo.[slot_hold] (
-        user_id,
-        court_id,
-        play_date,
-        start_time,
-        end_time,
-        base_price,
-        discount_applied,
-        final_price,
-        created_at,
-        expires_at,
-        status
-    )
-    VALUES (
-        @coach_id,
-        @court1_id,
-        @tomorrow,
-        '14:00:00',
-        '15:00:00',
-        350.00,
-        0.00,
-        350.00,
-        DATEADD(HOUR, -2, SYSDATETIME()),
-        DATEADD(HOUR, -1, SYSDATETIME()),
-        'Expired'
-    );
-    PRINT 'Inserted seed expired hold on Court 1.';
-END
-ELSE
-BEGIN
-    PRINT 'Seed expired hold on Court 1 already exists.';
-END
-
--- 5. Maintenance Period on Court 2 tomorrow from 12:00 to 16:00
+-- 4. Maintenance Period on Court 2 tomorrow from 12:00 to 16:00
 DECLARE @maint_start DATETIME2 = CAST(CONCAT(@tomorrow, ' 12:00:00') AS DATETIME2);
 DECLARE @maint_end DATETIME2 = CAST(CONCAT(@tomorrow, ' 16:00:00') AS DATETIME2);
 

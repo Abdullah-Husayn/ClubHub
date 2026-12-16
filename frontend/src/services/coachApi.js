@@ -150,15 +150,6 @@ export async function fetchCoachRatings() {
     return data.ratings || [];
 }
 
-export async function submitCoachRating(ratingData) {
-    const res = await fetch(`${API_BASE_URL}/coach/ratings`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(ratingData),
-    });
-    return handleResponse(res);
-}
-
 // 5. Wallet & Withdrawals
 export async function fetchCoachWallet() {
     const res = await fetch(`${API_BASE_URL}/coach/wallet`, {

@@ -118,7 +118,7 @@ function DashboardSection({ coach, programs, lang, totalEarnings, onNavigate }) 
                 <StatCard label={t(lang, "Wallet Balance", "رصيد المحفظة")} value={fmtMoney(coach.walletBalance)} icon="wallet" accent="#365cf5" />
                 <StatCard label={t(lang, "Total Earnings", "إجمالي الأرباح")} value={fmtMoney(totalEarnings || coach.totalEarnings)} icon="reports" accent="#2563eb" />
                 <StatCard label={t(lang, "Total Trainees", "إجمالي المتدربين")} value={coach.totalTrainees || 0} icon="trainees" accent="#7c3aed" />
-                <StatCard label={t(lang, "Average Rating", "متوسط التقييم")} value={`${coach.averageRating || 5} / 5`}
+                <StatCard label={t(lang, "Average Rating", "متوسط التقييم")} value={`${coach.ratingCount ? coach.averageRating.toFixed(1) : "—"} / 5`}
                     sub={t(lang, `${coach.ratingCount || 0} reviews`, `${coach.ratingCount || 0} تقييماً`)} icon="ratings" accent="#d97706" />
             </div>
 
@@ -696,7 +696,7 @@ function TraineesSection({ trainees, lang }) {
 }
 
 /* ─── Section: Ratings ────────────────────────────────────────── */
-function RatingsSection({ ratings, lang }) {
+function RatingsSection({ ratings, lang, onRefresh, refreshing, error }) {
     const list = ratings || [];
     const avg = list.length
         ? list.reduce((sum, rating) => sum + (Number(rating.score) || 0), 0) / list.length
@@ -708,8 +708,19 @@ function RatingsSection({ ratings, lang }) {
                     <h2 className="ch-page-title">{t(lang, "My Ratings", "تقييماتي")}</h2>
                     <p className="ch-page-sub">{t(lang, "Feedback from members who completed your programs.", "آراء المتدربين الذين أكملوا برامجك.")}</p>
                 </div>
+                <button
+                    className="ch-btn ch-btn--ghost ch-btn--sm"
+                    type="button"
+                    onClick={onRefresh}
+                    disabled={refreshing}
+                >
+                    {refreshing
+                        ? t(lang, "Refreshing...", "جارٍ التحديث...")
+                        : t(lang, "Refresh", "تحديث")}
+                </button>
             </div>
 
+            {error && <div className="ch-alert ch-alert--error" role="alert">{error}</div>}
             <div className="ch-rating-hero">
                 <div className="ch-rating-score">{list.length ? avg.toFixed(1) : "—"}</div>
                 <div className="ch-rating-detail">
@@ -925,12 +936,14 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
         walletBalance: 0,
         totalEarnings: 0,
         totalTrainees: 0,
-        averageRating: 5.0,
+        averageRating: 0,
         ratingCount: 0,
     }));
     const [programs, setPrograms] = useState([]);
     const [trainees, setTrainees] = useState([]);
     const [ratings, setRatings] = useState([]);
+    const [ratingsRefreshing, setRatingsRefreshing] = useState(false);
+    const [ratingsError, setRatingsError] = useState("");
     const [walletBalance, setWalletBalance] = useState(0);
     const [walletActivity, setWalletActivity] = useState([]);
     const [notifications, setNotifications] = useState([]);
@@ -994,6 +1007,28 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
         return () => { mounted = false; };
     }, []);
 
+    const refreshCoachRatings = async () => {
+        setRatingsRefreshing(true);
+        setRatingsError("");
+        try {
+            const latestRatings = await fetchCoachRatings();
+            setRatings(latestRatings);
+            const averageRating = latestRatings.length
+                ? latestRatings.reduce((sum, rating) => sum + (Number(rating.score) || 0), 0) / latestRatings.length
+                : 0;
+            setProfile((current) => ({
+                ...current,
+                averageRating,
+                ratingCount: latestRatings.length,
+            }));
+        } catch (error) {
+            console.error("Error refreshing coach ratings:", error);
+            setRatingsError(error.message || t(lang, "Could not refresh ratings.", "تعذر تحديث التقييمات."));
+        } finally {
+            setRatingsRefreshing(false);
+        }
+    };
+
     const totalEarnings = (walletActivity || []).filter((item) => item.type === "earning" && item.status === "completed").reduce((sum, item) => sum + item.amount, 0);
     const unreadCount = (notifications || []).filter((n) => !n.read).length;
     const isRtl = lang === "ar";
@@ -1022,7 +1057,7 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
             case "dashboard":     return <DashboardSection coach={{ ...profile, walletBalance }} programs={programs} lang={lang} totalEarnings={totalEarnings} onNavigate={setActiveSection} />;
             case "programs":      return <ProgramsSection programs={programs} setPrograms={setPrograms} setNotifications={setNotifications} attendance={attendance} setAttendance={setAttendance} coachSport={coachSport} lang={lang} trainees={trainees} />;
             case "trainees":      return <TraineesSection trainees={trainees} lang={lang} />;
-            case "ratings":       return <RatingsSection ratings={ratings} lang={lang} />;
+            case "ratings":       return <RatingsSection ratings={ratings} lang={lang} onRefresh={refreshCoachRatings} refreshing={ratingsRefreshing} error={ratingsError} />;
             case "profile":       return <ProfileSection profile={profile} setProfile={setProfile} coachName={displayName} lang={lang} />;
             case "wallet":        return <WalletSection balance={walletBalance} setBalance={setWalletBalance} activity={walletActivity} setActivity={setWalletActivity} lang={lang} />;
             case "notifications": return <NotificationsSection notifications={notifications} setNotifications={setNotifications} lang={lang} />;

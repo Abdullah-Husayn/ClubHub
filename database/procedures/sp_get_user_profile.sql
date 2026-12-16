@@ -22,8 +22,6 @@ BEGIN
         u.last_name,
         u.email,
         u.phone,
-        u.gender,
-        u.date_of_birth,
         u.wallet_balance,
         u.user_type AS role,
         u.created_at,

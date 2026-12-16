@@ -39,8 +39,6 @@ BEGIN
         last_name NVARCHAR(50) NOT NULL,
         email VARCHAR(100) NOT NULL UNIQUE,
         phone VARCHAR(25) NOT NULL,
-        gender VARCHAR(10) NULL CHECK (gender IN ('Male', 'Female', 'Other')),
-        date_of_birth DATE NULL,
         wallet_balance DECIMAL(10,2) NOT NULL DEFAULT 0.00,
         user_type VARCHAR(10) NOT NULL CHECK (user_type IN ('admin', 'coach', 'member')),
         created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
@@ -103,9 +101,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_register_member
     @first_name     NVARCHAR(50),
     @last_name      NVARCHAR(50),
     @email          VARCHAR(100),
-    @phone          VARCHAR(25),
-    @gender         VARCHAR(10) = NULL,
-    @date_of_birth  DATE = NULL
+    @phone          VARCHAR(25)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -125,11 +121,11 @@ BEGIN
     BEGIN TRY
         INSERT INTO dbo.[user] (
             user_name, password_hash, first_name, last_name, email,
-            phone, gender, date_of_birth, wallet_balance, user_type
+            phone, wallet_balance, user_type
         )
         VALUES (
             @user_name, @password_hash, @first_name, @last_name, @email,
-            @phone, @gender, @date_of_birth, 0.00, 'member'
+            @phone, 0.00, 'member'
         );
 
         DECLARE @new_user_id INT = SCOPE_IDENTITY();
@@ -371,12 +367,12 @@ BEGIN
     BEGIN TRANSACTION;
     INSERT INTO dbo.[user] (
         user_name, password_hash, first_name, last_name, email,
-        phone, gender, wallet_balance, user_type
+        phone, wallet_balance, user_type
     )
     VALUES (
         'headadmin',
         '$2b$10$oUlZL.dXFhWfFEXlBRyi5ewAcNZINltfDofK/S/Vb6q03eZBGyWde', -- Admin@2026
-        N'Club', N'Admin', 'admin@clubhub.com', '+201000000001', 'Male', 0.00, 'admin'
+        N'Club', N'Admin', 'admin@clubhub.com', '+201000000001', 0.00, 'admin'
     );
 
     DECLARE @head_admin_id INT = SCOPE_IDENTITY();

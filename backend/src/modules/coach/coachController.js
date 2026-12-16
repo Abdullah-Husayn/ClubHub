@@ -16,7 +16,6 @@ import {
     markCoachNotificationsReadInDb,
     saveSessionAttendanceInDb,
     getAvailableCourtsForCoachFromDb,
-    submitCoachRatingInDb,
 } from '../../data/coachDao.js';
 
 /**
@@ -216,20 +215,6 @@ export async function getCoachRatings(req, res) {
     } catch (err) {
         console.error('getCoachRatings error:', err);
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
-    }
-}
-
-// POST /api/coach/ratings (Submit rating)
-export async function submitCoachRating(req, res) {
-    try {
-        const coachId = req.user.userId || req.user.user_id;
-        const { memberId, score, comment } = req.body;
-        const rawMemberId = memberId ? parseInt(String(memberId).replace('m-', ''), 10) : 2;
-        await submitCoachRatingInDb({ memberId: rawMemberId, coachId, score: parseInt(score, 10), comment });
-        res.status(201).json({ success: true, message: 'Rating submitted successfully.' });
-    } catch (err) {
-        console.error('submitCoachRating error:', err);
-        res.status(400).json({ success: false, code: err.code || 'INVALID_INPUT', message: err.message });
     }
 }
 

@@ -45,8 +45,6 @@ BEGIN
         last_name NVARCHAR(50) NULL,
         email VARCHAR(100) NOT NULL UNIQUE,
         phone VARCHAR(25) NULL,
-        gender VARCHAR(10) NULL CHECK (gender IN ('Male', 'Female', 'Other')),
-        date_of_birth DATE NULL,
         wallet_balance DECIMAL(10,2) NOT NULL DEFAULT 0.00,
         user_type VARCHAR(10) NOT NULL CHECK (user_type IN ('admin', 'coach', 'member')),
         created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()

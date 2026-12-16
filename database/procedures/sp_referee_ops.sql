@@ -23,7 +23,7 @@ BEGIN
         r.is_available,
         r.sport_id,
         s.name AS sport_name,
-        (SELECT COUNT(*) FROM dbo.[booking] b WHERE b.referee_id = r.referee_id AND b.status = 'confirmed') AS active_booking_count,
+        0 AS active_booking_count,
         (SELECT COUNT(*) FROM dbo.[match] m WHERE m.referee_id = r.referee_id AND m.status IN ('scheduled', 'in_progress')) AS scheduled_match_count
     FROM dbo.[referee] r
     JOIN dbo.sport s ON s.sport_id = r.sport_id
@@ -129,7 +129,7 @@ BEGIN
         r.is_available,
         r.sport_id,
         s.name AS sport_name,
-        (SELECT COUNT(*) FROM dbo.[booking] b WHERE b.referee_id = r.referee_id AND b.status = 'confirmed') AS active_booking_count,
+        0 AS active_booking_count,
         (SELECT COUNT(*) FROM dbo.[match] m WHERE m.referee_id = r.referee_id AND m.status IN ('scheduled', 'in_progress')) AS scheduled_match_count
     FROM dbo.[referee] r
     JOIN dbo.sport s ON s.sport_id = r.sport_id

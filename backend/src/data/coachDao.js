@@ -960,34 +960,3 @@ export async function saveSessionAttendanceInDb(coachId, programId, sessionNumbe
     return { success: true };
 }
 
-/**
- * 17. Submit Coach Rating (persists in dbo.coach_rating)
- */
-export async function submitCoachRatingInDb({ memberId, coachId, score, comment }) {
-    if (score < 1 || score > 5) {
-        const err = new Error('Rating score must be between 1 and 5.');
-        err.code = 'INVALID_SCORE';
-        throw err;
-    }
-
-    const pool = await getDbPool();
-    if (!pool) return null;
-
-    await pool.request()
-        .input('member_id', sql.Int, memberId)
-        .input('coach_id', sql.Int, coachId)
-        .input('score', sql.Int, score)
-        .input('comment', sql.NVarChar(500), comment || null)
-        .query(`
-            MERGE INTO dbo.coach_rating AS target
-            USING (VALUES (@member_id, @coach_id)) AS source (member_id, coach_id)
-            ON target.member_id = source.member_id AND target.coach_id = source.coach_id
-            WHEN MATCHED THEN
-                UPDATE SET score = @score, comment = @comment, created_at = SYSUTCDATETIME()
-            WHEN NOT MATCHED THEN
-                INSERT (member_id, coach_id, score, comment, created_at)
-                VALUES (@member_id, @coach_id, @score, @comment, SYSUTCDATETIME());
-        `);
-
-    return { success: true };
-}

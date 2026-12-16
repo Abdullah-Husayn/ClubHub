@@ -31,8 +31,6 @@ BEGIN
         last_name NVARCHAR(50) NULL,
         email VARCHAR(100) NOT NULL UNIQUE,
         phone VARCHAR(25) NULL,
-        gender VARCHAR(10) NULL CHECK (gender IN ('Male', 'Female', 'Other')),
-        date_of_birth DATE NULL,
         wallet_balance DECIMAL(10,2) NOT NULL DEFAULT 0.00,
         user_type VARCHAR(10) NOT NULL CHECK (user_type IN ('admin', 'coach', 'member')),
         created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
@@ -183,7 +181,6 @@ BEGIN
         booking_id INT IDENTITY(1,1) PRIMARY KEY,
         member_id INT NOT NULL,
         court_id INT NOT NULL,
-        referee_id INT NULL,
         play_date DATE NOT NULL,
         start_time TIME NOT NULL,
         duration INT NOT NULL CHECK (duration > 0),
@@ -195,14 +192,51 @@ BEGIN
             CHECK (status IN ('confirmed', 'cancelled', 'completed')),
         request_a_referee BIT NOT NULL DEFAULT 0,
         booked_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-        cancelled_at DATETIME2 NULL,
         CONSTRAINT FK_Booking_Member FOREIGN KEY (member_id) 
             REFERENCES dbo.[member](user_id),
         CONSTRAINT FK_Booking_Court FOREIGN KEY (court_id) 
-            REFERENCES dbo.[court](court_id),
-        CONSTRAINT FK_Booking_Referee FOREIGN KEY (referee_id) 
-            REFERENCES dbo.[referee](referee_id) ON DELETE SET NULL
+            REFERENCES dbo.[court](court_id)
     );
+END
+GO
+
+IF OBJECT_ID('dbo.booking_cancellation', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.booking_cancellation (
+        booking_id INT NOT NULL PRIMARY KEY,
+        cancelled_at DATETIME2 NOT NULL,
+        refund_amount DECIMAL(10,2) NOT NULL
+            CONSTRAINT CK_BookingCancellation_Refund CHECK (refund_amount >= 0),
+        CONSTRAINT FK_BookingCancellation_Booking FOREIGN KEY (booking_id)
+            REFERENCES dbo.[booking](booking_id) ON DELETE CASCADE
+    );
+END
+GO
+
+IF COL_LENGTH('dbo.booking', 'cancelled_at') IS NOT NULL
+BEGIN
+    EXEC sys.sp_executesql N'
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.[booking]
+            WHERE status = ''cancelled'' AND cancelled_at IS NULL
+        )
+        BEGIN
+            ;THROW 51030, ''CANCELLED_BOOKING_MISSING_TIMESTAMP'', 1;
+        END;
+
+        INSERT INTO dbo.booking_cancellation (booking_id, cancelled_at, refund_amount)
+        SELECT b.booking_id, b.cancelled_at, b.final_price
+        FROM dbo.[booking] b
+        WHERE b.status = ''cancelled''
+          AND NOT EXISTS (
+              SELECT 1
+              FROM dbo.booking_cancellation bc
+              WHERE bc.booking_id = b.booking_id
+          );
+
+        ALTER TABLE dbo.[booking] DROP COLUMN cancelled_at;
+    ';
 END
 GO
 
@@ -396,11 +430,7 @@ BEGIN
         notification_id INT IDENTITY(1,1) PRIMARY KEY,
         message NVARCHAR(500) NOT NULL,
         type VARCHAR(50) NOT NULL,
-        session_program_id INT NULL,
-        session_number INT NULL,
-        sent_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-        CONSTRAINT FK_Notification_TrainingSession FOREIGN KEY (session_program_id, session_number) 
-            REFERENCES dbo.[training_session](program_id, session_number) ON DELETE SET NULL
+        sent_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
     );
 END
 GO
@@ -433,9 +463,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_register_member
     @first_name     NVARCHAR(50),
     @last_name      NVARCHAR(50),
     @email          VARCHAR(100),
-    @phone          VARCHAR(25),
-    @gender         VARCHAR(10) = NULL,
-    @date_of_birth  DATE = NULL
+    @phone          VARCHAR(25)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -455,11 +483,11 @@ BEGIN
     BEGIN TRY
         INSERT INTO dbo.[user] (
             user_name, password_hash, first_name, last_name, email,
-            phone, gender, date_of_birth, wallet_balance, user_type
+            phone, wallet_balance, user_type
         )
         VALUES (
             @user_name, @password_hash, @first_name, @last_name, @email,
-            @phone, @gender, @date_of_birth, 0.00, 'member'
+            @phone, 0.00, 'member'
         );
 
         DECLARE @new_user_id INT = SCOPE_IDENTITY();
@@ -597,8 +625,6 @@ BEGIN
         u.last_name,
         u.email,
         u.phone,
-        u.gender,
-        u.date_of_birth,
         u.wallet_balance,
         u.user_type AS role,
         u.created_at,
@@ -715,132 +741,126 @@ BEGIN
 END;
 GO
 
--- 7. sp_book_court (Complex)
+-- ============================================================================
+-- Procedure: dbo.sp_book_court
+-- Purpose: Atomically validate, charge, and create a court booking.
+-- Parameters: @member_id, @court_id, @play_date, @start_time, @duration.
+-- Tables touched: booking, court, court_maintenance, training_session, match,
+--                 member_membership, membership_plan, user.
+-- Caller: Member booking API and legacy booking API.
+-- ============================================================================
 CREATE OR ALTER PROCEDURE dbo.sp_book_court
-    @member_id          INT,
-    @court_id           INT,
-    @play_date          DATE,
-    @start_time         TIME,
-    @duration           INT = 60,
-    @request_referee    BIT = 0
+    @member_id       INT,
+    @court_id        INT,
+    @play_date       DATE,
+    @start_time      TIME,
+    @duration        INT = 60
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.[member] WHERE user_id = @member_id)
-    BEGIN
-        THROW 51001, 'MEMBER_NOT_FOUND', 1;
-    END
-
-    DECLARE @court_status VARCHAR(20);
-    DECLARE @price_per_hour DECIMAL(10,2);
-    DECLARE @sport_id INT;
-
-    SELECT 
-        @court_status = status,
-        @price_per_hour = price_per_hour,
-        @sport_id = sport_id
-    FROM dbo.[court]
-    WHERE court_id = @court_id;
-
-    IF @court_status IS NULL
-    BEGIN
-        THROW 51002, 'COURT_NOT_FOUND', 1;
-    END
-
-    IF @court_status <> 'available'
-    BEGIN
-        THROW 51003, 'COURT_NOT_AVAILABLE', 1;
-    END
-
-    DECLARE @end_time TIME = DATEADD(minute, @duration, @start_time);
-    DECLARE @start_datetime DATETIME2 = CAST(CONCAT(@play_date, ' ', @start_time) AS DATETIME2);
-    DECLARE @end_datetime DATETIME2 = CAST(CONCAT(@play_date, ' ', @end_time) AS DATETIME2);
-
-    IF EXISTS (
-        SELECT 1 FROM dbo.[court_maintenance]
-        WHERE court_id = @court_id
-          AND status IN ('scheduled', 'in_progress')
-          AND NOT (end_date <= @start_datetime OR start_date >= @end_datetime)
-    )
-    BEGIN
-        THROW 51004, 'COURT_UNDER_MAINTENANCE', 1;
-    END
-
-    IF EXISTS (
-        SELECT 1 FROM dbo.[booking]
-        WHERE court_id = @court_id
-          AND play_date = @play_date
-          AND status = 'confirmed'
-          AND NOT (end_time <= @start_time OR start_time >= @end_time)
-    )
-    BEGIN
-        THROW 51005, 'SLOT_ALREADY_BOOKED', 1;
-    END
-
-    DECLARE @discount_percentage DECIMAL(5,2) = 0.00;
-    SELECT TOP 1 @discount_percentage = p.discount_percentage
-    FROM dbo.[member_membership] mm
-    JOIN dbo.[membership_plan] p ON mm.plan_id = p.plan_id
-    WHERE mm.member_id = @member_id
-      AND mm.status = 'active'
-      AND @play_date BETWEEN mm.start_date AND mm.end_date
-    ORDER BY p.discount_percentage DESC;
-
-    DECLARE @base_price DECIMAL(10,2) = (@price_per_hour * (@duration / 60.0));
-    DECLARE @discount_applied DECIMAL(10,2) = ROUND(@base_price * (@discount_percentage / 100.0), 2);
-    DECLARE @final_price DECIMAL(10,2) = @base_price - @discount_applied;
-
-    DECLARE @current_wallet DECIMAL(10,2);
-    SELECT @current_wallet = wallet_balance FROM dbo.[user] WHERE user_id = @member_id;
-
-    IF @current_wallet < @final_price
-    BEGIN
-        THROW 51006, 'INSUFFICIENT_WALLET_BALANCE', 1;
-    END
-
-    DECLARE @assigned_referee_id INT = NULL;
-    IF @request_referee = 1
-    BEGIN
-        SELECT TOP 1 @assigned_referee_id = referee_id
-        FROM dbo.[referee]
-        WHERE sport_id = @sport_id AND is_available = 1
-        ORDER BY referee_id ASC;
-    END
-
     BEGIN TRANSACTION;
     BEGIN TRY
+        IF NOT EXISTS (SELECT 1 FROM dbo.[member] WHERE user_id = @member_id)
+            THROW 51001, 'MEMBER_NOT_FOUND', 1;
+
+        DECLARE @court_status VARCHAR(20);
+        DECLARE @price_per_hour DECIMAL(10,2);
+        SELECT @court_status = status, @price_per_hour = price_per_hour
+        FROM dbo.[court] WITH (UPDLOCK, HOLDLOCK)
+        WHERE court_id = @court_id;
+
+        IF @court_status IS NULL THROW 51002, 'COURT_NOT_FOUND', 1;
+        IF @court_status <> 'available' THROW 51003, 'COURT_NOT_AVAILABLE', 1;
+        IF @duration <= 0 OR @duration > 960
+            THROW 51008, 'INVALID_BOOKING_DURATION', 1;
+        IF @play_date < CAST(SYSDATETIME() AS DATE)
+           OR (@play_date = CAST(SYSDATETIME() AS DATE) AND @start_time <= CAST(SYSDATETIME() AS TIME))
+            THROW 51009, 'CANNOT_BOOK_PAST_SLOT', 1;
+
+        DECLARE @start_minutes INT = DATEDIFF(MINUTE, CAST('00:00' AS TIME), @start_time);
+        IF @start_minutes + @duration > 1440
+            THROW 51010, 'INVALID_BOOKING_DURATION', 1;
+
+        DECLARE @end_time TIME = CASE
+            WHEN @start_minutes + @duration >= 1440 THEN CAST('23:59:59' AS TIME)
+            ELSE CAST(DATEADD(MINUTE, @duration, CAST(@start_time AS DATETIME2)) AS TIME)
+        END;
+        DECLARE @start_datetime DATETIME2 = CAST(CONCAT(@play_date, ' ', CONVERT(VARCHAR(8), @start_time, 108)) AS DATETIME2);
+        DECLARE @end_datetime DATETIME2 = CASE
+            WHEN @start_minutes + @duration >= 1440 THEN DATEADD(SECOND, -1, DATEADD(DAY, 1, CAST(@play_date AS DATETIME2)))
+            ELSE DATEADD(MINUTE, @duration, @start_datetime)
+        END;
+
+        IF EXISTS (
+            SELECT 1 FROM dbo.[booking] WITH (UPDLOCK, HOLDLOCK)
+            WHERE court_id = @court_id AND play_date = @play_date AND status = 'confirmed'
+              AND NOT (end_time <= @start_time OR start_time >= @end_time)
+        ) THROW 51005, 'SLOT_ALREADY_BOOKED', 1;
+
+        IF EXISTS (
+            SELECT 1 FROM dbo.[court_maintenance] WITH (UPDLOCK, HOLDLOCK)
+            WHERE court_id = @court_id AND status IN ('scheduled', 'in_progress')
+              AND NOT (end_date <= @start_datetime OR start_date >= @end_datetime)
+        ) THROW 51004, 'COURT_UNDER_MAINTENANCE', 1;
+
+        IF OBJECT_ID('dbo.training_session', 'U') IS NOT NULL AND EXISTS (
+            SELECT 1 FROM dbo.[training_session] WITH (UPDLOCK, HOLDLOCK)
+            WHERE court_id = @court_id AND session_date = @play_date AND status = 'scheduled'
+              AND NOT (end_time <= @start_time OR start_time >= @end_time)
+        ) THROW 51011, 'SLOT_BLOCKED_TRAINING', 1;
+
+        IF OBJECT_ID('dbo.[match]', 'U') IS NOT NULL AND EXISTS (
+            SELECT 1 FROM dbo.[match] WITH (UPDLOCK, HOLDLOCK)
+            WHERE court_id = @court_id AND match_date = @play_date
+              AND status IN ('scheduled', 'in_progress')
+              AND NOT (end_time <= @start_time OR start_time >= @end_time)
+        ) THROW 51012, 'SLOT_BLOCKED_MATCH', 1;
+
+        DECLARE @discount_percentage DECIMAL(5,2) = 0.00;
+        SELECT TOP 1 @discount_percentage = p.discount_percentage
+        FROM dbo.[member_membership] mm
+        JOIN dbo.[membership_plan] p ON mm.plan_id = p.plan_id
+        WHERE mm.member_id = @member_id AND mm.status = 'active'
+          AND @play_date BETWEEN mm.start_date AND mm.end_date
+        ORDER BY p.discount_percentage DESC;
+
+        DECLARE @base_price DECIMAL(10,2) = ROUND(@price_per_hour * (@duration / 60.0), 2);
+        DECLARE @discount_applied DECIMAL(10,2) = ROUND(@base_price * (@discount_percentage / 100.0), 2);
+        DECLARE @final_price DECIMAL(10,2) = @base_price - @discount_applied;
+        DECLARE @current_wallet DECIMAL(10,2);
+        SELECT @current_wallet = wallet_balance
+        FROM dbo.[user] WITH (UPDLOCK, HOLDLOCK)
+        WHERE user_id = @member_id;
+
+        IF @current_wallet IS NULL THROW 51013, 'MEMBER_NOT_FOUND', 1;
+        IF @current_wallet < @final_price THROW 51006, 'INSUFFICIENT_WALLET_BALANCE', 1;
+
         UPDATE dbo.[user]
         SET wallet_balance = wallet_balance - @final_price
         WHERE user_id = @member_id;
 
         INSERT INTO dbo.[booking] (
-            member_id, court_id, referee_id, play_date, start_time,
-            duration, end_time, base_price, discount_applied, final_price,
-            status, request_a_referee, booked_at
+            member_id, court_id, play_date, start_time, duration, end_time,
+            base_price, discount_applied, final_price, status, booked_at
         )
         VALUES (
-            @member_id, @court_id, @assigned_referee_id, @play_date, @start_time,
-            @duration, @end_time, @base_price, @discount_applied, @final_price,
-            'confirmed', @request_referee, SYSUTCDATETIME()
+            @member_id, @court_id, @play_date, @start_time, @duration, @end_time,
+            @base_price, @discount_applied, @final_price, 'confirmed', SYSUTCDATETIME()
         );
 
         DECLARE @new_booking_id INT = SCOPE_IDENTITY();
-
         COMMIT TRANSACTION;
 
-        SELECT 
-            b.booking_id, b.play_date, b.start_time, b.duration, b.end_time,
-            c.name AS court_name, s.name AS sport_name, b.base_price,
-            b.discount_applied, b.final_price, b.status,
-            r.first_name + ' ' + r.last_name AS referee_name,
-            u.wallet_balance AS new_wallet_balance
+        SELECT b.booking_id, b.play_date, b.start_time, b.duration, b.end_time,
+               c.name AS court_name, s.name AS sport_name,
+               b.base_price, b.discount_applied, b.final_price, b.status,
+               u.wallet_balance AS new_wallet_balance
         FROM dbo.[booking] b
-        JOIN dbo.[court] c ON b.court_id = c.court_id
-        JOIN dbo.sport s ON c.sport_id = s.sport_id
-        JOIN dbo.[user] u ON b.member_id = u.user_id
-        LEFT JOIN dbo.[referee] r ON b.referee_id = r.referee_id
+        JOIN dbo.[court] c ON c.court_id = b.court_id
+        JOIN dbo.sport s ON s.sport_id = c.sport_id
+        JOIN dbo.[user] u ON u.user_id = b.member_id
         WHERE b.booking_id = @new_booking_id;
     END TRY
     BEGIN CATCH
@@ -888,13 +908,30 @@ BEGIN
 
     BEGIN TRANSACTION;
     BEGIN TRY
+        DECLARE @cancelled_at DATETIME2 = SYSUTCDATETIME();
+
         UPDATE dbo.[booking]
-        SET status = 'cancelled', cancelled_at = SYSUTCDATETIME()
+        SET status = 'cancelled'
         WHERE booking_id = @booking_id;
+
+        INSERT INTO dbo.booking_cancellation
+            (booking_id, cancelled_at, refund_amount)
+        VALUES
+            (@booking_id, @cancelled_at, @final_price);
 
         UPDATE dbo.[user]
         SET wallet_balance = wallet_balance + @final_price
         WHERE user_id = @member_id;
+
+        IF @final_price > 0
+        BEGIN
+            INSERT INTO dbo.wallet_transaction
+                (user_id, amount, type, status, description, description_ar)
+            VALUES
+                (@member_id, @final_price, 'booking_refund', 'completed',
+                 CONCAT(N'Booking #', @booking_id, N' cancellation refund'),
+                 CONCAT(N'استرداد إلغاء الحجز #', @booking_id));
+        END;
 
         IF @cancellation_reason = N'maintenance' AND @member_id <> @user_id
         BEGIN
@@ -915,10 +952,11 @@ BEGIN
         COMMIT TRANSACTION;
 
         SELECT 
-            b.booking_id, b.status, b.cancelled_at,
+            b.booking_id, b.status, bc.cancelled_at,
             @final_price AS refunded_amount,
             u.wallet_balance AS updated_wallet_balance
         FROM dbo.[booking] b
+        JOIN dbo.booking_cancellation bc ON bc.booking_id = b.booking_id
         JOIN dbo.[user] u ON b.member_id = u.user_id
         WHERE b.booking_id = @booking_id;
     END TRY

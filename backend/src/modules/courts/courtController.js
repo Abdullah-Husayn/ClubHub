@@ -8,7 +8,7 @@ import {
     createSportInDb,
     deleteSportInDb,
 } from '../../data/courtDao.js';
-import { getCourtSlotsFromDb } from '../../data/holdDao.js';
+import { getCourtSlotsFromDb } from '../../data/courtSlotDao.js';
 
 /**
  * ============================================================================

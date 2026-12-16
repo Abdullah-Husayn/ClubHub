@@ -65,7 +65,6 @@ export async function createMemberBooking(req, res) {
         console.error('Member booking error:', err.message);
         if (
             err.code === 'SLOT_ALREADY_BOOKED' ||
-            err.code === 'SLOT_ALREADY_HELD' ||
             err.code === 'COURT_UNDER_MAINTENANCE' ||
             err.code === 'SLOT_BLOCKED_TRAINING' ||
             err.code === 'SLOT_BLOCKED_MATCH'
@@ -175,12 +174,14 @@ export async function enrollMemberProgram(req, res) {
 
 export async function submitMemberCoachRating(req, res) {
     try {
-        const memberId = req.user.userId;
-        const coachId = parseInt(req.body.coachId, 10);
-        const score = parseInt(req.body.score, 10);
+        const memberId = req.user.userId || req.user.user_id;
+        const coachId = Number(req.body.coachId);
+        const score = Number(req.body.score);
         const comment = String(req.body.comment || '').trim();
 
-        if (!coachId || !score || comment.length < 5) {
+        if (!Number.isInteger(coachId) || coachId <= 0 ||
+            !Number.isInteger(score) || score < 1 || score > 5 ||
+            comment.length < 5 || comment.length > 500) {
             return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'coachId, score (1-5), and comment (min 5 chars) are required.' });
         }
 
@@ -188,6 +189,12 @@ export async function submitMemberCoachRating(req, res) {
         return res.status(200).json({ message: 'Rating saved.', ...result });
     } catch (err) {
         console.error('Member rating error:', err.message);
+        if (err.code === 'COACH_NOT_FOUND') {
+            return res.status(404).json({ code: err.code, message: 'The selected coach was not found or is not available.' });
+        }
+        if (err.code === 'INVALID_SCORE') {
+            return res.status(400).json({ code: err.code, message: 'Rating score must be between 1 and 5.' });
+        }
         return res.status(500).json({ code: 'SERVER_ERROR', message: err.message });
     }
 }
