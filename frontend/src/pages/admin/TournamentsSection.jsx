@@ -307,7 +307,9 @@ function MatchCard({ match, tournament, teams, lang, saving, onSave }) {
             ? outcome !== "tie"
             : outcome === "tie" || outcome !== String(Number(score[1]) > Number(score[2]) ? match.team1_id : match.team2_id)
         : false;
-    const locked = ["completed", "cancelled"].includes(match.status)
+    const hasSavedResult = typeof match.result === "string" && Boolean(match.result.trim());
+    const locked = hasSavedResult
+        || ["completed", "cancelled"].includes(match.status)
         || Boolean(tournament?.prize_awarded || tournament?.winner_team_id);
     const outcomeName = match.is_tie
         ? t(lang, "Tie", "\u062a\u0639\u0627\u062f\u0644")
