@@ -173,11 +173,31 @@ async function setupDatabase() {
         ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of bookingCancellationRefundAmountMigration) await pool.request().batch(batch);
 
+        const bookingRefereeMigration = fs.readFileSync(
+            path.join(__dirname, '..', 'schema', '020_remove_booking_referee_and_require_match_referee.sql'),
+            'utf8',
+        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+        for (const batch of bookingRefereeMigration) await pool.request().batch(batch);
+
         const cancellationProcedure = fs.readFileSync(
             path.join(__dirname, '..', 'procedures', 'sp_cancel_booking.sql'),
             'utf8',
         ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of cancellationProcedure) await pool.request().batch(batch);
+
+        for (const migrationFile of [
+            '012_tournament_scoped_teams.sql',
+            '013_tournament_team_size.sql',
+            '014_tournament_wallet_fee.sql',
+            '015_tournament_winner_archive.sql',
+            '016_tournament_owned_teams.sql',
+            '017_match_result_outcomes.sql',
+            '018_remove_team_creator_column.sql',
+        ]) {
+            const batches = fs.readFileSync(path.join(__dirname, '..', 'schema', migrationFile), 'utf8')
+                .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+            for (const batch of batches) await pool.request().batch(batch);
+        }
 
         const membershipProcedures = fs.readFileSync(
             path.join(__dirname, '..', 'procedures', 'sp_manage_membership_plan.sql'),

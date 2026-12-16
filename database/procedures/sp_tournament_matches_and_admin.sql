@@ -3,7 +3,7 @@
 --             dbo.sp_match_record_result
 -- Purpose: Admin tournament lifecycle, match scheduling with an explicitly
 --          selected sport-matched referee, and match result recording.
--- Tables Touched: [admin], [tournament], [tournament_team], [team], [court],
+-- Tables Touched: [admin], [tournament], [team], [court],
 --                 [court_maintenance], [booking], [training_session],
 --                 [referee], [match]
 -- Caller: Backend tournament API (admin)
@@ -28,7 +28,7 @@ BEGIN
         THROW 51310, 'INVALID_TOURNAMENT_STATUS', 1;
 
     -- Winner selection and completion must use the admin tournament workflow,
-    -- which awards the prize, snapshots the winner, and archives scoped teams.
+    -- which awards the prize and stores the tournament winner.
     IF @winner_team_id IS NOT NULL OR @status = 'completed'
         THROW 51344, 'USE_ADMIN_TOURNAMENT_WORKSPACE', 1;
 
@@ -104,10 +104,11 @@ BEGIN
            OR (@match_date = CAST(SYSDATETIME() AS DATE) AND @start_time <= CAST(SYSDATETIME() AS TIME))
             THROW 51343, 'MATCH_DATE_IN_PAST', 1;
 
-        -- Verify both teams are registered in this tournament
-        IF NOT EXISTS (SELECT 1 FROM dbo.[tournament_team] WHERE tournament_id = @tournament_id AND team_id = @team1_id)
-           OR NOT EXISTS (SELECT 1 FROM dbo.[tournament_team] WHERE tournament_id = @tournament_id AND team_id = @team2_id)
-            THROW 51325, 'TEAM_NOT_REGISTERED', 1;
+        -- Teams belong to exactly one tournament. Roster fullness is not
+        -- required, so newly created teams can be scheduled for testing.
+        IF NOT EXISTS (SELECT 1 FROM dbo.team WHERE tournament_id=@tournament_id AND team_id=@team1_id)
+           OR NOT EXISTS (SELECT 1 FROM dbo.team WHERE tournament_id=@tournament_id AND team_id=@team2_id)
+            THROW 51325, 'TEAM_NOT_IN_TOURNAMENT', 1;
 
         -- Validate court (must exist, be available, and belong to tournament sport)
         DECLARE @c_sport_id INT;
@@ -216,6 +217,7 @@ BEGIN
             CONVERT(VARCHAR(5), m.end_time, 108) AS end_time,
             m.result,
             m.status,
+            m.is_tie,
             m.team1_id,
             t1.name AS team1_name,
             m.team2_id,
@@ -246,6 +248,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_match_record_result
     @match_id       INT,
     @result         NVARCHAR(100) = NULL,
     @winner_team_id INT = NULL,
+    @is_tie         BIT = 0,
     @status         VARCHAR(20) = 'completed'
 AS
 BEGIN
@@ -276,6 +279,13 @@ BEGIN
     IF @winner_team_id IS NOT NULL AND @winner_team_id NOT IN (@team1_id, @team2_id)
         THROW 51342, 'INVALID_MATCH_WINNER', 1;
 
+    DECLARE @clean_result NVARCHAR(100) = NULLIF(LTRIM(RTRIM(@result)), N'');
+    IF (@clean_result IS NULL AND (@winner_team_id IS NOT NULL OR @is_tie = 1))
+       OR (@clean_result IS NOT NULL AND ((@winner_team_id IS NULL AND @is_tie = 0)
+                                      OR (@winner_team_id IS NOT NULL AND @is_tie = 1)))
+       OR (@status = 'completed' AND @clean_result IS NULL)
+        THROW 51345, 'MATCH_RESULT_REQUIRES_WINNER_OR_TIE', 1;
+
     SELECT @old_winner_id=winner_team_id,@old_status=status,@tournament_id=tournament_id,@round=round
     FROM dbo.[match] WHERE match_id=@match_id;
 
@@ -283,8 +293,9 @@ BEGIN
     BEGIN TRY
     UPDATE dbo.[match]
     SET
-        result = NULLIF(LTRIM(RTRIM(@result)), N''),
+        result = @clean_result,
         winner_team_id = @winner_team_id,
+        is_tie = @is_tie,
         status = @status
     WHERE match_id = @match_id;
 
@@ -316,6 +327,7 @@ BEGIN
         CONVERT(VARCHAR(5), m.end_time, 108) AS end_time,
         m.result,
         m.status,
+        m.is_tie,
         m.team1_id,
         t1.name AS team1_name,
         m.team2_id,

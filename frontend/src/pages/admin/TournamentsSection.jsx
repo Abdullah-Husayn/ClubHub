@@ -67,8 +67,8 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
 
     const selectedTournament = data.tournaments.find((x) => Number(x.tournament_id) === Number(matchForm.tournamentId));
     const registeredIds = selectedTournament?.registered_team_ids || [];
-    // The tournament registration table is authoritative for this list. The
-    // match scheduling procedure still checks that each team is active/full.
+    // Each team belongs directly to one tournament. Match eligibility does
+    // not depend on the roster being full.
     const registeredTeams = data.teams.filter((x) => Number(x.tournament_id) === Number(selectedTournament?.tournament_id)
         && registeredIds.map(Number).includes(Number(x.team_id)));
     const tournamentStartDate = selectedTournament?.start_date ? String(selectedTournament.start_date).slice(0, 10) : "";
@@ -283,6 +283,45 @@ function field(setter, key) { return (e) => setter((prev) => ({ ...prev, [key]: 
 function Field({ label, children }) { return <div className="adm-form-group"><label>{label}</label>{children}</div>; }
 function MatchCard({ match, teams, lang, saving, onSave }) {
     const [result, setResult] = useState(match.result || "");
-    const [winner, setWinner] = useState(match.winner_team_id ? String(match.winner_team_id) : "");
-    return <div className="adm-match-card"><div className="adm-match-head"><strong>{match.team1_name} vs {match.team2_name}</strong><span>{match.round} · {match.court_name}</span></div><div className="adm-match-meta"><span>{String(match.match_date).slice(0, 10)} · {String(match.start_time).slice(0, 5)}–{String(match.end_time).slice(0, 5)}</span><span>{match.referee_name || "—"}</span><span>{match.status}</span></div><div className="adm-form-row"><Field label={t(lang, "Result", "\u0627\u0644\u0646\u062a\u064a\u062c\u0629")}><input className="adm-input" value={result} onChange={(e) => setResult(e.target.value)} placeholder="2–1" /></Field><Field label={t(lang, "Winner", "\u0627\u0644\u0641\u0627\u0626\u0632")}><select className="adm-input adm-select" value={winner} onChange={(e) => setWinner(e.target.value)}><option value="">{t(lang, "No winner", "\u0644\u0627 \u064a\u0648\u062c\u062f \u0641\u0627\u0626\u0632")}</option>{teams.filter((x) => [Number(match.team1_id), Number(match.team2_id)].includes(Number(x.team_id))).map((x) => <option key={x.team_id} value={x.team_id}>{x.name}</option>)}</select></Field><button className="adm-btn adm-btn--primary" type="button" disabled={saving || !result.trim()} onClick={() => onSave({ result, winnerTeamId: winner || null, status: "completed" })}>{t(lang, "Save result", "\u062d\u0641\u0638 \u0627\u0644\u0646\u062a\u064a\u062c\u0629")}</button></div></div>;
+    const [outcome, setOutcome] = useState(match.is_tie ? "tie" : match.winner_team_id ? String(match.winner_team_id) : "");
+    const participatingTeams = teams.filter((team) => [Number(match.team1_id), Number(match.team2_id)].includes(Number(team.team_id)));
+
+    return (
+        <div className="adm-match-card">
+            <div className="adm-match-head">
+                <strong>{match.team1_name} vs {match.team2_name}</strong>
+                <span>{match.round} · {match.court_name}</span>
+            </div>
+            <div className="adm-match-meta">
+                <span>{String(match.match_date).slice(0, 10)} · {String(match.start_time).slice(0, 5)}–{String(match.end_time).slice(0, 5)}</span>
+                <span>{match.referee_name || "—"}</span>
+                <span>{match.status}</span>
+            </div>
+            <div className="adm-form-row">
+                <Field label={t(lang, "Result", "النتيجة")}>
+                    <input className="adm-input" value={result} onChange={(event) => setResult(event.target.value)} placeholder="2–1" />
+                </Field>
+                <Field label={t(lang, "Winner or tie", "الفائز أو تعادل")}>
+                    <select className="adm-input adm-select" value={outcome} onChange={(event) => setOutcome(event.target.value)}>
+                        <option value="">{t(lang, "Choose winner or tie", "اختر الفائز أو تعادل")}</option>
+                        <option value="tie">{t(lang, "Tie", "تعادل")}</option>
+                        {participatingTeams.map((team) => <option key={team.team_id} value={team.team_id}>{team.name}</option>)}
+                    </select>
+                </Field>
+                <button
+                    className="adm-btn adm-btn--primary"
+                    type="button"
+                    disabled={saving || !result.trim() || !outcome}
+                    onClick={() => onSave({
+                        result,
+                        winnerTeamId: outcome === "tie" ? null : outcome,
+                        isTie: outcome === "tie",
+                        status: "completed",
+                    })}
+                >
+                    {t(lang, "Save result", "حفظ نتيجة المباراة")}
+                </button>
+            </div>
+        </div>
+    );
 }

@@ -432,21 +432,6 @@ export async function fetchTournamentsData() {
     return { tournaments: data.tournaments || [], teams: data.teams || [], matches: data.matches || [], referees: data.referees || [] };
 }
 
-export async function fetchPendingTeamApprovals() {
-    const response = await fetch(`${API_BASE_URL}/admin/teams/pending`, { headers: getAuthHeaders() });
-    const data = await handleResponse(response);
-    return data.teams || [];
-}
-
-export async function decideTeamApproval(teamId, decision) {
-    const response = await fetch(`${API_BASE_URL}/admin/teams/${teamId}/decision`, {
-        method: "PATCH",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ decision }),
-    });
-    return handleResponse(response);
-}
-
 export async function createTournament(payload) {
     const body = {
         name: payload.name?.trim(),
@@ -489,8 +474,8 @@ export async function createTournamentMatch(tournamentId, payload) {
     return handleResponse(res);
 }
 
-export async function recordMatchResult(matchId, { result, winnerTeamId, status = "completed" }) {
-    const res = await fetch(`${API_BASE_URL}/admin/tournaments/matches/${matchId}/result`, { method: "PATCH", headers: getAuthHeaders(), body: JSON.stringify({ result, winnerTeamId, status }) });
+export async function recordMatchResult(matchId, { result, winnerTeamId, isTie = false, status = "completed" }) {
+    const res = await fetch(`${API_BASE_URL}/admin/tournaments/matches/${matchId}/result`, { method: "PATCH", headers: getAuthHeaders(), body: JSON.stringify({ result, winnerTeamId, isTie, status }) });
     return handleResponse(res);
 }
 

@@ -26,7 +26,10 @@ BEGIN
 
         IF @sport_id IS NULL
             THROW 51404, 'TOURNAMENT_NOT_FOUND', 1;
-        IF @tournament_status NOT IN ('upcoming', 'in_progress') OR @prize_awarded = 1
+        -- Status is refreshed by tournament reads and can lag behind the
+        -- calendar. Keep registration open through the end date unless the
+        -- tournament was cancelled or a winner/prize has been recorded.
+        IF @tournament_status = 'cancelled' OR @prize_awarded = 1
            OR @winner_team_id IS NOT NULL OR @end_date < CAST(SYSDATETIME() AS DATE)
             THROW 51405, 'TOURNAMENT_CLOSED', 1;
 
@@ -43,13 +46,7 @@ BEGIN
               AND pending_team.tournament_id = @tournament_id
         )
             THROW 51414, 'TOURNAMENT_JOIN_REQUEST_PENDING', 1;
-        IF (
-            SELECT COUNT(*) FROM (
-                SELECT team_id FROM dbo.tournament_team WHERE tournament_id = @tournament_id
-                UNION
-                SELECT team_id FROM dbo.team WHERE tournament_id = @tournament_id AND status <> 'archived'
-            ) AS tournament_teams
-        ) >= @max_teams
+        IF (SELECT COUNT(*) FROM dbo.team WHERE tournament_id = @tournament_id) >= @max_teams
             THROW 51407, 'TOURNAMENT_TEAM_LIMIT_REACHED', 1;
 
         SELECT @wallet_balance = wallet_balance
@@ -58,10 +55,8 @@ BEGIN
         IF @wallet_balance < @entry_fee
             THROW 51107, 'INSUFFICIENT_WALLET_BALANCE', 1;
 
-        INSERT INTO dbo.team (name, created_by_member_id, sport_id, head_member_id,
-                              max_members, status, tournament_id)
-        VALUES (LTRIM(RTRIM(@name)), @member_id, @sport_id, @member_id,
-                @team_size, 'active', @tournament_id);
+        INSERT INTO dbo.team (name, head_member_id, tournament_id, amount_paid)
+        VALUES (LTRIM(RTRIM(@name)), @member_id, @tournament_id, @entry_fee);
 
         DECLARE @team_id INT = CONVERT(INT, SCOPE_IDENTITY());
         INSERT INTO dbo.team_member (team_id, member_id) VALUES (@team_id, @member_id);
@@ -80,14 +75,11 @@ BEGIN
                  CONCAT(N'رسوم اشتراك البطولة للفريق ', @name));
         END;
 
-        INSERT INTO dbo.tournament_team (tournament_id, team_id, amount_paid)
-        VALUES (@tournament_id, @team_id, @entry_fee);
-
         DECLARE @notification_id INT;
         INSERT INTO dbo.notification (message, type)
         SELECT CONCAT(N'You created team "', LTRIM(RTRIM(@name)), N'" for ', name,
                       N'. ', CONVERT(NVARCHAR(30), @entry_fee), N' EGP was taken from your wallet.'),
-               'tournament_team'
+               'tournament_entry'
         FROM dbo.tournament WHERE tournament_id = @tournament_id;
         SET @notification_id = CONVERT(INT, SCOPE_IDENTITY());
         INSERT INTO dbo.user_notification (notification_id, user_id, is_read)
@@ -95,8 +87,8 @@ BEGIN
 
         COMMIT TRANSACTION;
 
-        SELECT t.team_id, t.name, t.tournament_id, t.sport_id, t.head_member_id,
-               t.created_by_member_id, t.max_members, t.status, 1 AS member_count,
+        SELECT t.team_id, t.name, t.tournament_id, @sport_id AS sport_id, t.head_member_id,
+               @team_size AS max_members, 1 AS member_count,
                @entry_fee AS amount_paid, (@wallet_balance - @entry_fee) AS new_wallet_balance
         FROM dbo.team t WHERE t.team_id = @team_id;
     END TRY
@@ -119,7 +111,7 @@ BEGIN
     BEGIN TRANSACTION;
     BEGIN TRY
         DECLARE @tournament_status VARCHAR(20), @tournament_end_date DATE,
-                @prize_awarded BIT, @winner_team_id INT, @team_status VARCHAR(20),
+                @prize_awarded BIT, @winner_team_id INT,
                 @team_tournament_id INT, @max_members INT,
                 @team_name NVARCHAR(100), @leader_id INT, @requester_name NVARCHAR(200),
                 @tournament_name NVARCHAR(150), @notification_id INT;
@@ -130,19 +122,18 @@ BEGIN
         WHERE tournament_id = @tournament_id;
         IF @tournament_status IS NULL
             THROW 51404, 'TOURNAMENT_NOT_FOUND', 1;
-        IF @tournament_status NOT IN ('upcoming', 'in_progress') OR @prize_awarded = 1
+        IF @tournament_status = 'cancelled' OR @prize_awarded = 1
            OR @winner_team_id IS NOT NULL OR @tournament_end_date < CAST(SYSDATETIME() AS DATE)
             THROW 51405, 'TOURNAMENT_CLOSED', 1;
 
-        SELECT @team_status = t.status, @team_tournament_id = t.tournament_id,
-               @max_members = t.max_members, @team_name = t.name,
-               @leader_id = COALESCE(t.head_member_id, t.created_by_member_id)
+        SELECT @team_tournament_id = t.tournament_id,
+               @max_members = tr.team_size, @team_name = t.name,
+               @leader_id = t.head_member_id
         FROM dbo.team t WITH (UPDLOCK, HOLDLOCK)
+        JOIN dbo.tournament tr ON tr.tournament_id=t.tournament_id
         WHERE t.team_id = @team_id;
-        IF @team_status IS NULL OR @team_tournament_id IS NULL OR @team_tournament_id <> @tournament_id
+        IF @team_tournament_id IS NULL OR @team_tournament_id <> @tournament_id
             THROW 51408, 'TOURNAMENT_TEAM_NOT_FOUND', 1;
-        IF @team_status <> 'active'
-            THROW 51409, 'TEAM_NOT_ACCEPTING_MEMBERS', 1;
 
         IF EXISTS (SELECT 1 FROM dbo.team_member WHERE team_id = @team_id AND member_id = @member_id)
             THROW 51411, 'ALREADY_TEAM_MEMBER', 1;

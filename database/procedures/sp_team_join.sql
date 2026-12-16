@@ -18,7 +18,7 @@ BEGIN
         IF NOT EXISTS (SELECT 1 FROM dbo.[member] WHERE user_id = @member_id)
             THROW 51210, 'MEMBER_NOT_FOUND', 1;
 
-        IF NOT EXISTS (SELECT 1 FROM dbo.[team] WITH (UPDLOCK, HOLDLOCK) WHERE team_id = @team_id AND status = 'active')
+        IF NOT EXISTS (SELECT 1 FROM dbo.[team] WITH (UPDLOCK, HOLDLOCK) WHERE team_id = @team_id)
             THROW 51211, 'TEAM_NOT_FOUND', 1;
 
         IF EXISTS (SELECT 1 FROM dbo.[team_member] WITH (UPDLOCK, HOLDLOCK) WHERE team_id = @team_id AND member_id = @member_id)
@@ -29,14 +29,15 @@ BEGIN
             FROM dbo.team_member tm WITH (UPDLOCK, HOLDLOCK)
             JOIN dbo.[team] current_team ON current_team.team_id = tm.team_id
             JOIN dbo.[team] target_team ON target_team.team_id = @team_id
+            JOIN dbo.tournament current_tournament ON current_tournament.tournament_id=current_team.tournament_id
+            JOIN dbo.tournament target_tournament ON target_tournament.tournament_id=target_team.tournament_id
             WHERE tm.member_id = @member_id
-              AND target_team.sport_id IS NOT NULL
-              AND current_team.sport_id = target_team.sport_id
+              AND current_tournament.sport_id = target_tournament.sport_id
         )
             THROW 51220, 'SPORT_TEAM_MEMBERSHIP_EXISTS', 1;
 
         DECLARE @leader_id INT;
-        SELECT @leader_id = COALESCE(head_member_id, created_by_member_id)
+        SELECT @leader_id = head_member_id
         FROM dbo.[team] WITH (UPDLOCK, HOLDLOCK)
         WHERE team_id = @team_id;
 
@@ -101,7 +102,7 @@ BEGIN
     BEGIN TRANSACTION;
     BEGIN TRY
     DECLARE @creator_id INT;
-    SELECT @creator_id = COALESCE(head_member_id, created_by_member_id)
+    SELECT @creator_id = head_member_id
     FROM dbo.[team] WITH (UPDLOCK, HOLDLOCK)
     WHERE team_id = @team_id;
     IF @@ROWCOUNT = 0 THROW 51211, 'TEAM_NOT_FOUND', 1;
@@ -117,12 +118,10 @@ BEGIN
 
     IF @creator_id = @member_id
     BEGIN
+        IF EXISTS(SELECT 1 FROM dbo.[match] WHERE team1_id=@team_id OR team2_id=@team_id)
+            THROW 51223, 'TEAM_HAS_MATCH_HISTORY', 1;
         DELETE FROM dbo.[team_member] WHERE team_id = @team_id AND member_id = @member_id;
-        UPDATE dbo.[team]
-        SET created_by_member_id = NULL,
-            head_member_id = NULL,
-            status = 'archived'
-        WHERE team_id = @team_id;
+        DELETE FROM dbo.[team] WHERE team_id=@team_id;
     END
     ELSE
     BEGIN
@@ -151,9 +150,9 @@ BEGIN
     BEGIN TRANSACTION;
     BEGIN TRY
         DECLARE @current_leader_id INT;
-        SELECT @current_leader_id = COALESCE(head_member_id, created_by_member_id)
+        SELECT @current_leader_id = head_member_id
         FROM dbo.[team] WITH (UPDLOCK, HOLDLOCK)
-        WHERE team_id = @team_id AND status = 'active';
+        WHERE team_id = @team_id;
         IF @@ROWCOUNT = 0 THROW 51211, 'TEAM_NOT_FOUND', 1;
         IF @current_leader_id IS NULL OR @current_leader_id <> @leader_member_id
             THROW 51216, 'TEAM_LEADER_REQUIRED', 1;

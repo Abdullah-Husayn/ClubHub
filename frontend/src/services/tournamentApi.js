@@ -64,32 +64,6 @@ export async function fetchAllTeams() {
     return data.teams || [];
 }
 
-export async function fetchMyTeams() {
-    const res = await fetch(`${API_BASE_URL}/teams/mine`, {
-        headers: getAuthHeaders(),
-    });
-    const data = await handleResponse(res);
-    return data.teams || [];
-}
-
-export async function fetchTeamDetail(teamId) {
-    const res = await fetch(`${API_BASE_URL}/teams/${teamId}`, {
-        headers: getAuthHeaders(),
-    });
-    const data = await handleResponse(res);
-    return data.team;
-}
-
-export async function createTeam(name, sportId) {
-    const res = await fetch(`${API_BASE_URL}/teams`, {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ name, sportId }),
-    });
-    const data = await handleResponse(res);
-    return data.team;
-}
-
 export async function createTournamentTeam(tournamentId, { name }) {
     const res = await fetch(`${API_BASE_URL}/teams/tournaments/${tournamentId}/teams`, {
         method: "POST",
@@ -109,15 +83,6 @@ export async function requestJoinTournamentTeam(tournamentId, teamId) {
     return data.request;
 }
 
-export async function joinTeam(teamId) {
-    const res = await fetch(`${API_BASE_URL}/teams/${teamId}/members`, {
-        method: "POST",
-        headers: getAuthHeaders(),
-    });
-    const data = await handleResponse(res);
-    return data.request || data.membership;
-}
-
 export async function fetchTeamJoinRequests(teamId) {
     const res = await fetch(`${API_BASE_URL}/teams/${teamId}/join-requests`, {
         headers: getAuthHeaders(),
@@ -134,22 +99,6 @@ export async function reviewTeamJoinRequest(teamId, requestId, decision) {
     });
     const data = await handleResponse(res);
     return data.request;
-}
-
-export async function leaveTeam(teamId) {
-    const res = await fetch(`${API_BASE_URL}/teams/${teamId}/members/me`, {
-        method: "DELETE",
-        headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
-}
-
-export async function removeTeamMember(teamId, memberId) {
-    const res = await fetch(`${API_BASE_URL}/teams/${teamId}/members/${memberId}`, {
-        method: "DELETE",
-        headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
 }
 
 // ---------------------------------------------------------------------------
@@ -191,16 +140,6 @@ export async function updateTournamentStatus(tournamentId, payload) {
     });
     const data = await handleResponse(res);
     return data.tournament;
-}
-
-export async function registerTeamInTournament(tournamentId, teamId) {
-    const res = await fetch(`${API_BASE_URL}/tournaments/${tournamentId}/registrations`, {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ teamId }),
-    });
-    const data = await handleResponse(res);
-    return data.registration;
 }
 
 export async function scheduleMatch(tournamentId, payload) {

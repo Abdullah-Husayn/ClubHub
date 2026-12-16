@@ -1,5 +1,4 @@
 import {
-    createTeam as createTeamInDb,
     createTournamentTeam as createTournamentTeamInDb,
     createTournament as createTournamentInDb,
     deleteAdminTournament as deleteTournamentInDb,
@@ -13,7 +12,6 @@ import {
     listTeamJoinRequests as listTeamJoinRequestsInDb,
     listTournaments,
     recordMatchResult as recordMatchResultInDb,
-    registerTeam,
     requestJoinTournamentTeam as requestJoinTournamentTeamInDb,
     removeTeamMember as removeTeamMemberInDb,
     scheduleMatch as scheduleMatchInDb,
@@ -177,38 +175,6 @@ export async function updateTournamentStatus(req, res) {
     }
 }
 
-export async function register(req, res) {
-    const { tournamentId } = req.params;
-    const { teamId } = req.body || {};
-    if (!positiveId(tournamentId) || !positiveId(teamId)) {
-        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Valid tournamentId and teamId are required.' });
-    }
-    try {
-        const registration = await registerTeam({
-            tournamentId: Number(tournamentId),
-            teamId: Number(teamId),
-            memberId: req.user.userId,
-        });
-        return res.status(201).json({ registration });
-    } catch (error) {
-        const mapped = mapDomainError(error, {
-            TOURNAMENT_NOT_FOUND: [404, 'TOURNAMENT_NOT_FOUND', 'Tournament not found.'],
-            TOURNAMENT_CLOSED: [409, 'TOURNAMENT_CLOSED', 'Tournament is not accepting registrations. Registration closes after its end date or once a winner is recorded.'],
-            TEAM_NOT_FOUND: [404, 'TEAM_NOT_FOUND', 'Team not found.'],
-            TEAM_SPORT_MISMATCH: [400, 'TEAM_SPORT_MISMATCH', 'Choose a team that matches the tournament sport.'],
-            TEAM_ACCESS_DENIED: [403, 'TEAM_ACCESS_DENIED', 'Only the team creator (or a member of a club-seeded team) can register this team.'],
-            ALREADY_REGISTERED: [409, 'ALREADY_REGISTERED', 'This team is already registered in this tournament.'],
-            TOURNAMENT_FULL: [409, 'TOURNAMENT_FULL', 'Tournament has reached its maximum team limit.'],
-            TEAM_NOT_FULL: [409, 'TEAM_NOT_FULL', 'Fill all team places before registering it in the tournament.'],
-            TEAM_NOT_ACCEPTING_MEMBERS: [409, 'TEAM_NOT_ACCEPTING_MEMBERS', 'This team is no longer active.'],
-            INSUFFICIENT_WALLET_BALANCE: [402, 'INSUFFICIENT_WALLET_BALANCE', 'Insufficient wallet balance to pay the tournament entry fee.'],
-        });
-        if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
-        console.error('Tournament registration failed:', error.message);
-        return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not register team.' });
-    }
-}
-
 export async function scheduleMatch(req, res) {
     const { tournamentId } = req.params;
     const {
@@ -263,7 +229,7 @@ export async function scheduleMatch(req, res) {
             INVALID_TIME_RANGE: [400, 'INVALID_TIME_RANGE', 'Match end time must be after start time.'],
             MATCH_DATE_OUT_OF_RANGE: [400, 'MATCH_DATE_OUT_OF_RANGE', 'Match date must fall within the tournament start and end dates.'],
             MATCH_DATE_IN_PAST: [400, 'MATCH_DATE_IN_PAST', 'A match cannot be scheduled in the past.'],
-            TEAM_NOT_REGISTERED: [400, 'TEAM_NOT_REGISTERED', 'Both teams must be registered in this tournament before scheduling a match.'],
+            TEAM_NOT_IN_TOURNAMENT: [400, 'TEAM_NOT_IN_TOURNAMENT', 'Both teams must belong to this tournament.'],
             COURT_NOT_FOUND: [404, 'COURT_NOT_FOUND', 'Court not found.'],
             COURT_NOT_AVAILABLE: [409, 'COURT_NOT_AVAILABLE', 'Selected court is currently not available.'],
             COURT_SPORT_MISMATCH: [400, 'COURT_SPORT_MISMATCH', 'Selected court must match the tournament sport.'],
@@ -286,18 +252,22 @@ export async function scheduleMatch(req, res) {
 
 export async function recordMatchResult(req, res) {
     const { matchId } = req.params;
-    const { result = null, winnerTeamId = null, status = 'completed' } = req.body || {};
+    const { result = null, winnerTeamId = null, isTie = false, status = 'completed' } = req.body || {};
+    const hasWinner = winnerTeamId !== null && winnerTeamId !== '';
+    const hasResult = typeof result === 'string' && Boolean(result.trim());
+    const validOutcome = typeof isTie === 'boolean' && (isTie ? !hasWinner : positiveId(winnerTeamId));
 
-    if (!positiveId(matchId) || !matchStatuses.has(status) || (winnerTeamId !== null && winnerTeamId !== '' && !positiveId(winnerTeamId))) {
-        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Valid matchId, status, and optional winnerTeamId are required.' });
+    if (!positiveId(matchId) || !matchStatuses.has(status) || !hasResult || !validOutcome || (hasWinner && !positiveId(winnerTeamId))) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a result and select the winning team or a tie.' });
     }
 
     try {
         const match = await recordMatchResultInDb({
             adminUserId: req.user.userId,
             matchId: Number(matchId),
-            result: typeof result === 'string' ? result.trim() : null,
-            winnerTeamId: winnerTeamId ? Number(winnerTeamId) : null,
+            result: result.trim(),
+            winnerTeamId: hasWinner ? Number(winnerTeamId) : null,
+            isTie,
             status,
         });
         return res.json({ match });
@@ -306,6 +276,7 @@ export async function recordMatchResult(req, res) {
             UNAUTHORIZED_ADMIN: [403, 'FORBIDDEN', 'Admin privileges required.'],
             MATCH_NOT_FOUND: [404, 'MATCH_NOT_FOUND', 'Match not found.'],
             INVALID_MATCH_WINNER: [400, 'INVALID_MATCH_WINNER', 'Winner must be one of the two teams playing in this match.'],
+            MATCH_RESULT_REQUIRES_WINNER_OR_TIE: [400, 'MATCH_RESULT_REQUIRES_WINNER_OR_TIE', 'Enter a result and select the winning team or a tie.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         console.error('Match result update failed:', error.message);
@@ -350,29 +321,6 @@ export async function teamDetail(req, res) {
     } catch (error) {
         console.error('Team detail failed:', error.message);
         return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not retrieve team details.' });
-    }
-}
-
-export async function createTeam(req, res) {
-    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-    const sportId = Number(req.body?.sportId);
-    if (!name || name.length > 100) {
-        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Team name is required and must be at most 100 characters.' });
-    }
-    if (!positiveId(sportId)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid sport.' });
-    try {
-        const team = await createTeamInDb({ name, sportId, memberId: req.user.userId });
-        return res.status(201).json({ team });
-    } catch (error) {
-        const mapped = mapDomainError(error, {
-            TEAM_NAME_TAKEN: [409, 'TEAM_NAME_TAKEN', 'That team name is already in use.'],
-            MEMBER_NOT_FOUND: [403, 'MEMBER_NOT_FOUND', 'Only member accounts can create teams.'],
-            SPORT_NOT_FOUND: [404, 'SPORT_NOT_FOUND', 'Choose an existing sport.'],
-            SPORT_TEAM_MEMBERSHIP_EXISTS: [409, 'SPORT_TEAM_MEMBERSHIP_EXISTS', 'Leave your current team in this sport before creating or joining another one.'],
-        });
-        if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
-        console.error('Team creation failed:', error.message);
-        return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not create team.' });
     }
 }
 
