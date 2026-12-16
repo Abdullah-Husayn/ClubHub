@@ -11,14 +11,14 @@ async function request(path, options = {}) {
             headers: { "Content-Type": "application/json", ...options.headers },
         });
     } catch {
-        const error = new Error("Unable to reach ClubHub. Check that the server is running and try again.");
+        const error = new Error("We couldn’t connect right now. Check your internet connection and try again.");
         error.code = "NETWORK_ERROR";
         throw error;
     }
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-        const error = new Error(data.message || "The request could not be completed.");
+        const error = new Error(response.status >= 500 ? "Something went wrong. Please try again in a moment." : (data.message || "The request could not be completed."));
         error.code = data.code || (response.status === 401 ? "INVALID_CREDENTIALS" : "SERVER_ERROR");
         error.status = response.status;
         throw error;

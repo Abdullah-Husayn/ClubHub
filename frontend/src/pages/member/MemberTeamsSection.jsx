@@ -19,11 +19,10 @@ const copy = {
         myTeams: "My teams", adminPending: "Waiting for admin approval", roster: "Roster", openRequests: "Join requests", approve: "Approve", reject: "Decline", noRequests: "No join requests need your review.",
         events: "Upcoming tournaments", enter: "Enter tournament", complete: "Complete your team to enter", already: "Team entered", slots: "team places", none: "No upcoming tournaments are open yet.",
         loading: "Loading teams…", retry: "Try again", sizeHint: "The team head counts toward the total player limit.",
-        setupTitle: "This feature needs a database update",
-        setupText: "The team and tournament tables are not ready in the connected database yet. Apply the update from the backend folder, then refresh this page.",
-        setupCommand: "npm run deploy-tournament-db",
+        setupTitle: "Teams and tournaments are temporarily unavailable",
+        setupText: "We can’t load this section right now. Please try again later.",
         loadTitle: "We couldn’t load your team workspace",
-        loadText: "Check that the ClubHub server is running, then try again.",
+        loadText: "We couldn’t load your teams right now. Please try again.",
         howTitle: "How teams work",
         howOne: "Create your team and choose its sport and player limit.",
         howTwo: "An admin reviews the new team before it appears in the directory.",
@@ -91,8 +90,7 @@ export default function MemberTeamsSection({ lang = "en" }) {
             <span className="mt-failure-icon"><DashboardIcon name="teams" size={23} /></span>
             <div className="mt-failure-copy">
                 <h2>{errorCode === "TOURNAMENT_DB_UPDATE_REQUIRED" ? (t.setupTitle || "يحتاج هذا الجزء إلى تحديث قاعدة البيانات") : (t.loadTitle || "تعذر تحميل بيانات الفرق")}</h2>
-                <p>{errorCode === "TOURNAMENT_DB_UPDATE_REQUIRED" ? (t.setupText || "جداول الفرق والبطولات غير مهيأة بعد. نفّذ أمر التحديث من مجلد backend ثم أعد تحميل الصفحة.") : error || (t.loadText || "تأكد من تشغيل خادم ClubHub ثم أعد المحاولة.")}</p>
-                {errorCode === "TOURNAMENT_DB_UPDATE_REQUIRED" && <code>{t.setupCommand || "npm run deploy-tournament-db"}</code>}
+                <p>{errorCode === "TOURNAMENT_DB_UPDATE_REQUIRED" ? (t.setupText || "لا يمكن تحميل هذا القسم الآن. يُرجى المحاولة مرة أخرى لاحقًا.") : (t.loadText || "تعذر تحميل فرقك الآن. يُرجى المحاولة مرة أخرى.")}</p>
                 <button className="mt-primary" type="button" onClick={load}>{t.retry}</button>
             </div>
         </article>

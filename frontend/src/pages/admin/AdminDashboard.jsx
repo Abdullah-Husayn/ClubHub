@@ -1235,7 +1235,7 @@ function AdminsSection({ showFeedback, lang, isHeadAdmin, currentUserId }) {
             const message = error.code === "EMAIL_TAKEN"
                 ? t(lang, "This email is already in use.", "هذا البريد مستخدم بالفعل.")
                 : error.code === "ADMIN_DB_PROCEDURE_MISSING"
-                    ? t(lang, "Admin creation is not installed in the database. Run npm run deploy-admin-db from the backend folder, then retry.", "إنشاء المشرفين غير مفعّل في قاعدة البيانات. شغّل npm run deploy-admin-db من مجلد backend ثم أعد المحاولة.")
+                    ? t(lang, "We couldn’t create the administrator account right now. Please try again later.", "تعذر إنشاء حساب المشرف الآن. يُرجى المحاولة مرة أخرى لاحقًا.")
                     : error.message;
             setErrors({ email: message || t(lang, "Could not create the admin account.", "تعذر إنشاء حساب المشرف.") });
         } finally { setSaving(false); }
@@ -1493,7 +1493,7 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
                 setLoadError(
                     t(
                         lang,
-                        "Unable to reach the ClubHub backend. Please ensure the server is running.",
+                        "We couldn’t connect right now. Check your internet connection and try again.",
                         "تعذر الاتصال بخادم ClubHub. يرجى التأكد من تشغيل الخادم."
                     )
                 );
