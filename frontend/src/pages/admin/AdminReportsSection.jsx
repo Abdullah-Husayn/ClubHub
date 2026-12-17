@@ -1044,7 +1044,7 @@ export default function AdminReportsSection({ courts = [], plans = [], lang = "e
                     </p>
                 </div>
                 <div className="adm-header-actions">
-                    <button type="button" className="adm-btn adm-btn--ghost" onClick={() => void loadReports()} disabled={loading}>
+                    <button type="button" className="adm-btn adm-btn--light" onClick={() => void loadReports()} disabled={loading}>
                         <DashboardIcon name="refresh" />
                         <span>{loading ? t(lang, "Syncing...", "جاري التحديث...") : t(lang, "Refresh Data", "تحديث البيانات")}</span>
                     </button>

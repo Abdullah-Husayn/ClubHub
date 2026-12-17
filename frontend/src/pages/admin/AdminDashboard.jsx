@@ -419,7 +419,7 @@ function CoachesSection({ pendingCoaches, onApproveCoach, approvingCoachId, onRe
                     </p>
                 </div>
                 <div className="adm-header-actions">
-                    <button type="button" className="adm-btn adm-btn--ghost" onClick={onRefresh} disabled={refreshing}>
+                    <button type="button" className="adm-btn adm-btn--light" onClick={onRefresh} disabled={refreshing}>
                         <DashboardIcon name="refresh" />
                         <span>{refreshing ? t(lang, "Refreshing...", "جاري التحديث...") : t(lang, "Refresh", "تحديث")}</span>
                     </button>
@@ -1234,7 +1234,7 @@ function MaintenanceSection({ showFeedback, lang, onReloadCourts }) {
             <div className="adm-page-header">
                 <div><h2 className="adm-page-title">{t(lang, "Maintenance", "الصيانة")}</h2>
                     <p className="adm-page-sub">{t(lang, "Upcoming maintenance and courts currently under repair are shown here. Courts reopen automatically when maintenance ends.", "تظهر هنا مواعيد الصيانة القادمة والملاعب التي تخضع للصيانة حالياً. تعود الملاعب للإتاحة تلقائياً عند انتهاء الصيانة.")}</p></div>
-                <button className="adm-btn adm-btn--ghost" type="button" onClick={() => { void refresh({ silent: records.length > 0 }); }}><DashboardIcon name="refresh" size={15} />{t(lang, "Refresh", "تحديث")}</button>
+                <button className="adm-btn adm-btn--light" type="button" onClick={() => { void Promise.allSettled([refresh({ silent: records.length > 0 }), onReloadCourts()]); }}><DashboardIcon name="refresh" size={15} />{t(lang, "Refresh", "تحديث")}</button>
             </div>
             {loading ? <div className="adm-card"><p className="adm-empty">{t(lang, "Loading…", "جارٍ التحميل…")}</p></div>
                 : error ? <div className="adm-card adm-empty-state"><p>{error}</p><button className="adm-btn adm-btn--primary adm-btn--sm" type="button" onClick={() => { void refresh({ silent: records.length > 0 }); }}>{t(lang, "Try again", "حاول مجددًا")}</button></div>
@@ -1336,7 +1336,7 @@ function AdminsSection({ showFeedback, lang, isHeadAdmin, currentUserId }) {
     };
 
     return <div className="adm-section">
-        <div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Admin Team", "فريق المشرفين")}</h2><p className="adm-page-sub">{isHeadAdmin ? t(lang, "View administrators, add new accounts, or remove added administrators.", "استعرض المشرفين وأضف حسابات جديدة أو احذف المشرفين المضافين.") : t(lang, "View administrators and add a new admin account.", "استعرض المشرفين وأضف حساب مشرف جديد.")}</p></div><button className="adm-btn adm-btn--ghost" type="button" onClick={() => void loadAdmins()} disabled={loadingAdmins}>{loadingAdmins ? t(lang, "Loading…", "جارٍ التحميل…") : t(lang, "Refresh", "تحديث")}</button></div>
+        <div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Admin Team", "فريق المشرفين")}</h2><p className="adm-page-sub">{isHeadAdmin ? t(lang, "View administrators, add new accounts, or remove added administrators.", "استعرض المشرفين وأضف حسابات جديدة أو احذف المشرفين المضافين.") : t(lang, "View administrators and add a new admin account.", "استعرض المشرفين وأضف حساب مشرف جديد.")}</p></div><button className="adm-btn adm-btn--light" type="button" onClick={() => void loadAdmins()} disabled={loadingAdmins}><DashboardIcon name="refresh" size={15} />{loadingAdmins ? t(lang, "Loading…", "جارٍ التحميل…") : t(lang, "Refresh", "تحديث")}</button></div>
         <div className="adm-card"><form className="adm-form" onSubmit={submit} noValidate>
             <h3 className="adm-card-title">{t(lang, "Create Administrator", "إضافة مشرف")}</h3>
             <div className="adm-form-row">
@@ -1536,7 +1536,7 @@ function AdminWalletSection({ lang }) {
         catch (error) { setHistoryError(error.message); }
         finally { setBusyTransactionId(null); }
     };
-    return <div className="adm-section"><div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Wallet", "???????")}</h2></div><button className="adm-btn adm-btn--ghost" type="button" onClick={() => void refresh()} disabled={refreshing}>{refreshing ? t(lang, "Refreshing…", "جارٍ التحديث…") : t(lang, "Refresh", "تحديث")}</button></div>
+    return <div className="adm-section"><div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Wallet", "???????")}</h2></div><button className="adm-btn adm-btn--light" type="button" onClick={() => void refresh()} disabled={refreshing}><DashboardIcon name="refresh" size={15} />{refreshing ? t(lang, "Refreshing…", "جارٍ التحديث…") : t(lang, "Refresh", "تحديث")}</button></div>
         <section className="adm-card adm-wallet-balance"><span>{t(lang, "Available balance", "?????? ??????")}</span><strong>{wallet.loading ? "…" : fmtMoney(wallet.balance)}</strong>{wallet.error && <p className="adm-field-error">{wallet.error}</p>}</section>
         <form className="adm-card adm-wallet-adjust" onSubmit={submit}><h3>{t(lang, "Manage balance", "????? ??????")}</h3><div className="adm-wallet-adjust-row"><select className="adm-input adm-select" value={action} onChange={(event) => setAction(event.target.value)}><option value="add">{t(lang, "Add money", "????? ?????")}</option><option value="remove">{t(lang, "Remove money", "??? ?????")}</option></select><input className="adm-input" type="number" min="0.01" step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={t(lang, "Amount (EGP)", "?????? (????)")} /><input className="adm-input" value={note} maxLength={150} onChange={(event) => setNote(event.target.value)} placeholder={t(lang, "Note", "??????")} /><button className="adm-btn adm-btn--primary" disabled={saving}>{t(lang, "Save", "???")}</button></div></form>        <form className="adm-card adm-wallet-adjust adm-wallet-credit-form" onSubmit={submitCredit}>
             <h3>{t(lang, "Add money to a member or coach", "\u0625\u0636\u0627\u0641\u0629 \u0631\u0635\u064a\u062f \u0644\u0639\u0636\u0648 \u0623\u0648 \u0645\u062f\u0631\u0628")}</h3>
@@ -1708,6 +1708,7 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
     };
 
     const isRtl = lang === "ar";
+    const sectionHasOwnRefresh = ["coaches", "maintenance", "wallet", "tournaments", "admins", "reports"].includes(activeSection);
     const displayName =
         profile?.name ||
         user?.name ||
@@ -1851,11 +1852,11 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
             {/* Main Content */}
             <main className="adm-main">
                 <div style={{ maxWidth: "1060px", margin: "0 auto", padding: "18px 28px 0" }}>
-                    <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+                    {!sectionHasOwnRefresh && <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
                         <button type="button" className="adm-btn adm-btn--light" onClick={refreshDashboard} disabled={refreshingDashboard}>
                             <DashboardIcon name="refresh" /> {refreshingDashboard ? t(lang, "Refreshing…", "جارٍ التحديث…") : t(lang, "Refresh", "تحديث")}
                         </button>
-                    </div>
+                    </div>}
                     {loading && (
                         <div className="adm-loading-banner">
                             {t(lang, "Loading live admin data from ClubHub backend…", "جاري تحميل بيانات الإدارة الحية من الخادم…")}

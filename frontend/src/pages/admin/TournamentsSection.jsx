@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRef } from "react";
+import DashboardIcon from "../../components/DashboardIcon";
 import {
     fetchTournamentsData,
     createTournament,
@@ -143,7 +144,7 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
 
     return <section className="adm-section">
         <div className="adm-page-header"><div><h1 className="adm-page-title">{t(lang, "Tournaments", "\u0627\u0644\u0628\u0637\u0648\u0644\u0627\u062a")}</h1><p className="adm-page-sub">{t(lang, "Create competitions, approve teams, schedule matches, and manage officials.", "\u0623\u0646\u0634\u0626 \u0627\u0644\u0628\u0637\u0648\u0644\u0627\u062a \u0648\u0633\u062c\u0644 \u0627\u0644\u0641\u0631\u0642 \u0648\u062c\u062f\u0648\u0644 \u0627\u0644\u0645\u0628\u0627\u0631\u064a\u0627\u062a \u0648\u0623\u062f\u0631 \u0627\u0644\u062d\u0643\u0627\u0645.")}</p></div>
-            <button className="adm-btn adm-btn--light" type="button" onClick={reload} disabled={loading}>{t(lang, "Refresh", "\u062a\u062d\u062f\u064a\u062b")}</button></div>
+            <button className="adm-btn adm-btn--light" type="button" onClick={reload} disabled={loading}><DashboardIcon name="refresh" size={15} />{t(lang, "Refresh", "\u062a\u062d\u062f\u064a\u062b")}</button></div>
         {loading && <div className="adm-loading-banner">{t(lang, "Loading tournament data…", "\u062c\u0627\u0631\u064d \u062a\u062d\u0645\u064a\u0644 \u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0628\u0637\u0648\u0644\u0627\u062a…")}</div>}
         {error && <div className="adm-alert adm-alert--error" role="alert">{error}</div>}
         <div className="adm-toolbar" role="tablist">{[["tournaments", "Tournaments", "\u0627\u0644\u0628\u0637\u0648\u0644\u0627\u062a"], ["matches", "Matches", "\u0627\u0644\u0645\u0628\u0627\u0631\u064a\u0627\u062a"], ["referees", "Referees", "\u0627\u0644\u062d\u0643\u0627\u0645"]].map(([id, en, ar]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`adm-btn ${tab === id ? "adm-btn--primary" : "adm-btn--light"}`} onClick={() => { setTab(id); if (id === "matches") void reload(); }}>{t(lang, en, ar)}</button>)}</div>
