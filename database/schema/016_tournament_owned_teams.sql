@@ -1,8 +1,8 @@
 /*
   Consolidate tournament participation onto dbo.team.
   team.tournament_id is the one-to-many relationship; amount_paid moves from
-  tournament_team to team. Legacy unassigned or multiply registered teams stop
-  this migration so their data can be reviewed instead of silently discarded.
+  tournament_team to team. Legacy unassigned teams are preserved as non-tournament
+  teams; teams registered in multiple tournaments still stop for manual review.
 */
 IF COL_LENGTH('dbo.team', 'tournament_id') IS NULL
   ALTER TABLE dbo.team ADD tournament_id INT NULL;
@@ -32,10 +32,6 @@ BEGIN
       WHERE tournament_id IS NOT NULL GROUP BY tournament_id
     ) legacy ON legacy.tournament_id=tr.tournament_id;');
 END;
-GO
-
-IF EXISTS (SELECT 1 FROM dbo.team WHERE tournament_id IS NULL)
-  THROW 51603, 'Unassigned teams exist. Assign them to a tournament or remove them before applying this migration; no team data was deleted.', 1;
 GO
 
 IF COL_LENGTH('dbo.team', 'created_by_member_id') IS NOT NULL
@@ -97,7 +93,7 @@ IF COL_LENGTH('dbo.team','sport_id') IS NOT NULL ALTER TABLE dbo.team DROP COLUM
 IF COL_LENGTH('dbo.team','max_members') IS NOT NULL ALTER TABLE dbo.team DROP COLUMN max_members;
 GO
 
-ALTER TABLE dbo.team ALTER COLUMN tournament_id INT NOT NULL;
+ALTER TABLE dbo.team ALTER COLUMN tournament_id INT NULL;
 ALTER TABLE dbo.team ALTER COLUMN head_member_id INT NOT NULL;
 IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name='FK_Team_Tournament' AND parent_object_id=OBJECT_ID('dbo.team'))
   ALTER TABLE dbo.team ADD CONSTRAINT FK_Team_Tournament
