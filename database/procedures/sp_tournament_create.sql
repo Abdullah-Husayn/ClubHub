@@ -44,7 +44,7 @@ BEGIN
     DECLARE @start_at DATETIME2 = CAST(CONCAT(@start_date,' ',CONVERT(varchar(8),@start_time,108)) AS DATETIME2);
     DECLARE @initial_status VARCHAR(20) = CASE
         WHEN @now < @start_at THEN 'upcoming'
-        WHEN @today <= @end_date THEN 'in_progress'
+        WHEN CAST(@now AS DATE) <= @end_date THEN 'in_progress'
         ELSE 'completed'
     END;
 
