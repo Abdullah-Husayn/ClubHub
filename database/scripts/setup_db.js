@@ -255,7 +255,7 @@ async function setupDatabase() {
         ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of teamProcedures) await pool.request().batch(batch);
 
-        for (const sqlFile of ['sp_schedule_maintenance.sql', 'sp_update_court_maintenance.sql', 'sp_manage_active_court_maintenance.sql', 'sp_complete_expired_court_maintenance.sql']) {
+        for (const sqlFile of ['sp_schedule_maintenance.sql', 'sp_update_court_maintenance.sql', 'sp_manage_active_court_maintenance.sql', 'sp_sync_court_maintenance_status.sql']) {
             const maintenanceUpdate = fs.readFileSync(path.join(__dirname, '..', 'procedures', sqlFile), 'utf8')
                 .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
             for (const batch of maintenanceUpdate) await pool.request().batch(batch);

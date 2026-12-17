@@ -9,7 +9,7 @@ const sqlFiles = [
     path.resolve(here, '../procedures/sp_get_courts.sql'),
     path.resolve(here, '../procedures/sp_update_court_maintenance.sql'),
     path.resolve(here, '../procedures/sp_manage_active_court_maintenance.sql'),
-    path.resolve(here, '../procedures/sp_complete_expired_court_maintenance.sql'),
+    path.resolve(here, '../procedures/sp_sync_court_maintenance_status.sql'),
 ];
 
 async function deploy() {
@@ -24,8 +24,15 @@ async function deploy() {
             for (const batch of batches) await pool.request().batch(batch);
             console.log(`${path.basename(sqlFile)} deployed.`);
         }
-        const result = await pool.request().execute('dbo.sp_complete_expired_court_maintenance');
-        console.log(`Completed ${Number(result.recordset?.[0]?.completed_count || 0)} expired maintenance records.`);
+        const result = await pool.request().execute('dbo.sp_sync_court_maintenance_status');
+        console.log(`Synchronized ${Number(result.recordset?.[0]?.updated_count || 0)} maintenance records.`);
+        const active = await pool.request().query(`
+            SELECT maintenance_id, court_id, start_date, end_date, status
+            FROM dbo.court_maintenance
+            WHERE status = 'in_progress'
+            ORDER BY start_date, maintenance_id;
+        `);
+        console.log(JSON.stringify({ activeMaintenance: active.recordset }));
     } finally {
         await pool.close();
     }
