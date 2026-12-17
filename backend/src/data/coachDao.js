@@ -619,6 +619,7 @@ export async function getCoachTraineesFromDb(coachId) {
                 u.first_name,
                 u.last_name,
                 u.email,
+                tp.program_id,
                 tp.title AS program_title,
                 CONVERT(VARCHAR(10), pe.enrollment_date, 23) AS enroll_date,
                 pe.amount_paid
@@ -634,6 +635,7 @@ export async function getCoachTraineesFromDb(coachId) {
         rawId: t.user_id,
         name: `${t.first_name} ${t.last_name}`.trim(),
         email: t.email,
+        programId: t.program_id,
         program: t.program_title,
         enrollDate: t.enroll_date,
         amountPaid: parseFloat(t.amount_paid),

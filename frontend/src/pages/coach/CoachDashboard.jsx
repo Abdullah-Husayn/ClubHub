@@ -646,7 +646,8 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                                 {(p.sessions || []).length === 0
                                     ? <p className="ch-empty">{t(lang, "No sessions added yet.", "لم تتم إضافة جلسات بعد.")}</p>
                                     : (p.sessions || []).map((s) => {
-                                        const roster = (trainees || []).filter((member) => member.program === p.title);
+                                        const programId = Number(p.rawId || String(p.id).replace(/^prog-/, ""));
+                                        const roster = (trainees || []).filter((member) => Number(member.programId) === programId);
                                         const attendanceKey = `${p.id}-${s.sessionNumber}`;
                                         const sessionAttendance = attendance[attendanceKey] || {};
                                         const markedCount = roster.filter((member) => typeof sessionAttendance[member.id]?.present === "boolean").length;
