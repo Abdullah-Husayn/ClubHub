@@ -177,7 +177,8 @@ export async function getCoachProgramsFromDb(coachId) {
             ts.court_id,
             CONVERT(VARCHAR(10), ts.session_date, 23) AS session_date,
             CONVERT(VARCHAR(5), ts.start_time) AS start_time,
-            CONVERT(VARCHAR(5), ts.end_time) AS end_time,
+            CONVERT(VARCHAR(8), ts.end_time) AS end_time,
+            ts.amount_paid,
             ts.status,
             c.name AS court_name
         FROM dbo.training_session ts
@@ -218,6 +219,7 @@ export async function getCoachProgramsFromDb(coachId) {
             date: sess.session_date,
             startTime: sess.start_time,
             endTime: String(sess.end_time).startsWith('23:59:59') ? '24:00' : sess.end_time,
+            amountPaid: Number(sess.amount_paid || 0),
             status: sess.status,
         });
     }
@@ -577,6 +579,8 @@ export async function updateProgramSessionInDb(coachId, programId, sessionNumber
         startTime: row.start_time,
         endTime: row.end_time,
         amountPaid: Number(row.amount_paid),
+        amountCharged: Number(row.amount_charged || 0),
+        amountRefunded: Number(row.amount_refunded || 0),
         walletBalance: Number(row.wallet_balance),
         status: 'scheduled',
     };

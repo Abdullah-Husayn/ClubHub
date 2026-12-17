@@ -28,10 +28,9 @@ BEGIN
         SELECT @amount_paid = amount_paid FROM dbo.training_session
         WHERE program_id = @program_id AND session_number = @session_number;
 
-        IF @duration_hours < 1 OR @duration_hours > 16
+        IF @duration_hours < 1 OR @duration_hours > 24
            OR TRY_CONVERT(TIME, @start_time) IS NULL
            OR DATEPART(MINUTE, TRY_CONVERT(TIME, @start_time)) <> 0
-           OR DATEPART(HOUR, TRY_CONVERT(TIME, @start_time)) < 8
            OR DATEPART(HOUR, TRY_CONVERT(TIME, @start_time)) + @duration_hours > 24
             THROW 51009, 'INVALID_SESSION_TIME', 1;
         IF @session_date < CAST(SYSDATETIME() AS DATE)
@@ -39,8 +38,10 @@ BEGIN
            OR @session_date < @program_start OR @session_date > @program_end
             THROW 51009, 'INVALID_SESSION_TIME', 1;
 
-        DECLARE @court_name NVARCHAR(100), @court_status VARCHAR(20), @court_sport INT;
-        SELECT @court_name = name, @court_status = status, @court_sport = sport_id
+        DECLARE @court_name NVARCHAR(100), @court_status VARCHAR(20), @court_sport INT,
+                @price_per_hour DECIMAL(10,2);
+        SELECT @court_name = name, @court_status = status, @court_sport = sport_id,
+               @price_per_hour = price_per_hour
         FROM dbo.court WITH (UPDLOCK, HOLDLOCK) WHERE court_id = @court_id;
         IF @court_name IS NULL THROW 51002, 'COURT_NOT_FOUND', 1;
         IF @court_sport <> @sport_id THROW 51010, 'COURT_NOT_AVAILABLE_FOR_COACH', 1;
@@ -71,15 +72,55 @@ BEGIN
               AND status IN ('scheduled','in_progress') AND start_time < @end AND end_time > @start
         ) THROW 51007, 'COURT_MATCH_OVERLAP', 1;
 
+        DECLARE @new_amount DECIMAL(10,2) = ROUND(@price_per_hour * @duration_hours, 2);
+        DECLARE @delta DECIMAL(10,2) = @new_amount - ISNULL(@amount_paid, 0);
+        DECLARE @balance DECIMAL(10,2);
+        SELECT @balance = wallet_balance
+        FROM dbo.[user] WITH (UPDLOCK, HOLDLOCK)
+        WHERE user_id = @coach_id;
+        IF @balance IS NULL THROW 51001, 'PROGRAM_NOT_FOUND', 1;
+        IF @delta > 0 AND @balance < @delta
+            THROW 51008, 'INSUFFICIENT_WALLET_BALANCE', 1;
+
+        IF @delta > 0
+        BEGIN
+            UPDATE dbo.[user] SET wallet_balance = wallet_balance - @delta WHERE user_id = @coach_id;
+            INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description)
+            VALUES (@coach_id, @delta, 'booking_fee', 'completed',
+                    CONCAT(N'Training session reschedule charge: ', @court_name));
+            SET @balance = @balance - @delta;
+        END
+        ELSE IF @delta < 0
+        BEGIN
+            UPDATE dbo.[user] SET wallet_balance = wallet_balance + ABS(@delta) WHERE user_id = @coach_id;
+            INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description)
+            VALUES (@coach_id, ABS(@delta), 'booking_refund', 'completed',
+                    CONCAT(N'Training session reschedule refund: ', @court_name));
+            SET @balance = @balance + ABS(@delta);
+        END;
+
         UPDATE dbo.training_session
-        SET court_id = @court_id, session_date = @session_date, start_time = @start, end_time = @end
+        SET court_id = @court_id, session_date = @session_date, start_time = @start,
+            end_time = @end, amount_paid = @new_amount
         WHERE program_id = @program_id AND session_number = @session_number;
+
+        DECLARE @wallet_note NVARCHAR(500) = CASE
+            WHEN @delta > 0 THEN CONCAT(N'Session rescheduled. ', FORMAT(@delta, 'N2'), N' EGP was charged for the added cost.')
+            WHEN @delta < 0 THEN CONCAT(N'Session rescheduled. ', FORMAT(ABS(@delta), 'N2'), N' EGP was refunded to your wallet.')
+            ELSE N'Session rescheduled. The session cost did not change.' END;
+        INSERT INTO dbo.notification (message, type, sent_at)
+        VALUES (@wallet_note, 'wallet', SYSUTCDATETIME());
+        DECLARE @notification_id INT = CONVERT(INT, SCOPE_IDENTITY());
+        INSERT INTO dbo.user_notification (notification_id, user_id, is_read)
+        VALUES (@notification_id, @coach_id, 0);
 
         COMMIT TRANSACTION;
         SELECT @session_number AS session_number, @court_id AS court_id, @court_name AS court_name,
                @session_date AS session_date, CONVERT(VARCHAR(5), @start, 108) AS start_time,
                CASE WHEN @end = CAST('23:59:59' AS TIME) THEN '24:00' ELSE CONVERT(VARCHAR(5), @end, 108) END AS end_time,
-               @amount_paid AS amount_paid,
+               @new_amount AS amount_paid,
+               CASE WHEN @delta > 0 THEN @delta ELSE 0 END AS amount_charged,
+               CASE WHEN @delta < 0 THEN ABS(@delta) ELSE 0 END AS amount_refunded,
                (SELECT wallet_balance FROM dbo.[user] WHERE user_id = @coach_id) AS wallet_balance;
     END TRY
     BEGIN CATCH

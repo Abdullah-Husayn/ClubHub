@@ -37,31 +37,25 @@ BEGIN
     END
 
     ;WITH HoursTable AS (
-        SELECT 1 AS slot_index, 8 AS h_start, 9 AS h_end UNION ALL
-        SELECT 2, 9, 10 UNION ALL SELECT 3, 10, 11 UNION ALL
-        SELECT 4, 11, 12 UNION ALL SELECT 5, 12, 13 UNION ALL
-        SELECT 6, 13, 14 UNION ALL SELECT 7, 14, 15 UNION ALL
-        SELECT 8, 15, 16 UNION ALL SELECT 9, 16, 17 UNION ALL
-        SELECT 10, 17, 18 UNION ALL SELECT 11, 18, 19 UNION ALL
-        SELECT 12, 19, 20 UNION ALL SELECT 13, 20, 21 UNION ALL
-        SELECT 14, 21, 22 UNION ALL SELECT 15, 22, 23 UNION ALL
-        SELECT 16, 23, 24
+        SELECT slot_index, slot_index - 1 AS h_start, slot_index AS h_end
+        FROM (VALUES (1),(2),(3),(4),(5),(6),(7),(8),(9),(10),(11),(12),
+                     (13),(14),(15),(16),(17),(18),(19),(20),(21),(22),(23),(24)) v(slot_index)
     ), SlotDefinitions AS (
         SELECT slot_index,
                TIMEFROMPARTS(h_start, 0, 0, 0, 0) AS start_time,
                CASE WHEN h_end = 24 THEN TIMEFROMPARTS(23, 59, 59, 0, 0)
                     ELSE TIMEFROMPARTS(h_end, 0, 0, 0, 0) END AS end_time,
-               FORMAT(TIMEFROMPARTS(h_start, 0, 0, 0, 0), N'hh\:mm') + ' - ' +
+               FORMAT(TIMEFROMPARTS(h_start, 0, 0, 0, 0), N'HH\:mm') + ' - ' +
                    CASE WHEN h_end = 24 THEN '24:00'
-                        ELSE FORMAT(TIMEFROMPARTS(h_end, 0, 0, 0, 0), N'hh\:mm') END AS label,
+                        ELSE FORMAT(TIMEFROMPARTS(h_end, 0, 0, 0, 0), N'HH\:mm') END AS label,
                CASE WHEN h_end = 24 THEN DATEADD(SECOND, -1, DATEADD(DAY, 1, CAST(@play_date AS DATETIME2)))
-                    ELSE CAST(CONCAT(@play_date, ' ', FORMAT(TIMEFROMPARTS(h_end, 0, 0, 0, 0), N'hh\:mm')) AS DATETIME2) END AS end_datetime,
-               CAST(CONCAT(@play_date, ' ', FORMAT(TIMEFROMPARTS(h_start, 0, 0, 0, 0), N'hh\:mm')) AS DATETIME2) AS start_datetime
+                    ELSE CAST(CONCAT(@play_date, ' ', FORMAT(TIMEFROMPARTS(h_end, 0, 0, 0, 0), N'HH\:mm')) AS DATETIME2) END AS end_datetime,
+               CAST(CONCAT(@play_date, ' ', FORMAT(TIMEFROMPARTS(h_start, 0, 0, 0, 0), N'HH\:mm')) AS DATETIME2) AS start_datetime
         FROM HoursTable
     )
     SELECT s.slot_index, s.label,
            CONVERT(VARCHAR(5), s.start_time, 108) AS start_time,
-           CASE WHEN s.slot_index = 16 THEN '24:00' ELSE CONVERT(VARCHAR(5), s.end_time, 108) END AS end_time,
+           CASE WHEN s.slot_index = 24 THEN '24:00' ELSE CONVERT(VARCHAR(5), s.end_time, 108) END AS end_time,
            @court_id AS court_id, @court_name AS court_name, @sport_name AS sport_name,
            @price_per_hour AS base_price,
            ROUND((@price_per_hour * @discount_percentage) / 100.0, 2) AS discount_applied,

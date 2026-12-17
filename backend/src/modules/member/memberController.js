@@ -34,7 +34,7 @@ export async function getMemberCourtSlots(req, res) {
         const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? new Date(`${date}T00:00:00Z`) : null;
         if (!Number.isInteger(parsedCourtId) || parsedCourtId < 1 || !parsedDate ||
             Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date ||
-            !Number.isInteger(parsedDuration) || parsedDuration < 1 || parsedDuration > 4) {
+            !Number.isInteger(parsedDuration) || parsedDuration < 1 || parsedDuration > 24) {
             return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid court, date, and duration.' });
         }
         const { availableStarts, dailySlots } = await getMemberAvailableSlotsFromDb({

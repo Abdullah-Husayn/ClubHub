@@ -30,11 +30,10 @@ BEGIN
           AND tp.status NOT IN ('cancelled', 'completed');
         IF @program_sport_id IS NULL THROW 51001, 'PROGRAM_NOT_FOUND', 1;
 
-        IF @duration_hours < 1 OR @duration_hours > 16
+        IF @duration_hours < 1 OR @duration_hours > 24
            OR TRY_CONVERT(TIME, @start_time) IS NULL
            OR DATEPART(MINUTE, TRY_CONVERT(TIME, @start_time)) <> 0
            OR DATEPART(SECOND, TRY_CONVERT(TIME, @start_time)) <> 0
-           OR DATEPART(HOUR, TRY_CONVERT(TIME, @start_time)) < 8
            OR DATEPART(HOUR, TRY_CONVERT(TIME, @start_time)) + @duration_hours > 24
             THROW 51009, 'INVALID_SESSION_TIME', 1;
 

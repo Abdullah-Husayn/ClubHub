@@ -291,6 +291,9 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
     const selectedSessionHours = sessionDraft.selectedSlots.length;
     const selectedSessionEnd = selectedSessionHours ? addHours(sessionDraft.startTime, selectedSessionHours) : "";
     const sessionCost = Number(selectedCourt?.pricePerHour || 0) * selectedSessionHours;
+    const editingProgram = (programs || []).find((item) => item.id === sessionProgramId);
+    const editingSession = editingSessionNumber === null ? null : (editingProgram?.sessions || []).find((item) => item.sessionNumber === editingSessionNumber);
+    const rescheduleDelta = sessionCost - Number(editingSession?.amountPaid || 0);
 
     const toggleSessionSlot = (slot) => {
         if (slot.status !== "available") return;
@@ -366,6 +369,15 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
             if (isReschedule) {
                 const updatedSession = await updateCoachSession(pId, sessionNumber, { courtId: selectedCourt.id, date: sessionDraft.date, startTime: sessionDraft.startTime, durationHours: selectedSessionHours });
                 Object.assign(savedSession, updatedSession);
+                setWalletBalance(Number(updatedSession.walletBalance));
+                try {
+                    const [latestWallet, latestNotifications] = await Promise.all([fetchCoachWallet(), fetchCoachNotifications()]);
+                    setWalletBalance(Number(latestWallet.balance ?? updatedSession.walletBalance));
+                    setWalletActivity(latestWallet.activity || []);
+                    setNotifications(latestNotifications);
+                } catch (refreshError) {
+                    console.warn("Session rescheduled, but wallet and notification refresh failed:", refreshError);
+                }
             } else {
                 const bookedSession = await addCoachSession(pId, { sessionNumber, courtId: selectedCourt.id, date: sessionDraft.date, startTime: sessionDraft.startTime, durationHours: selectedSessionHours });
                 if (typeof bookedSession?.walletBalance === "number") setWalletBalance(bookedSession.walletBalance);
@@ -568,13 +580,13 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                             </div>
 
                             <p className="ch-form-note">
-                                {t(lang, "After submission, an admin will review and approve your program before it goes live.", "بعد الإرسال، سيراجع المسؤول البرنامج ويعتمده قبل نشره.")}
+                                {t(lang, "Your program will be available to members as soon as you create it.", "سيكون برنامجك متاحًا للأعضاء فور إنشائه.")}
                             </p>
                             {formError && <div className="ch-alert ch-alert--error" role="alert">{formError}</div>}
 
                             <div className="ch-modal-actions">
                                 <button type="button" className="ch-btn ch-btn--ghost" onClick={() => setShowForm(false)}>{t(lang, "Cancel", "إلغاء")}</button>
-                                <button type="submit" className="ch-btn ch-btn--primary">{t(lang, "Submit for Approval", "إرسال للمراجعة")}</button>
+                                <button type="submit" className="ch-btn ch-btn--primary">{t(lang, "Create Program", "إنشاء البرنامج")}</button>
                             </div>
                         </form>
                     </div>
@@ -716,7 +728,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                                         })}</div>
                                     </div>}
                                     {sessionDraft.date && sessionDraft.courtId && !loadingSessionData && dailySlots.length === 0 && !sessionError && <p className="ch-form-note">{t(lang, "No hourly slots were returned for this date.", "\u0644\u0645 \u064a\u062a\u0645 \u0625\u0631\u062c\u0627\u0639 \u0645\u0648\u0627\u0639\u064a\u062f \u0644\u0647\u0630\u0627 \u0627\u0644\u062a\u0627\u0631\u064a\u062e.")}</p>}
-                                    {selectedSessionHours > 0 && <div className="ch-session-cost-summary"><span>{t(lang, editingSessionNumber !== null ? "Rescheduling charge" : "Court booking charge", editingSessionNumber !== null ? "رسوم إعادة الجدولة" : "تكلفة حجز الملعب")}</span><strong>{editingSessionNumber !== null ? t(lang, "No additional charge", "بدون رسوم إضافية") : fmtMoney(sessionCost)}</strong><span>{t(lang, "Wallet balance", "رصيد المحفظة")}</span><strong>{fmtMoney(walletBalance)}</strong></div>}
+                                    {selectedSessionHours > 0 && <div className="ch-session-cost-summary">{editingSessionNumber !== null ? <><span>{t(lang, "Previous session cost", "تكلفة الجلسة السابقة")}</span><strong>{fmtMoney(editingSession?.amountPaid || 0)}</strong><span>{t(lang, "New session cost", "تكلفة الجلسة الجديدة")}</span><strong>{fmtMoney(sessionCost)}</strong><span>{rescheduleDelta > 0 ? t(lang, "Additional charge", "مبلغ إضافي") : rescheduleDelta < 0 ? t(lang, "Wallet refund", "مبلغ مسترد للمحفظة") : t(lang, "Wallet adjustment", "تسوية المحفظة")}</span><strong>{rescheduleDelta === 0 ? t(lang, "No change", "بدون تغيير") : fmtMoney(Math.abs(rescheduleDelta))}</strong></> : <><span>{t(lang, "Court booking charge", "تكلفة حجز الملعب")}</span><strong>{fmtMoney(sessionCost)}</strong></>}<span>{t(lang, "Wallet balance", "رصيد المحفظة")}</span><strong>{fmtMoney(walletBalance)}</strong></div>}
                                     {sessionError && <div className="ch-alert ch-alert--error" role="alert">{sessionError}</div>}
                                     <div className="ch-modal-actions"><button type="button" className="ch-btn ch-btn--ghost" onClick={() => { setSessionProgramId(null); setEditingSessionNumber(null); setSessionError(""); }}>{t(lang, "Cancel", "إلغاء")}</button><button className="ch-btn ch-btn--primary" type="submit">{t(lang, editingSessionNumber !== null ? "Save reschedule" : "Book Court & Save Session", editingSessionNumber !== null ? "حفظ الموعد الجديد" : "حجز الملعب وحفظ الجلسة")}</button></div>
                                 </form>}

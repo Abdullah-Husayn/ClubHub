@@ -130,7 +130,7 @@ export async function addCoachSession(req, res) {
         const programId = parseInt(req.params.programId.replace('prog-', ''), 10);
         const { sessionNumber, courtId, date, startTime, durationHours } = req.body;
 
-        if (!Number.isInteger(Number(courtId)) || Number(courtId) <= 0 || !Number.isInteger(Number(sessionNumber)) || Number(sessionNumber) <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) || !/^\d{2}:00$/.test(String(startTime || '')) || !Number.isInteger(Number(durationHours)) || Number(durationHours) < 1 || Number(durationHours) > 16) {
+        if (!Number.isInteger(Number(courtId)) || Number(courtId) <= 0 || !Number.isInteger(Number(sessionNumber)) || Number(sessionNumber) <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) || !/^\d{2}:00$/.test(String(startTime || '')) || !Number.isInteger(Number(durationHours)) || Number(durationHours) < 1 || Number(durationHours) > 24) {
             return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose a court, date, start hour, and valid session length.' });
         }
 
@@ -163,7 +163,7 @@ export async function updateCoachSession(req, res) {
         const programId = parseInt(req.params.programId.replace('prog-', ''), 10);
         const sessionNumber = parseInt(req.params.sessionNumber, 10);
         const { courtId, date, startTime, durationHours } = req.body;
-        if (!Number.isInteger(Number(courtId)) || Number(courtId) <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) || !/^\d{2}:00$/.test(String(startTime || '')) || !Number.isInteger(Number(durationHours))) {
+        if (!Number.isInteger(Number(courtId)) || Number(courtId) <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) || !/^\d{2}:00$/.test(String(startTime || '')) || !Number.isInteger(Number(durationHours)) || Number(durationHours) < 1 || Number(durationHours) > 24) {
             return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose a valid court, date, start hour, and duration.' });
         }
 
@@ -173,11 +173,12 @@ export async function updateCoachSession(req, res) {
             startTime,
             durationHours: Number(durationHours),
         });
-        res.status(200).json({ success: true, session: updated, amountRefunded: 0, walletBalance: updated.walletBalance });
+        res.status(200).json({ success: true, session: updated, amountCharged: updated.amountCharged, amountRefunded: updated.amountRefunded, walletBalance: updated.walletBalance });
     } catch (err) {
         console.error('updateCoachSession error:', err);
-        const codes = { 51001: 'PROGRAM_NOT_FOUND', 51002: 'COURT_NOT_FOUND', 51003: 'COURT_NOT_AVAILABLE', 51004: 'COURT_UNDER_MAINTENANCE', 51005: 'COURT_ALREADY_BOOKED', 51006: 'COURT_SESSION_OVERLAP', 51007: 'COURT_MATCH_OVERLAP', 51009: 'INVALID_SESSION_TIME', 51010: 'COURT_NOT_AVAILABLE_FOR_COACH', 51011: 'SESSION_NOT_RESCHEDULABLE' };
+        const codes = { 51001: 'PROGRAM_NOT_FOUND', 51002: 'COURT_NOT_FOUND', 51003: 'COURT_NOT_AVAILABLE', 51004: 'COURT_UNDER_MAINTENANCE', 51005: 'COURT_ALREADY_BOOKED', 51006: 'COURT_SESSION_OVERLAP', 51007: 'COURT_MATCH_OVERLAP', 51008: 'INSUFFICIENT_WALLET_BALANCE', 51009: 'INVALID_SESSION_TIME', 51010: 'COURT_NOT_AVAILABLE_FOR_COACH', 51011: 'SESSION_NOT_RESCHEDULABLE' };
         const code = err.code || codes[err.number];
+        if (code === 'INSUFFICIENT_WALLET_BALANCE') return res.status(402).json({ success: false, code, message: 'Your wallet does not have enough funds to extend this session.' });
         if (code && code !== 'SERVER_ERROR') {
             return res.status(409).json({ success: false, code, message: err.message || 'This session cannot be moved to that court and time.' });
         }

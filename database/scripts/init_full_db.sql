@@ -763,7 +763,7 @@ BEGIN
 
         IF @court_status IS NULL THROW 51002, 'COURT_NOT_FOUND', 1;
         IF @court_status <> 'available' THROW 51003, 'COURT_NOT_AVAILABLE', 1;
-        IF @duration <= 0 OR @duration > 960
+        IF @duration <= 0 OR @duration > 1440
             THROW 51008, 'INVALID_BOOKING_DURATION', 1;
         IF @play_date < CAST(SYSDATETIME() AS DATE)
            OR (@play_date = CAST(SYSDATETIME() AS DATE) AND @start_time <= CAST(SYSDATETIME() AS TIME))

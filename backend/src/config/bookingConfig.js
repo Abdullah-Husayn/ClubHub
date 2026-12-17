@@ -6,13 +6,13 @@ dotenv.config();
  * BOOKING AND HOLD CONFIGURATION
  * ============================================================================
  * Centralized configuration for court operating hours.
- * Fixed one-hour slots between opening hours 08:00 and 24:00.
+ * Fixed one-hour slots covering the full day, 00:00 through 24:00.
  * ============================================================================
  */
 
 export const BOOKING_CONFIG = {
-    // Opening hour (08:00)
-    OPENING_HOUR: parseInt(process.env.OPENING_HOUR || '8', 10),
+    // Opening hour (00:00)
+    OPENING_HOUR: parseInt(process.env.OPENING_HOUR || '0', 10),
     // Closing hour (24:00)
     CLOSING_HOUR: parseInt(process.env.CLOSING_HOUR || '24', 10),
     // Fixed slot duration in minutes
