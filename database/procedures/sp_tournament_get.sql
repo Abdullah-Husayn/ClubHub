@@ -12,7 +12,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    DECLARE @today DATE = CAST(SYSDATETIME() AS DATE);
+    DECLARE @today DATE = CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time');
     UPDATE dbo.[tournament]
     SET status = CASE
         WHEN prize_awarded = 1 OR winner_team_id IS NOT NULL OR winner_team_name_snapshot IS NOT NULL THEN 'completed'
@@ -83,7 +83,6 @@ BEGIN
         m.team2_id,
         t2.name AS team2_name,
         m.winner_team_id,
-        m.is_tie,
         tw.name AS winner_team_name,
         m.court_id,
         c.name AS court_name,

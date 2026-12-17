@@ -1,6 +1,4 @@
-/* Store match ties explicitly and require a complete score/outcome pair.
-   Existing completed rows without a known winner/tie stop this migration so
-   an administrator can classify them instead of inventing an outcome. */
+/* Require a recorded result to have an explicitly selected winning team. */
 IF NOT EXISTS (
   SELECT 1 FROM sys.foreign_keys
   WHERE parent_object_id=OBJECT_ID('dbo.[match]')
@@ -22,20 +20,14 @@ BEGIN
 END;
 GO
 
-IF COL_LENGTH('dbo.[match]', 'is_tie') IS NULL
-  ALTER TABLE dbo.[match] ADD is_tie BIT NOT NULL
-    CONSTRAINT DF_Match_IsTie DEFAULT (0) WITH VALUES;
-GO
-
 IF EXISTS (
   SELECT 1 FROM dbo.[match]
-  WHERE (result IS NULL AND (winner_team_id IS NOT NULL OR is_tie=1 OR status='completed'))
+  WHERE (result IS NULL AND (winner_team_id IS NOT NULL OR status='completed'))
      OR (result IS NOT NULL AND NULLIF(LTRIM(RTRIM(result)), N'') IS NULL)
      OR (result IS NOT NULL AND NULLIF(LTRIM(RTRIM(result)), N'') IS NOT NULL
-         AND winner_team_id IS NULL AND is_tie=0)
-     OR (winner_team_id IS NOT NULL AND is_tie=1)
+         AND winner_team_id IS NULL)
 )
-  THROW 51701, 'Existing match results need an explicit winner or tie before this migration can apply.', 1;
+  THROW 51701, 'Existing match results need an explicit winner before this migration can apply.', 1;
 GO
 
 IF NOT EXISTS (
@@ -43,9 +35,7 @@ IF NOT EXISTS (
   WHERE name='CK_Match_ResultOutcome' AND parent_object_id=OBJECT_ID('dbo.[match]')
 )
   ALTER TABLE dbo.[match] ADD CONSTRAINT CK_Match_ResultOutcome CHECK (
-    (result IS NULL AND winner_team_id IS NULL AND is_tie=0 AND status<>'completed')
-    OR (NULLIF(LTRIM(RTRIM(result)), N'') IS NOT NULL
-        AND ((winner_team_id IS NOT NULL AND is_tie=0)
-             OR (winner_team_id IS NULL AND is_tie=1)))
+    (result IS NULL AND winner_team_id IS NULL AND status<>'completed')
+    OR (NULLIF(LTRIM(RTRIM(result)), N'') IS NOT NULL AND winner_team_id IS NOT NULL)
   );
 GO

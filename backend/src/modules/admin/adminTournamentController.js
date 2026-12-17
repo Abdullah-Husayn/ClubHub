@@ -18,7 +18,8 @@ const sendFailure = (res, error, message) => {
     if ([51014, 51008, 51010].includes(dbNumber)) return res.status(404).json({ code: 'NOT_FOUND', message: error.message });
     if (knownRule) return res.status(400).json({ code: 'BUSINESS_RULE', message: error.message });
     if (dbNumber === 51300) return res.status(403).json({ code: 'FORBIDDEN', message: 'Admin privileges required.' });
-    if (dbNumber === 51345) return res.status(400).json({ code: 'MATCH_RESULT_REQUIRES_WINNER_OR_TIE', message: 'Enter a result and select the winning team or a tie.' });
+    if (dbNumber === 51345) return res.status(400).json({ code: 'MATCH_RESULT_REQUIRES_WINNER', message: 'Enter a result and select the winning team.' });
+    if (dbNumber === 51346) return res.status(400).json({ code: 'MATCH_SCORE_OUTCOME_MISMATCH', message: 'For a non-equal score, select the team with the higher score.' });
     if (dbNumber >= 51310 && dbNumber <= 51344) return res.status(400).json({ code: 'BUSINESS_RULE', message: error.message });
     if ([207, 208, 2812].includes(dbNumber)) return res.status(503).json({ code: 'TOURNAMENT_DB_UPDATE_REQUIRED', message: 'Tournament database procedures are not installed. Run the tournament database deployment command, then refresh.' });
     console.error(`${message}:`, error.message);
@@ -95,15 +96,14 @@ export async function createTournamentMatch(req, res) {
 
 export async function recordTournamentMatchResult(req, res) {
     const { matchId } = req.params;
-    const { result, winnerTeamId = null, isTie = false, status = 'completed' } = req.body || {};
+    const { result, winnerTeamId = null, status = 'completed' } = req.body || {};
     const hasWinner = winnerTeamId !== null && winnerTeamId !== '';
     const hasResult = typeof result === 'string' && Boolean(result.trim());
-    const validOutcome = typeof isTie === 'boolean' && (isTie ? !hasWinner : positiveId(winnerTeamId));
-    if (!positiveId(matchId) || !hasResult || !validOutcome || (hasWinner && !positiveId(winnerTeamId)) || !['scheduled', 'in_progress', 'completed', 'cancelled'].includes(status)) {
-        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a result and select the winning team or a tie.' });
+    if (!positiveId(matchId) || !hasResult || !positiveId(winnerTeamId) || !['scheduled', 'in_progress', 'completed', 'cancelled'].includes(status)) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a result and select the winning team.' });
     }
     try {
-        const match = await saveAdminMatchResult({ matchId: Number(matchId), result: result.trim(), winnerTeamId: hasWinner ? Number(winnerTeamId) : null, isTie, status });
+        const match = await saveAdminMatchResult({ matchId: Number(matchId), result: result.trim(), winnerTeamId: Number(winnerTeamId), status });
         return res.json({ match });
     } catch (error) { return sendFailure(res, error, 'Could not save match result.'); }
 }

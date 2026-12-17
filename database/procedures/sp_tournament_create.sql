@@ -39,7 +39,7 @@ BEGIN
     IF @max_teams < 2 OR @team_size NOT BETWEEN 2 AND 50 OR @entry_fee < 0 OR @prize < 0
         THROW 51305, 'INVALID_TOURNAMENT_PARAMS', 1;
 
-    DECLARE @today DATE = CAST(SYSDATETIME() AS DATE);
+    DECLARE @today DATE = CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time');
     DECLARE @initial_status VARCHAR(20) = CASE
         WHEN @today < @start_date THEN 'upcoming'
         WHEN @today <= @end_date THEN 'in_progress'
