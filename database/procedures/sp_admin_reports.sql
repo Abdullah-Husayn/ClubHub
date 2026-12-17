@@ -76,7 +76,7 @@ BEGIN
         b.play_date,
         CONVERT(VARCHAR(5), b.start_time, 108) AS start_time,
         CONVERT(VARCHAR(5), b.end_time, 108) AS end_time,
-        b.duration,
+        DATEDIFF(MINUTE, b.start_time, b.end_time) AS duration,
         b.base_price,
         b.discount_applied,
         b.final_price,

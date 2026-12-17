@@ -100,18 +100,19 @@ BEGIN
         WHERE user_id = @member_id;
 
         INSERT INTO dbo.[booking] (
-            member_id, court_id, play_date, start_time, duration, end_time,
+            member_id, court_id, play_date, start_time, end_time,
             base_price, discount_applied, final_price, status, booked_at
         )
         VALUES (
-            @member_id, @court_id, @play_date, @start_time, @duration, @end_time,
+            @member_id, @court_id, @play_date, @start_time, @end_time,
             @base_price, @discount_applied, @final_price, 'confirmed', SYSUTCDATETIME()
         );
 
         DECLARE @new_booking_id INT = SCOPE_IDENTITY();
         COMMIT TRANSACTION;
 
-        SELECT b.booking_id, b.play_date, b.start_time, b.duration, b.end_time,
+        SELECT b.booking_id, b.play_date, b.start_time,
+               DATEDIFF(MINUTE, b.start_time, b.end_time) AS duration, b.end_time,
                c.name AS court_name, s.name AS sport_name,
                b.base_price, b.discount_applied, b.final_price, b.status,
                u.wallet_balance AS new_wallet_balance

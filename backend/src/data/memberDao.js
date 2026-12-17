@@ -118,7 +118,8 @@ export async function getMemberDashboardFromDb(memberId) {
                    CONVERT(VARCHAR(10), b.play_date, 23) AS play_date,
                    CONVERT(VARCHAR(5), b.start_time, 108) AS start_time,
                    CONVERT(VARCHAR(5), b.end_time, 108) AS end_time,
-                   b.duration, b.final_price, b.status,
+                   DATEDIFF(MINUTE, b.start_time, b.end_time) AS duration,
+                   b.final_price, b.status,
                    CONVERT(VARCHAR(19), b.booked_at, 126) + 'Z' AS created_at,
                    CASE WHEN bc.cancelled_at IS NULL THEN NULL
                         ELSE CONVERT(VARCHAR(19), bc.cancelled_at, 126) + 'Z' END AS cancelled_at

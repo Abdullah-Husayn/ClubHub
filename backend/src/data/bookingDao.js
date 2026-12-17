@@ -116,7 +116,7 @@ export async function getMemberBookingsFromDb(memberId) {
                     b.play_date,
                     b.start_time,
                     b.end_time,
-                    b.duration,
+                    DATEDIFF(MINUTE, b.start_time, b.end_time) AS duration,
                     c.name AS court_name,
                     s.name AS sport_name,
                     b.base_price,

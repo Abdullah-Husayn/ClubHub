@@ -45,7 +45,7 @@ GO
 -- 3. Table: [booking]
 -- Reservation of a court by a user for a date and time slot.
 -- Attributes:
---   - end_time is derived: start_time + duration (in minutes)
+--   - The requested duration is used to calculate end_time and is not stored.
 --   - final_price is derived: base_price - discount_applied
 --   - discount_applied is calculated at booking time from member's active membership plan
 IF OBJECT_ID('dbo.[booking]', 'U') IS NULL
@@ -56,7 +56,6 @@ BEGIN
         court_id INT NOT NULL,
         play_date DATE NOT NULL,
         start_time TIME(0) NOT NULL,
-        duration INT NOT NULL CHECK (duration > 0),   -- Duration in minutes
         end_time TIME(0) NOT NULL,                     -- Derived: start_time + duration
         base_price DECIMAL(10,2) NOT NULL CHECK (base_price >= 0),
         discount_applied DECIMAL(10,2) NOT NULL DEFAULT 0.00 CHECK (discount_applied >= 0),
