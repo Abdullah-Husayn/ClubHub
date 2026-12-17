@@ -319,6 +319,16 @@ BEGIN SET NOCOUNT ON;
   WHERE match_id=@match_id AND (@winner_team_id IS NULL OR @winner_team_id IN(team1_id,team2_id));
   IF @@ROWCOUNT=0 THROW 51008,'Match not found or winner is not playing.',1;
 
+  IF @old_status='completed' AND @old_winner_id IS NOT NULL AND @old_winner_id<>@winner_team_id
+    UPDATE dbo.[team] SET tournament_id=@tournament_id
+    WHERE team_id=CASE WHEN @old_winner_id=@team1_id THEN @team2_id ELSE @team1_id END
+      AND tournament_id IS NULL;
+
+  IF @status='completed'
+    UPDATE dbo.[team] SET tournament_id=NULL
+    WHERE team_id=CASE WHEN @winner_team_id=@team1_id THEN @team2_id ELSE @team1_id END
+      AND tournament_id=@tournament_id;
+
   IF @status='completed' AND @winner_team_id IS NOT NULL
      AND (@old_status<>'completed' OR @old_winner_id IS NULL OR @old_winner_id<>@winner_team_id)
   BEGIN

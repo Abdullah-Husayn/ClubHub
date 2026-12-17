@@ -295,6 +295,23 @@ BEGIN
         status = @status
     WHERE match_id = @match_id;
 
+    IF @old_status = 'completed' AND @old_winner_id IS NOT NULL
+       AND @old_winner_id <> @winner_team_id
+    BEGIN
+        UPDATE dbo.[team]
+        SET tournament_id = @tournament_id
+        WHERE team_id = CASE WHEN @old_winner_id = @team1_id THEN @team2_id ELSE @team1_id END
+          AND tournament_id IS NULL;
+    END;
+
+    IF @status = 'completed'
+    BEGIN
+        UPDATE dbo.[team]
+        SET tournament_id = NULL
+        WHERE team_id = CASE WHEN @winner_team_id = @team1_id THEN @team2_id ELSE @team1_id END
+          AND tournament_id = @tournament_id;
+    END;
+
     IF @status='completed' AND @winner_team_id IS NOT NULL
        AND (@old_status<>'completed' OR @old_winner_id IS NULL OR @old_winner_id<>@winner_team_id)
     BEGIN
