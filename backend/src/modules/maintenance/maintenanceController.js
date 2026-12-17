@@ -6,6 +6,34 @@ import {
     manageActiveMaintenanceInDb,
 } from '../../data/maintenanceDao.js';
 
+const cairoDateTimeFormatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+
+function cairoNowValue() {
+    const parts = Object.fromEntries(cairoDateTimeFormatter.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+    return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
+function normalizeCairoDateTime(value) {
+    if (typeof value !== 'string') return null;
+    // Keep datetime-local values as Cairo wall time. Convert legacy ISO instants
+    // to Cairo wall time so old clients do not introduce another offset.
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(value)) {
+        const normalized = value.length === 16 ? `${value}:00` : value;
+        const parsed = new Date(`${normalized}Z`);
+        return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 19) !== normalized ? null : normalized;
+    }
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)) {
+        const instant = new Date(value);
+        if (Number.isNaN(instant.getTime())) return null;
+        const parts = Object.fromEntries(cairoDateTimeFormatter.formatToParts(instant).map(({ type, value: part }) => [type, part]));
+        return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+    }
+    return null;
+}
+
 /**
  * ============================================================================
  * COURT MAINTENANCE CONTROLLER (Task 8)
@@ -23,25 +51,25 @@ export async function blockCourt(req, res) {
         const adminId = req.user.userId;
         const { courtId, startDate, endDate, reason } = req.body || {};
         const parsedCourtId = Number(courtId);
-        const start = new Date(startDate);
-        const end = new Date(endDate);
+        const start = normalizeCairoDateTime(startDate);
+        const end = normalizeCairoDateTime(endDate);
 
         if (!Number.isInteger(parsedCourtId) || parsedCourtId <= 0 ||
-            !startDate || !endDate || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) ||
+            !start || !end ||
             typeof reason !== 'string' || reason.trim().length < 3 || reason.trim().length > 255) {
             return res.status(400).json({
                 code: 'VALIDATION_ERROR',
                 message: 'Choose a court, valid maintenance dates, and a reason between 3 and 255 characters.',
             });
         }
-        if (start <= new Date()) return res.status(400).json({ code: 'INVALID_DATES', message: 'Maintenance must start in the future and end after it starts.' });
+        if (start <= cairoNowValue()) return res.status(400).json({ code: 'INVALID_DATES', message: 'Maintenance must start in the future and end after it starts.' });
         if (end <= start) return res.status(400).json({ code: 'INVALID_DATES', message: 'Maintenance must end after it starts.' });
 
         const result = await scheduleMaintenanceInDb({
             courtId: parsedCourtId,
             adminId,
-            startDate: start.toISOString(),
-            endDate: end.toISOString(),
+            startDate: start,
+            endDate: end,
             reason: reason.trim(),
         });
 
@@ -102,15 +130,15 @@ export async function getAdminMaintenance(req, res) {
 export async function updateCourtMaintenance(req, res) {
     const maintenanceId = Number(req.params.maintenanceId);
     const { startDate, endDate, reason } = req.body;
-    const start = new Date(startDate);
-    const end = new Date(endDate);
+    const start = normalizeCairoDateTime(startDate);
+    const end = normalizeCairoDateTime(endDate);
 
     if (!Number.isInteger(maintenanceId) || maintenanceId <= 0 ||
-        !startDate || !endDate || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) ||
+        !start || !end ||
         typeof reason !== 'string' || reason.trim().length < 3 || reason.trim().length > 255) {
         return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Provide valid maintenance dates and a reason.' });
     }
-    if (end <= start || start <= new Date()) {
+    if (end <= start || start <= cairoNowValue()) {
         return res.status(400).json({ code: 'INVALID_DATES', message: 'Maintenance must start in the future and end after it starts.' });
     }
 
@@ -118,8 +146,8 @@ export async function updateCourtMaintenance(req, res) {
         const result = await updateMaintenanceInDb({
             maintenanceId,
             adminId: req.user.userId,
-            startDate: start.toISOString(),
-            endDate: end.toISOString(),
+            startDate: start,
+            endDate: end,
             reason: reason.trim(),
         });
         return res.status(200).json({
@@ -152,20 +180,20 @@ export async function manageActiveCourtMaintenance(req, res) {
     if (!Number.isInteger(maintenanceId) || maintenanceId <= 0 || !['return', 'deadline', 'cancel'].includes(action)) {
         return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Provide a valid maintenance record and action.' });
     }
-    let endDateIso;
+    let endDateLocal;
     if (action === 'deadline') {
-        const end = new Date(endDate);
-        if (!endDate || Number.isNaN(end.getTime()) || end <= new Date()) {
+        const end = normalizeCairoDateTime(endDate);
+        if (!end || end <= cairoNowValue()) {
             return res.status(400).json({ code: 'INVALID_DEADLINE', message: 'Choose a deadline in the future.' });
         }
-        endDateIso = end.toISOString();
+        endDateLocal = end;
     }
     try {
         const maintenance = await manageActiveMaintenanceInDb({
             maintenanceId,
             adminId: req.user.userId,
             action,
-            endDate: endDateIso,
+            endDate: endDateLocal,
         });
         const messages = { return: 'Court returned from maintenance.', deadline: 'Maintenance deadline updated.', cancel: 'Maintenance was cancelled.' };
         return res.status(200).json({ message: messages[action], maintenance });

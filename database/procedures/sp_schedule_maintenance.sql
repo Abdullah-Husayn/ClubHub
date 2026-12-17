@@ -17,13 +17,14 @@
 CREATE OR ALTER PROCEDURE dbo.sp_schedule_maintenance
     @court_id    INT,
     @admin_id    INT,
-    @start_date  DATETIME2,
-    @end_date    DATETIME2,
+    @start_date  DATETIME2(0),
+    @end_date    DATETIME2(0),
     @reason      NVARCHAR(255)
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    DECLARE @now DATETIME2(0) = CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time');
 
     -- 1. Validate Admin
     IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @admin_id)
@@ -38,7 +39,7 @@ BEGIN
     END
 
     -- 3. Validate Dates
-    IF @start_date <= SYSUTCDATETIME() OR @end_date <= @start_date
+    IF @start_date <= @now OR @end_date <= @start_date
     BEGIN
         THROW 55003, 'INVALID_MAINTENANCE_DATES', 1;
     END

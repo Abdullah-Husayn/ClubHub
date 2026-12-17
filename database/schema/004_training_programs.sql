@@ -30,7 +30,7 @@ IF OBJECT_ID('dbo.program_cancellation', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.program_cancellation (
         program_id INT NOT NULL PRIMARY KEY,
-        cancelled_at DATETIME2 NOT NULL,
+        cancelled_at DATETIME2(0) NOT NULL,
         CONSTRAINT FK_ProgramCancellation_Program FOREIGN KEY (program_id)
             REFERENCES dbo.training_program(program_id) ON DELETE CASCADE
     );
@@ -49,8 +49,8 @@ BEGIN
         session_number INT NOT NULL,                  -- Partial key
         court_id INT NOT NULL,
         session_date DATE NOT NULL,
-        start_time TIME NOT NULL,
-        end_time TIME NOT NULL,
+        start_time TIME(0) NOT NULL,
+        end_time TIME(0) NOT NULL,
         status VARCHAR(20) NOT NULL DEFAULT 'scheduled'
             CHECK (status IN ('scheduled', 'completed', 'cancelled', 'rescheduled')),
         CONSTRAINT PK_TrainingSession PRIMARY KEY (program_id, session_number),
@@ -71,7 +71,7 @@ BEGIN
         enrollment_id INT IDENTITY(1,1) PRIMARY KEY,
         program_id INT NOT NULL,
         member_id INT NOT NULL,
-        enrollment_date DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        enrollment_date DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
         amount_paid DECIMAL(10,2) NOT NULL CHECK (amount_paid >= 0),
         CONSTRAINT FK_Enrollment_Program FOREIGN KEY (program_id) 
             REFERENCES dbo.[training_program](program_id) ON DELETE CASCADE,
@@ -92,7 +92,7 @@ BEGIN
         coach_id INT NOT NULL,
         score INT NOT NULL CHECK (score >= 1 AND score <= 5),
         comment NVARCHAR(500) NULL,
-        created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        created_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT PK_coach_rating PRIMARY KEY (member_id, coach_id),
         CONSTRAINT FK_Rating_Member FOREIGN KEY (member_id) 
             REFERENCES dbo.[member](user_id),

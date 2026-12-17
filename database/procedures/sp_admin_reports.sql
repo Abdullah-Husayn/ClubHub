@@ -98,8 +98,14 @@ BEGIN
             u.user_name,
             u.email
         ) AS admin_name,
-        cm.start_date,
-        cm.end_date,
+        CONVERT(VARCHAR(19), cm.start_date, 126)
+            + CASE WHEN cm.status IN ('completed', 'cancelled')
+                         AND cm.reason <> N'Scheduled surface resurfacing and net inspection'
+                   THEN 'Z' ELSE '' END AS start_date,
+        CONVERT(VARCHAR(19), cm.end_date, 126)
+            + CASE WHEN cm.status IN ('completed', 'cancelled')
+                         AND cm.reason <> N'Scheduled surface resurfacing and net inspection'
+                   THEN 'Z' ELSE '' END AS end_date,
         CAST(DATEDIFF(MINUTE, cm.start_date, cm.end_date) / 60.0 AS DECIMAL(10,2)) AS duration_hours,
         cm.reason,
         cm.status

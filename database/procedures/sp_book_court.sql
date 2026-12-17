@@ -16,6 +16,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    DECLARE @now DATETIME2(0) = CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time');
 
     BEGIN TRANSACTION;
     BEGIN TRY
@@ -32,8 +33,8 @@ BEGIN
         IF @court_status <> 'available' THROW 51003, 'COURT_NOT_AVAILABLE', 1;
         IF @duration <= 0 OR @duration > 1440
             THROW 51008, 'INVALID_BOOKING_DURATION', 1;
-        IF @play_date < CAST(SYSDATETIME() AS DATE)
-           OR (@play_date = CAST(SYSDATETIME() AS DATE) AND @start_time <= CAST(SYSDATETIME() AS TIME))
+        IF @play_date < CAST(@now AS DATE)
+           OR (@play_date = CAST(@now AS DATE) AND @start_time <= CAST(@now AS TIME(0)))
             THROW 51009, 'CANNOT_BOOK_PAST_SLOT', 1;
 
         DECLARE @start_minutes INT = DATEDIFF(MINUTE, CAST('00:00' AS TIME), @start_time);

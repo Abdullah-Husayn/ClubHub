@@ -6,6 +6,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    DECLARE @now DATETIME2(0) = CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time');
     BEGIN TRANSACTION;
     BEGIN TRY
         DECLARE @amount DECIMAL(10,2), @court_name NVARCHAR(100), @session_date DATE, @start TIME;
@@ -15,7 +16,7 @@ BEGIN
         JOIN dbo.court c ON c.court_id = ts.court_id
         WHERE ts.program_id = @program_id AND ts.session_number = @session_number AND ts.status = 'scheduled';
         IF @amount IS NULL THROW 51011, 'SESSION_NOT_CANCELLABLE', 1;
-        IF CAST(CONCAT(@session_date, ' ', CONVERT(VARCHAR(8), @start, 108)) AS DATETIME2) <= SYSDATETIME()
+        IF CAST(CONCAT(@session_date, ' ', CONVERT(VARCHAR(8), @start, 108)) AS DATETIME2(0)) <= @now
             THROW 51012, 'SESSION_ALREADY_STARTED', 1;
 
         UPDATE dbo.training_session SET status = 'cancelled'

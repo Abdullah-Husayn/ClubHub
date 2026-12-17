@@ -14,8 +14,8 @@ BEGIN
         name NVARCHAR(100) NOT NULL,
         head_member_id INT NOT NULL,
         amount_paid DECIMAL(10,2) NOT NULL DEFAULT 0.00 CONSTRAINT CK_Team_AmountPaid CHECK (amount_paid >= 0),
-        created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-        registered_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        created_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
+        registered_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT UQ_Team_Tournament_Name UNIQUE (tournament_id, name),
         CONSTRAINT FK_Team_HeadMember FOREIGN KEY (head_member_id) REFERENCES dbo.[member](user_id)
     );
@@ -29,7 +29,7 @@ BEGIN
     CREATE TABLE dbo.[team_member] (
         team_id INT NOT NULL,
         member_id INT NOT NULL,
-        joined_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        joined_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT PK_TeamMember PRIMARY KEY (team_id, member_id),
         CONSTRAINT FK_TM_Team FOREIGN KEY (team_id) 
             REFERENCES dbo.[team](team_id) ON DELETE CASCADE,
@@ -91,8 +91,8 @@ BEGIN
         winner_team_id INT NULL,
         round NVARCHAR(50) NOT NULL,                  -- e.g. 'Round of 16', 'Semi-Final', 'Final'
         match_date DATE NOT NULL,
-        start_time TIME NOT NULL,
-        end_time TIME NOT NULL,
+        start_time TIME(0) NOT NULL,
+        end_time TIME(0) NOT NULL,
         result NVARCHAR(100) NULL,                    -- e.g. '3 - 1', '6-4, 7-6'
         status VARCHAR(20) NOT NULL DEFAULT 'scheduled'
             CHECK (status IN ('scheduled', 'in_progress', 'completed', 'cancelled')),

@@ -64,6 +64,8 @@ async function run() {
         await executeSqlFile(pool, 'schema/023_remove_tournament_format.sql');
         await executeSqlFile(pool, 'schema/024_normalize_training_program.sql');
         await executeSqlFile(pool, 'schema/025_remove_wallet_transaction_status.sql');
+        await executeSqlFile(pool, 'schema/026_temporal_precision_seconds.sql');
+        await executeSqlFile(pool, 'schema/027_maintenance_cairo_wall_time.sql');
         await executeSqlFile(pool, 'procedures/sp_coach_wallet_topup.sql');
         await executeSqlFile(pool, 'schema/012_tournament_scoped_teams.sql');
         await executeSqlFile(pool, 'schema/013_tournament_team_size.sql');
@@ -75,6 +77,10 @@ async function run() {
         // 2. Run booking, team, tournament, and referee procedures
         await executeSqlFile(pool, 'procedures/sp_team_lifecycle.sql');
         await executeSqlFile(pool, 'procedures/sp_book_court.sql');
+        await executeSqlFile(pool, 'procedures/sp_get_courts.sql');
+        await executeSqlFile(pool, 'procedures/sp_update_court_maintenance.sql');
+        await executeSqlFile(pool, 'procedures/sp_manage_active_court_maintenance.sql');
+        await executeSqlFile(pool, 'procedures/sp_sync_court_maintenance_status.sql');
         await executeSqlFile(pool, 'procedures/sp_schedule_maintenance.sql');
         await executeSqlFile(pool, 'procedures/sp_manage_active_court_maintenance.sql');
         await executeSqlFile(pool, 'procedures/sp_enroll_training_program.sql');
@@ -83,6 +89,7 @@ async function run() {
         await executeSqlFile(pool, 'procedures/sp_reschedule_coach_training_session.sql');
         await executeSqlFile(pool, 'procedures/sp_cancel_coach_training_session.sql');
         await executeSqlFile(pool, 'procedures/sp_cancel_coach_training_program.sql');
+        await executeSqlFile(pool, 'procedures/sp_admin_reports.sql');
         await executeSqlFile(pool, 'procedures/sp_coach_wallet_topup.sql');
         await executeSqlFile(pool, 'procedures/sp_book_court.sql');
         await executeSqlFile(pool, 'procedures/sp_referee_ops.sql');

@@ -48,6 +48,17 @@ const fmtDateTime = (val, lang = "en") => {
     });
 };
 
+const fmtMaintenanceDateTime = (val, lang = "en") => {
+    if (typeof val === "string" && /(?:Z|[+-]\d{2}:?\d{2})$/i.test(val)) return fmtDateTime(val, lang);
+    const match = String(val || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+    if (!match) return fmtDateTime(val, lang);
+    const [, year, month, day, hour, minute] = match;
+    const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+    return `${date.toLocaleDateString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
+        day: "2-digit", month: "short", year: "numeric", timeZone: "UTC",
+    })}, ${hour}:${minute}`;
+};
+
 const computeMinMaxAvg = (numbers) => {
     if (!numbers.length) return { count: 0, sum: 0, min: 0, max: 0, avg: 0 };
     let min = numbers[0];
@@ -808,8 +819,8 @@ export default function AdminReportsSection({ courts = [], plans = [], lang = "e
                                             <tr key={r.maintenance_id}>
                                                 <td><strong>{r.court_name}</strong></td>
                                                 <td>{sportLabel(r.sport_name, lang)}</td>
-                                                <td>{fmtDateTime(r.start_date, lang)}</td>
-                                                <td>{fmtDateTime(r.end_date, lang)}</td>
+                                                <td>{fmtMaintenanceDateTime(r.start_date, lang)}</td>
+                                                <td>{fmtMaintenanceDateTime(r.end_date, lang)}</td>
                                                 <td>{Number(r.duration_hours || 0).toFixed(1)}h</td>
                                                 <td>{r.admin_name}</td>
                                                 <td>{r.reason}</td>

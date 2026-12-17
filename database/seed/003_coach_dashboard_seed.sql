@@ -30,7 +30,7 @@ BEGIN
         amount DECIMAL(10,2) NOT NULL CHECK (amount > 0),
         type VARCHAR(30) NOT NULL CHECK (type IN ('earning', 'withdrawal', 'topup', 'booking_fee', 'booking_refund', 'membership_fee')),
         description NVARCHAR(255) NULL,
-        created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        created_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT FK_WalletTx_User FOREIGN KEY (user_id) 
             REFERENCES dbo.[user](user_id) ON DELETE CASCADE
     );
@@ -45,7 +45,7 @@ BEGIN
         member_id INT NOT NULL,
         present BIT NOT NULL,
         rating INT NULL CHECK (rating >= 1 AND rating <= 5),
-        confirmed_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        confirmed_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT PK_SessionAttendance PRIMARY KEY (program_id, session_number, member_id),
         CONSTRAINT FK_Att_Session FOREIGN KEY (program_id, session_number) 
             REFERENCES dbo.[training_session](program_id, session_number) ON DELETE CASCADE,

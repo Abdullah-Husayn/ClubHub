@@ -6,11 +6,12 @@ CREATE OR ALTER PROCEDURE dbo.sp_complete_expired_court_maintenance
 AS
 BEGIN
     SET NOCOUNT ON;
+    DECLARE @now DATETIME2(0) = CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time');
 
     UPDATE dbo.court_maintenance
     SET status = 'completed'
     WHERE status IN ('scheduled', 'in_progress')
-      AND end_date <= SYSUTCDATETIME();
+      AND end_date <= @now;
 
     SELECT @@ROWCOUNT AS completed_count;
 END;

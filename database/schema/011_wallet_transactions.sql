@@ -6,7 +6,7 @@ BEGIN
         amount DECIMAL(10,2) NOT NULL CHECK (amount > 0),
         type VARCHAR(30) NOT NULL CHECK (type IN ('earning', 'withdrawal', 'topup', 'booking_fee', 'booking_refund', 'membership_fee')),
         description NVARCHAR(255) NULL,
-        created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        created_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT FK_WalletTx_User FOREIGN KEY (user_id) REFERENCES dbo.[user](user_id) ON DELETE CASCADE
     );
 END;

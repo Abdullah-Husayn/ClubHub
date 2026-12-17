@@ -26,6 +26,36 @@ async function verify() {
             .split(/\r?\n/)
             .filter((line) => /INVALID_SESSION_TIME|DATEPART\(HOUR|<\s*8|24/.test(line));
         console.log('Live add-session validation:', validationLines.join('\n'));
+        const temporalColumns = await pool.request().query(`
+            SELECT s.name AS schema_name, t.name AS table_name, c.name AS column_name,
+                   ty.name AS type_name, c.scale, c.is_nullable,
+                   CASE WHEN dc.object_id IS NULL THEN 0 ELSE 1 END AS has_default,
+                   (SELECT COUNT(*) FROM sys.index_columns ic
+                    WHERE ic.object_id = c.object_id AND ic.column_id = c.column_id) AS index_count
+            FROM sys.columns c
+            JOIN sys.tables t ON t.object_id = c.object_id
+            JOIN sys.schemas s ON s.schema_id = t.schema_id
+            JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+            LEFT JOIN sys.default_constraints dc
+              ON dc.parent_object_id = c.object_id AND dc.parent_column_id = c.column_id
+            WHERE ty.name IN ('time', 'datetime2', 'datetimeoffset', 'smalldatetime', 'datetime')
+            ORDER BY s.name, t.name, c.column_id;
+        `);
+        console.log('Temporal database columns:', JSON.stringify(temporalColumns.recordset));
+        const temporalIndexes = await pool.request().query(`
+            SELECT s.name AS schema_name, t.name AS table_name, i.name AS index_name,
+                   i.type_desc, i.is_unique, i.is_primary_key, i.is_unique_constraint,
+                   i.filter_definition, c.name AS column_name, ic.key_ordinal, ic.is_included_column
+            FROM sys.indexes i
+            JOIN sys.tables t ON t.object_id = i.object_id
+            JOIN sys.schemas s ON s.schema_id = t.schema_id
+            JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+            JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+            JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+            WHERE i.index_id > 0 AND ty.name IN ('time', 'datetime2', 'datetimeoffset', 'smalldatetime', 'datetime')
+            ORDER BY s.name, t.name, i.name, ic.key_ordinal;
+        `);
+        console.log('Indexes on temporal database columns:', JSON.stringify(temporalIndexes.recordset));
     } finally {
         await pool.close();
     }

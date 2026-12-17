@@ -5,6 +5,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    DECLARE @now DATETIME2(0) = CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time');
     BEGIN TRANSACTION;
     BEGIN TRY
         IF NOT EXISTS (SELECT 1 FROM dbo.training_program WITH (UPDLOCK, HOLDLOCK)
@@ -15,10 +16,10 @@ BEGIN
         SELECT @refund = COALESCE(SUM(ts.amount_paid), 0)
         FROM dbo.training_session ts WITH (UPDLOCK, HOLDLOCK)
         WHERE ts.program_id = @program_id AND ts.status = 'scheduled'
-          AND CAST(CONCAT(ts.session_date, ' ', CONVERT(VARCHAR(8), ts.start_time, 108)) AS DATETIME2) > SYSDATETIME();
+          AND CAST(CONCAT(ts.session_date, ' ', CONVERT(VARCHAR(8), ts.start_time, 108)) AS DATETIME2(0)) > @now;
 
         UPDATE dbo.training_session
-        SET status = CASE WHEN CAST(CONCAT(session_date, ' ', CONVERT(VARCHAR(8), start_time, 108)) AS DATETIME2) > SYSDATETIME()
+        SET status = CASE WHEN CAST(CONCAT(session_date, ' ', CONVERT(VARCHAR(8), start_time, 108)) AS DATETIME2(0)) > @now
                           THEN 'cancelled' ELSE 'completed' END
         WHERE program_id = @program_id AND status = 'scheduled';
         DECLARE @cancelled_at DATETIME2 = SYSUTCDATETIME();

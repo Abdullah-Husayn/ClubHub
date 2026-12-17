@@ -10,8 +10,8 @@ BEGIN
         team_id INT NOT NULL,
         member_id INT NOT NULL,
         status VARCHAR(16) NOT NULL CONSTRAINT DF_TeamJoinRequest_Status DEFAULT ('pending'),
-        created_at DATETIME2 NOT NULL CONSTRAINT DF_TeamJoinRequest_Created DEFAULT SYSUTCDATETIME(),
-        decided_at DATETIME2 NULL,
+        created_at DATETIME2(0) NOT NULL CONSTRAINT DF_TeamJoinRequest_Created DEFAULT SYSUTCDATETIME(),
+        decided_at DATETIME2(0) NULL,
         reviewed_by_member_id INT NULL,
         CONSTRAINT CK_TeamJoinRequest_Status CHECK (status IN ('pending', 'approved', 'rejected')),
         CONSTRAINT FK_TeamJoinRequest_Team FOREIGN KEY (team_id)

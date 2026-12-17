@@ -119,8 +119,9 @@ export async function getMemberDashboardFromDb(memberId) {
                    CONVERT(VARCHAR(5), b.start_time, 108) AS start_time,
                    CONVERT(VARCHAR(5), b.end_time, 108) AS end_time,
                    b.duration, b.final_price, b.status,
-                   CONVERT(VARCHAR(19), b.booked_at, 126) AS created_at,
-                   bc.cancelled_at
+                   CONVERT(VARCHAR(19), b.booked_at, 126) + 'Z' AS created_at,
+                   CASE WHEN bc.cancelled_at IS NULL THEN NULL
+                        ELSE CONVERT(VARCHAR(19), bc.cancelled_at, 126) + 'Z' END AS cancelled_at
             FROM dbo.[booking] b
             JOIN dbo.[court] c ON b.court_id = c.court_id
             JOIN dbo.sport s ON c.sport_id = s.sport_id
@@ -159,7 +160,8 @@ export async function getMemberDashboardFromDb(memberId) {
             JOIN dbo.training_session ts ON ts.program_id = pe.program_id
             JOIN dbo.court c ON c.court_id = ts.court_id
             WHERE pe.member_id = @member_id AND ts.status = 'scheduled'
-              AND CAST(CONCAT(ts.session_date, ' ', CONVERT(VARCHAR(8), ts.start_time, 108)) AS DATETIME2) > SYSDATETIME()
+              AND CAST(CONCAT(ts.session_date, ' ', CONVERT(VARCHAR(8), ts.start_time, 108)) AS DATETIME2(0))
+                    > CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time')
             ORDER BY ts.session_date, ts.start_time
         `),
         pool.request().query(`
@@ -194,7 +196,7 @@ export async function getMemberDashboardFromDb(memberId) {
         `),
         pool.request().input('user_id', sql.Int, memberId).query(`
             SELECT n.notification_id, n.message, n.type, un.is_read,
-                   CONVERT(VARCHAR(19), n.sent_at, 126) AS sent_at
+                   CONVERT(VARCHAR(19), n.sent_at, 126) + 'Z' AS sent_at
             FROM dbo.[user_notification] un
             JOIN dbo.[notification] n ON un.notification_id = n.notification_id
             WHERE un.user_id = @user_id

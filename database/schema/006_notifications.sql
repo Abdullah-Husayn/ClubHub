@@ -12,7 +12,7 @@ BEGIN
         notification_id INT IDENTITY(1,1) PRIMARY KEY,
         message NVARCHAR(500) NOT NULL,
         type VARCHAR(50) NOT NULL,                    -- e.g. 'booking', 'session_rescheduled', 'maintenance'
-        sent_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+        sent_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME()
     );
 END
 GO
@@ -25,7 +25,7 @@ BEGIN
         notification_id INT NOT NULL,
         user_id INT NOT NULL,
         is_read BIT NOT NULL DEFAULT 0,
-        read_at DATETIME2 NULL,
+        read_at DATETIME2(0) NULL,
         CONSTRAINT PK_UserNotification PRIMARY KEY (notification_id, user_id),
         CONSTRAINT FK_UN_Notification FOREIGN KEY (notification_id) 
             REFERENCES dbo.[notification](notification_id) ON DELETE CASCADE,

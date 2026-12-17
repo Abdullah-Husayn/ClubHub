@@ -123,8 +123,9 @@ export async function getMemberBookingsFromDb(memberId) {
                     b.discount_applied,
                     b.final_price,
                     b.status,
-                    b.booked_at,
-                    bc.cancelled_at
+                    CONVERT(VARCHAR(19), b.booked_at, 126) + 'Z' AS booked_at,
+                    CASE WHEN bc.cancelled_at IS NULL THEN NULL
+                         ELSE CONVERT(VARCHAR(19), bc.cancelled_at, 126) + 'Z' END AS cancelled_at
                 FROM dbo.[booking] b
                 JOIN dbo.[court] c ON b.court_id = c.court_id
                 JOIN dbo.sport s ON c.sport_id = s.sport_id

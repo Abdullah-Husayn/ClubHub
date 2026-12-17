@@ -153,7 +153,7 @@ async function setupDatabase() {
             .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of walletEnglishOnlyMigration) await pool.request().batch(batch);
 
-        for (const migrationFile of ['023_remove_tournament_format.sql', '024_normalize_training_program.sql', '025_remove_wallet_transaction_status.sql']) {
+        for (const migrationFile of ['023_remove_tournament_format.sql', '024_normalize_training_program.sql', '025_remove_wallet_transaction_status.sql', '026_temporal_precision_seconds.sql', '027_maintenance_cairo_wall_time.sql']) {
             const migrationSql = fs.readFileSync(path.join(__dirname, '..', 'schema', migrationFile), 'utf8')
                 .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
             for (const batch of migrationSql) await pool.request().batch(batch);
@@ -261,7 +261,7 @@ async function setupDatabase() {
         ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of teamProcedures) await pool.request().batch(batch);
 
-        for (const sqlFile of ['sp_schedule_maintenance.sql', 'sp_update_court_maintenance.sql', 'sp_manage_active_court_maintenance.sql', 'sp_sync_court_maintenance_status.sql']) {
+        for (const sqlFile of ['sp_schedule_maintenance.sql', 'sp_update_court_maintenance.sql', 'sp_manage_active_court_maintenance.sql', 'sp_sync_court_maintenance_status.sql', 'sp_get_courts.sql']) {
             const maintenanceUpdate = fs.readFileSync(path.join(__dirname, '..', 'procedures', sqlFile), 'utf8')
                 .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
             for (const batch of maintenanceUpdate) await pool.request().batch(batch);

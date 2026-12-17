@@ -11,18 +11,19 @@
 CREATE OR ALTER PROCEDURE dbo.sp_update_court_maintenance
     @maintenance_id INT,
     @admin_id INT,
-    @start_date DATETIME2,
-    @end_date DATETIME2,
+    @start_date DATETIME2(0),
+    @end_date DATETIME2(0),
     @reason NVARCHAR(255)
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    DECLARE @now DATETIME2(0) = CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time');
 
     IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @admin_id)
         THROW 55101, 'UNAUTHORIZED_ADMIN', 1;
 
-    IF @end_date <= @start_date OR @start_date <= SYSUTCDATETIME()
+    IF @end_date <= @start_date OR @start_date <= @now
         THROW 55102, 'INVALID_MAINTENANCE_DATES', 1;
 
     IF NULLIF(LTRIM(RTRIM(@reason)), N'') IS NULL
@@ -36,7 +37,7 @@ BEGIN
         FROM dbo.[court_maintenance] WITH (UPDLOCK, HOLDLOCK)
         WHERE maintenance_id = @maintenance_id
           AND status = 'scheduled'
-          AND end_date > SYSUTCDATETIME();
+          AND end_date > @now;
 
         IF @court_id IS NULL
             THROW 55104, 'MAINTENANCE_NOT_EDITABLE', 1;
