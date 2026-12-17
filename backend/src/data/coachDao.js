@@ -12,7 +12,7 @@ import { getCourtSlotsFromDb } from './courtSlotDao.js';
  * - Coach ratings and reviews
  * - Wallet balance, earnings, and withdrawal transactions
  * - Notifications
- * - Session attendance & trainee ratings
+ * - Session attendance records
  * ============================================================================
  */
 
@@ -192,7 +192,7 @@ export async function getCoachProgramsFromDb(coachId) {
     let attendanceByProgSession = {};
     try {
         const attRes = await pool.request().query(`
-            SELECT program_id, session_number, member_id, present, rating
+            SELECT program_id, session_number, member_id, present
             FROM dbo.session_attendance
             WHERE program_id IN (${programIds.join(',')});
         `);
@@ -201,7 +201,6 @@ export async function getCoachProgramsFromDb(coachId) {
             if (!attendanceByProgSession[key]) attendanceByProgSession[key] = { _confirmed: true };
             attendanceByProgSession[key][`m-${a.member_id}`] = {
                 present: Boolean(a.present),
-                rating: a.rating,
             };
         }
     } catch (err) {
@@ -471,19 +470,29 @@ export async function createTrainingProgramInDb(coachId, { title, price, capacit
     const pool = await getDbPool();
     if (!pool) return null;
 
-    const insertRes = await pool.request()
-        .input('coach_id', sql.Int, coachId)
-        .input('title', sql.NVarChar(150), title.trim())
-        .input('price', sql.Decimal(10, 2), price)
-        .input('capacity', sql.Int, capacity)
-        .input('start_date', sql.Date, startDate)
-        .input('end_date', sql.Date, endDate)
-        .input('status', sql.VarChar(20), 'upcoming')
-        .query(`
-            INSERT INTO dbo.training_program (coach_id, title, price, capacity, start_date, end_date, status)
-            VALUES (@coach_id, @title, @price, @capacity, @start_date, @end_date, @status);
-            SELECT SCOPE_IDENTITY() AS program_id;
-        `);
+    let insertRes;
+    try {
+        insertRes = await pool.request()
+            .input('coach_id', sql.Int, coachId)
+            .input('title', sql.NVarChar(150), title.trim())
+            .input('price', sql.Decimal(10, 2), price)
+            .input('capacity', sql.Int, capacity)
+            .input('start_date', sql.Date, startDate)
+            .input('end_date', sql.Date, endDate)
+            .input('status', sql.VarChar(20), 'upcoming')
+            .query(`
+                INSERT INTO dbo.training_program (coach_id, title, price, capacity, start_date, end_date, status)
+                VALUES (@coach_id, @title, @price, @capacity, @start_date, @end_date, @status);
+                SELECT SCOPE_IDENTITY() AS program_id;
+            `);
+    } catch (error) {
+        if (error.number === 2601 || error.number === 2627) {
+            throw Object.assign(new Error('A program with this name already exists in your coaching account.'), {
+                code: 'PROGRAM_NAME_EXISTS',
+            });
+        }
+        throw error;
+    }
 
     const newProgId = insertRes.recordset[0].program_id;
 
@@ -878,7 +887,7 @@ export async function saveSessionAttendanceInDb(coachId, programId, sessionNumbe
     const pool = await getDbPool();
     if (!pool) return { success: false };
 
-    // records: [{ memberId, present, rating }]
+    // records: [{ memberId, present }]
     for (const rec of records) {
         const rawMemberId = typeof rec.memberId === 'string' && rec.memberId.startsWith('m-')
             ? parseInt(rec.memberId.replace('m-', ''), 10)
@@ -889,16 +898,15 @@ export async function saveSessionAttendanceInDb(coachId, programId, sessionNumbe
             .input('session_number', sql.Int, sessionNumber)
             .input('member_id', sql.Int, rawMemberId)
             .input('present', sql.Bit, rec.present ? 1 : 0)
-            .input('rating', sql.Int, rec.rating || null)
             .query(`
                 MERGE INTO dbo.session_attendance AS target
                 USING (VALUES (@program_id, @session_number, @member_id)) AS source (program_id, session_number, member_id)
                 ON target.program_id = source.program_id AND target.session_number = source.session_number AND target.member_id = source.member_id
                 WHEN MATCHED THEN
-                    UPDATE SET present = @present, rating = @rating, confirmed_at = SYSUTCDATETIME()
+                    UPDATE SET present = @present, confirmed_at = SYSUTCDATETIME()
                 WHEN NOT MATCHED THEN
-                    INSERT (program_id, session_number, member_id, present, rating, confirmed_at)
-                    VALUES (@program_id, @session_number, @member_id, @present, @rating, SYSUTCDATETIME());
+                    INSERT (program_id, session_number, member_id, present, confirmed_at)
+                    VALUES (@program_id, @session_number, @member_id, @present, SYSUTCDATETIME());
             `);
     }
 

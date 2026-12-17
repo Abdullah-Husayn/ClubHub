@@ -118,6 +118,13 @@ export async function createCoachProgram(req, res) {
 
         res.status(201).json({ success: true, program: newProg });
     } catch (err) {
+        if (err.code === 'PROGRAM_NAME_EXISTS') {
+            return res.status(409).json({
+                success: false,
+                code: err.code,
+                message: 'You already have a program with this name.',
+            });
+        }
         console.error('createCoachProgram error:', err);
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
     }

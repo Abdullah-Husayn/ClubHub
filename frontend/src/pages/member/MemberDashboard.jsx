@@ -1079,7 +1079,7 @@ export default function MemberDashboard({
                         <span className="member-enrolled-check">✓</span>
                         <strong>{t.enrolled}</strong>
                         <span>
-                            {money(program.price)} · {say("Paid", "مدفوع")}
+                            {money(program.amountPaid ?? program.price)} · {say("Paid", "مدفوع")}
                         </span>
                     </div>
                     <div className="member-program-sessions">
@@ -1096,6 +1096,12 @@ export default function MemberDashboard({
                     <div className="member-program-action">
                         <div>
                             <strong>{money(program.price)}</strong>
+                            {program.discountPercent > 0 && (
+                                <small>
+                                    <del>{money(program.basePrice)}</del>{" "}
+                                    {say(`${program.discountPercent}% membership discount`, `خصم عضوية ${program.discountPercent}%`)}
+                                </small>
+                            )}
                             <small>
                                 {Math.max(
                                     0,

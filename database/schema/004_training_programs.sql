@@ -21,6 +21,7 @@ BEGIN
             CHECK (status IN ('active', 'completed', 'cancelled')),
         CONSTRAINT FK_Program_Coach FOREIGN KEY (coach_id) 
             REFERENCES dbo.[coach](user_id),
+        CONSTRAINT UQ_TrainingProgram_Coach_Title UNIQUE (coach_id, title),
         CONSTRAINT CK_Program_Dates CHECK (end_date >= start_date)
     );
 END

@@ -252,6 +252,7 @@ BEGIN
             CHECK (status IN ('active', 'completed', 'cancelled')),
         CONSTRAINT FK_Program_Coach FOREIGN KEY (coach_id) 
             REFERENCES dbo.[coach](user_id),
+        CONSTRAINT UQ_TrainingProgram_Coach_Title UNIQUE (coach_id, title),
         CONSTRAINT CK_Program_Dates CHECK (end_date >= start_date)
     );
 END
@@ -1064,6 +1065,10 @@ BEGIN
     DECLARE @capacity INT;
     DECLARE @status VARCHAR(20);
     DECLARE @coach_id INT;
+    DECLARE @discount_percentage DECIMAL(5,2) = 0.00;
+    DECLARE @discount_applied DECIMAL(10,2) = 0.00;
+    DECLARE @amount_paid DECIMAL(10,2);
+    DECLARE @enrollment_date DATE = CAST(SYSUTCDATETIME() AS DATE);
 
     SELECT 
         @program_price = price,
@@ -1101,27 +1106,38 @@ BEGIN
         THROW 54005, 'PROGRAM_CAPACITY_FULL', 1;
     END
 
+    SELECT TOP 1 @discount_percentage = p.discount_percentage
+    FROM dbo.[member_membership] mm
+    JOIN dbo.[membership_plan] p ON mm.plan_id = p.plan_id
+    WHERE mm.member_id = @member_id
+      AND mm.status = 'active'
+      AND @enrollment_date BETWEEN mm.start_date AND mm.end_date
+    ORDER BY p.discount_percentage DESC;
+
+    SET @discount_applied = ROUND(@program_price * (@discount_percentage / 100.0), 2);
+    SET @amount_paid = @program_price - @discount_applied;
+
     DECLARE @member_wallet DECIMAL(10,2);
     SELECT @member_wallet = wallet_balance FROM dbo.[user] WITH (UPDLOCK, HOLDLOCK) WHERE user_id = @member_id;
 
-    IF @member_wallet < @program_price
+    IF @member_wallet < @amount_paid
     BEGIN
         THROW 54006, 'INSUFFICIENT_WALLET_BALANCE', 1;
     END
 
         UPDATE dbo.[user]
-        SET wallet_balance = wallet_balance - @program_price
+        SET wallet_balance = wallet_balance - @amount_paid
         WHERE user_id = @member_id;
 
         UPDATE dbo.[user]
-        SET wallet_balance = wallet_balance + @program_price
+        SET wallet_balance = wallet_balance + @amount_paid
         WHERE user_id = @coach_id;
 
         INSERT INTO dbo.[program_enrollment] (
             program_id, member_id, enrollment_date, amount_paid
         )
         VALUES (
-            @program_id, @member_id, SYSUTCDATETIME(), @program_price
+            @program_id, @member_id, SYSUTCDATETIME(), @amount_paid
         );
 
         DECLARE @new_enrollment_id INT = SCOPE_IDENTITY();

@@ -129,8 +129,9 @@ export async function getMemberDashboardFromDb(memberId) {
             WHERE b.member_id = @member_id
             ORDER BY b.play_date DESC, b.start_time DESC
         `),
-        pool.request().query(`
+        pool.request().input('member_id', sql.Int, memberId).query(`
             SELECT tp.program_id, tp.title, tp.price, tp.capacity,
+                   ISNULL(membership.discount_percentage, 0) AS discount_percentage,
                    CONVERT(VARCHAR(10), tp.start_date, 23) AS start_date,
                    tp.status, tp.coach_id, u.first_name + ' ' + u.last_name AS coach_name,
                    s.name AS sport_name,
@@ -143,11 +144,20 @@ export async function getMemberDashboardFromDb(memberId) {
             JOIN dbo.[user] u ON tp.coach_id = u.user_id
             JOIN dbo.coach c ON c.user_id = tp.coach_id
             LEFT JOIN dbo.sport s ON c.sport_id = s.sport_id
+            OUTER APPLY (
+                SELECT TOP 1 mp.discount_percentage
+                FROM dbo.member_membership mm
+                JOIN dbo.membership_plan mp ON mp.plan_id = mm.plan_id
+                WHERE mm.member_id = @member_id
+                  AND mm.status = 'active'
+                  AND CAST(GETUTCDATE() AS DATE) BETWEEN mm.start_date AND mm.end_date
+                ORDER BY mp.discount_percentage DESC
+            ) membership
             WHERE tp.status IN ('active', 'upcoming')
             ORDER BY tp.program_id DESC
         `),
         pool.request().input('member_id', sql.Int, memberId).query(`
-            SELECT program_id FROM dbo.[program_enrollment] WHERE member_id = @member_id
+            SELECT program_id, amount_paid FROM dbo.[program_enrollment] WHERE member_id = @member_id
         `),
         pool.request().input('member_id', sql.Int, memberId).query(`
             SELECT ts.program_id, ts.session_number,
@@ -260,6 +270,9 @@ export async function getMemberDashboardFromDb(memberId) {
     }));
 
     // 6. Training programs + enrollments + next session
+    const enrollmentPaidByProgram = new Map(
+        enrolledRes.recordset.map((r) => [r.program_id, parseFloat(r.amount_paid)]),
+    );
     const trainingPrograms = programsRes.recordset.map((p) => ({
         id: p.program_id,
         name: p.title,
@@ -267,7 +280,10 @@ export async function getMemberDashboardFromDb(memberId) {
         coachName: p.coach_name,
         sportName: p.sport_name,
         nextSession: p.next_session || null,
-        price: parseFloat(p.price),
+        price: Number((Number(p.price) * (1 - Number(p.discount_percentage || 0) / 100)).toFixed(2)),
+        basePrice: parseFloat(p.price),
+        discountPercent: parseFloat(p.discount_percentage || 0),
+        amountPaid: enrollmentPaidByProgram.get(p.program_id) ?? null,
         capacity: p.capacity,
         enrolled: p.enrolled_count || 0,
         sessions: enrolledSessionsRes.recordset
@@ -283,7 +299,6 @@ export async function getMemberDashboardFromDb(memberId) {
     }));
 
     const enrolledPrograms = enrolledRes.recordset.map((r) => r.program_id);
-
     // 7. Rateable coaches (accepted coaches) + member's submitted ratings
     const rateableCoaches = coachesRes.recordset.map((c) => ({
         id: c.coach_id,

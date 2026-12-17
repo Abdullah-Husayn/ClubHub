@@ -49,7 +49,6 @@ async function seedCoachData() {
                     session_number INT NOT NULL,
                     member_id INT NOT NULL,
                     present BIT NOT NULL,
-                    rating INT NULL CHECK (rating >= 1 AND rating <= 5),
                     confirmed_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
                     CONSTRAINT PK_SessionAttendance PRIMARY KEY (program_id, session_number, member_id),
                     CONSTRAINT FK_Att_Session FOREIGN KEY (program_id, session_number) 

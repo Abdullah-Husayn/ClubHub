@@ -66,6 +66,8 @@ async function run() {
         await executeSqlFile(pool, 'schema/025_remove_wallet_transaction_status.sql');
         await executeSqlFile(pool, 'schema/026_temporal_precision_seconds.sql');
         await executeSqlFile(pool, 'schema/027_maintenance_cairo_wall_time.sql');
+        await executeSqlFile(pool, 'schema/028_remove_session_attendance_rating.sql');
+        await executeSqlFile(pool, 'schema/029_unique_program_name_per_coach.sql');
         await executeSqlFile(pool, 'procedures/sp_coach_wallet_topup.sql');
         await executeSqlFile(pool, 'schema/012_tournament_scoped_teams.sql');
         await executeSqlFile(pool, 'schema/013_tournament_team_size.sql');
