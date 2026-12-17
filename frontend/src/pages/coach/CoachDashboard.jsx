@@ -817,11 +817,12 @@ function RatingsSection({ ratings, lang, onRefresh, refreshing, error }) {
                     <p className="ch-page-sub">{t(lang, "Feedback from members who completed your programs.", "آراء المتدربين الذين أكملوا برامجك.")}</p>
                 </div>
                 <button
-                    className="ch-btn ch-btn--light ch-btn--sm ch-refresh-button"
+                    className="ch-btn ch-btn--light ch-refresh-button"
                     type="button"
                     onClick={onRefresh}
                     disabled={refreshing}
                 >
+                    <DashboardIcon name="refresh" />
                     {refreshing
                         ? t(lang, "Refreshing...", "جارٍ التحديث...")
                         : t(lang, "Refresh", "تحديث")}
@@ -1290,11 +1291,11 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
 
             {/* ── Main content ── */}
             <main className="ch-main" ref={mainRef}>
-                <div style={{ maxWidth: 1060, margin: "0 auto", padding: "18px 28px 0", display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+                {activeSection !== "ratings" && <div style={{ maxWidth: 1060, margin: "0 auto", padding: "18px 28px 0", display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
                     <button className="ch-btn ch-btn--light ch-btn--sm ch-refresh-button" onClick={refreshDashboard} disabled={refreshingDashboard}>
                         <DashboardIcon name="refresh" /> {refreshingDashboard ? t(lang, "Refreshing…", "جارٍ التحديث…") : t(lang, "Refresh", "تحديث")}
                     </button>
-                </div>
+                </div>}
                 {isLoading && (
                     <div className="ch-loading-bar" style={{ padding: "10px", textAlign: "center", color: "#64748b", fontSize: "14px" }}>
                         {t(lang, "Loading live data from ClubHub database…", "جاري تحميل البيانات الحية من قاعدة البيانات…")}
