@@ -70,7 +70,7 @@ BEGIN
         IF OBJECT_ID('dbo.[match]', 'U') IS NOT NULL AND EXISTS (
             SELECT 1 FROM dbo.[match] WITH (UPDLOCK, HOLDLOCK)
             WHERE court_id = @court_id AND match_date = @session_date
-              AND status IN ('scheduled','in_progress') AND start_time < @end AND end_time > @start
+              AND result IS NULL AND start_time < @end AND end_time > @start
         ) THROW 51007, 'COURT_MATCH_OVERLAP', 1;
 
         DECLARE @new_amount DECIMAL(10,2) = ROUND(@price_per_hour * @duration_hours, 2);

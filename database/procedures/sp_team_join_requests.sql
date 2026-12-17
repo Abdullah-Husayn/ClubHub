@@ -81,15 +81,16 @@ BEGIN
 
             IF @target_tournament_id IS NOT NULL
             BEGIN
-                DECLARE @tournament_prize_awarded BIT, @tournament_winner_id INT, @tournament_end_date DATE;
+                DECLARE @tournament_winner_id INT, @tournament_start_date DATE, @tournament_start_time TIME(0);
                 SELECT @tournament_status = status,
-                       @tournament_prize_awarded = prize_awarded,
-                       @tournament_winner_id = winner_team_id,
-                       @tournament_end_date = end_date
+                       @tournament_start_date = start_date,
+                       @tournament_start_time = start_time,
+                       @tournament_winner_id = winner_team_id
                 FROM dbo.[tournament] WITH (UPDLOCK, HOLDLOCK)
                 WHERE tournament_id = @target_tournament_id;
-                IF @tournament_status NOT IN ('upcoming', 'in_progress') OR @tournament_prize_awarded = 1
-                   OR @tournament_winner_id IS NOT NULL OR @tournament_end_date < CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')
+                IF @tournament_status = 'cancelled' OR @tournament_winner_id IS NOT NULL
+                   OR CAST(CONCAT(@tournament_start_date,' ',CONVERT(varchar(8),@tournament_start_time,108)) AS datetime2)
+                      <= CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time' AS datetime2)
                     THROW 51222, 'TOURNAMENT_CLOSED', 1;
             END
 

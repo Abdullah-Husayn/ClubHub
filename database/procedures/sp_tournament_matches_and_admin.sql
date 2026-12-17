@@ -161,7 +161,7 @@ BEGIN
             SELECT 1 FROM dbo.[match]
             WHERE court_id = @court_id
               AND match_date = @match_date
-              AND status IN ('scheduled', 'in_progress')
+              AND result IS NULL
               AND NOT (end_time <= @start_time OR start_time >= @end_time)
         )
             THROW 51332, 'SLOT_BLOCKED_MATCH', 1;
@@ -191,18 +191,18 @@ BEGIN
             SELECT 1 FROM dbo.[match]
             WHERE referee_id = @final_referee_id
               AND match_date = @match_date
-              AND status IN ('scheduled', 'in_progress')
+              AND result IS NULL
               AND NOT (end_time <= @start_time OR start_time >= @end_time)
         )
             THROW 51337, 'REFEREE_CONFLICT', 1;
 
         INSERT INTO dbo.[match] (
             tournament_id, court_id, referee_id, team1_id, team2_id,
-            round, match_date, start_time, end_time, status
+            round, match_date, start_time, end_time
         )
         VALUES (
             @tournament_id, @court_id, @final_referee_id, @team1_id, @team2_id,
-            @round, @match_date, @start_time, @end_time, 'scheduled'
+            @round, @match_date, @start_time, @end_time
         );
 
         DECLARE @match_id INT = CONVERT(INT, SCOPE_IDENTITY());
@@ -217,7 +217,7 @@ BEGIN
             CONVERT(VARCHAR(5), m.start_time, 108) AS start_time,
             CONVERT(VARCHAR(5), m.end_time, 108) AS end_time,
             m.result,
-            m.status,
+            CASE WHEN m.result IS NULL THEN 'scheduled' ELSE 'completed' END AS status,
             m.team1_id,
             t1.name AS team1_name,
             m.team2_id,
@@ -247,8 +247,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_match_record_result
     @admin_user_id  INT,
     @match_id       INT,
     @result         NVARCHAR(100) = NULL,
-    @winner_team_id INT = NULL,
-    @status         VARCHAR(20) = 'completed'
+    @winner_team_id INT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -256,100 +255,8 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @admin_user_id)
         THROW 51300, 'UNAUTHORIZED_ADMIN', 1;
 
-    DECLARE @team1_id INT;
-    DECLARE @team2_id INT;
-    DECLARE @old_winner_id INT;
-    DECLARE @old_status VARCHAR(20);
-    DECLARE @tournament_id INT;
-    DECLARE @round NVARCHAR(50);
-    DECLARE @team_name NVARCHAR(100);
-    DECLARE @tournament_name NVARCHAR(150);
-    DECLARE @notification_id INT;
-    SELECT @team1_id = team1_id, @team2_id = team2_id
-    FROM dbo.[match]
-    WHERE match_id = @match_id;
-
-    IF @team1_id IS NULL
-        THROW 51340, 'MATCH_NOT_FOUND', 1;
-
-    IF @status NOT IN ('scheduled', 'in_progress', 'completed', 'cancelled')
-        THROW 51341, 'INVALID_MATCH_STATUS', 1;
-
-    IF @winner_team_id IS NOT NULL AND @winner_team_id NOT IN (@team1_id, @team2_id)
-        THROW 51342, 'INVALID_MATCH_WINNER', 1;
-
-    DECLARE @clean_result NVARCHAR(100) = NULLIF(LTRIM(RTRIM(@result)), N'');
-    IF @winner_team_id IS NULL OR @clean_result IS NULL
-       OR (@status = 'completed' AND @clean_result IS NULL)
-        THROW 51345, 'MATCH_RESULT_REQUIRES_WINNER', 1;
-
-    SELECT @old_winner_id=winner_team_id,@old_status=status,@tournament_id=tournament_id,@round=round
-    FROM dbo.[match] WHERE match_id=@match_id;
-
-    BEGIN TRANSACTION;
-    BEGIN TRY
-    UPDATE dbo.[match]
-    SET
-        result = @clean_result,
-        winner_team_id = @winner_team_id,
-        status = @status
-    WHERE match_id = @match_id;
-
-    IF @old_status = 'completed' AND @old_winner_id IS NOT NULL
-       AND @old_winner_id <> @winner_team_id
-    BEGIN
-        UPDATE dbo.[team]
-        SET tournament_id = @tournament_id
-        WHERE team_id = CASE WHEN @old_winner_id = @team1_id THEN @team2_id ELSE @team1_id END
-          AND tournament_id IS NULL;
-    END;
-
-    IF @status = 'completed'
-    BEGIN
-        UPDATE dbo.[team]
-        SET tournament_id = NULL
-        WHERE team_id = CASE WHEN @winner_team_id = @team1_id THEN @team2_id ELSE @team1_id END
-          AND tournament_id = @tournament_id;
-    END;
-
-    IF @status='completed' AND @winner_team_id IS NOT NULL
-       AND (@old_status<>'completed' OR @old_winner_id IS NULL OR @old_winner_id<>@winner_team_id)
-    BEGIN
-        SELECT @team_name=name FROM dbo.team WHERE team_id=@winner_team_id;
-        SELECT @tournament_name=name FROM dbo.tournament WHERE tournament_id=@tournament_id;
-        INSERT INTO dbo.notification(message,type)
-        VALUES(CONCAT(N'Congratulations! Team "',@team_name,N'" won a match in ',
-                      @tournament_name,N' (',@round,N').'),'match_win');
-        SET @notification_id=CONVERT(INT,SCOPE_IDENTITY());
-        INSERT INTO dbo.user_notification(notification_id,user_id,is_read)
-        SELECT @notification_id,member_id,0 FROM dbo.team_member WHERE team_id=@winner_team_id;
-    END;
-    COMMIT TRANSACTION;
-    END TRY
-    BEGIN CATCH
-        IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
-        THROW;
-    END CATCH
-
-    SELECT
-        m.match_id,
-        m.tournament_id,
-        m.round,
-        m.match_date,
-        CONVERT(VARCHAR(5), m.start_time, 108) AS start_time,
-        CONVERT(VARCHAR(5), m.end_time, 108) AS end_time,
-        m.result,
-        m.status,
-        m.team1_id,
-        t1.name AS team1_name,
-        m.team2_id,
-        t2.name AS team2_name,
-        m.winner_team_id,
-        tw.name AS winner_team_name
-    FROM dbo.[match] m
-    JOIN dbo.[team] t1 ON t1.team_id = m.team1_id
-    JOIN dbo.[team] t2 ON t2.team_id = m.team2_id
-    LEFT JOIN dbo.[team] tw ON tw.team_id = m.winner_team_id
-    WHERE m.match_id = @match_id;
+    EXEC dbo.sp_admin_record_match_result
+        @match_id=@match_id,@result=@result,@winner_team_id=@winner_team_id;
+    RETURN;
 END;
 GO

@@ -22,6 +22,7 @@ const files = [
     '../schema/018_remove_team_creator_column.sql',
     '../schema/019_match_winner_required.sql',
     '../schema/026_allow_eliminated_tournament_teams.sql',
+    '../schema/027_tournament_start_time.sql',
     '../procedures/sp_team_lifecycle.sql',
     '../procedures/sp_team_join.sql',
     '../procedures/sp_team_list_for_member.sql',
@@ -33,6 +34,15 @@ const files = [
     '../procedures/sp_tournament_create.sql',
     '../procedures/sp_tournament_register_team.sql',
     '../procedures/sp_tournament_team_membership.sql',
+    '../procedures/sp_get_courts.sql',
+    '../procedures/sp_get_court_slots.sql',
+    '../procedures/sp_add_coach_training_session.sql',
+    '../procedures/sp_book_court.sql',
+    '../procedures/sp_referee_ops.sql',
+    '../procedures/sp_reschedule_coach_training_session.sql',
+    '../procedures/sp_schedule_maintenance.sql',
+    '../procedures/sp_admin_reports.sql',
+    '../schema/028_remove_tournament_and_match_flags.sql',
 ];
 
 async function deploy() {

@@ -34,7 +34,7 @@ export async function getTournamentWorkspace(req, res) {
 export async function saveTournament(req, res) {
     const tournamentId = req.params.tournamentId ? Number(req.params.tournamentId) : null;
     const body = req.body || {};
-    const { name, sportId, startDate, endDate, status } = body;
+    const { name, sportId, startDate, startTime, endDate, status } = body;
     const entryFee = numberOrNull(body.entryFee);
     const maxTeams = numberOrNull(body.maxTeams);
     const prize = numberOrNull(body.prize);
@@ -48,9 +48,11 @@ export async function saveTournament(req, res) {
         try { return res.json({ result: await deleteAdminTournamentInDb(tournamentId) }); }
         catch (error) { return sendFailure(res, error, 'Could not cancel tournament.'); }
     }
+    if (winnerProvided) return res.status(400).json({ code: 'WINNER_AUTOMATIC', message: 'Tournament winners are determined automatically from completed match results.' });
     if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.trim().length > 150)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a tournament name of up to 150 characters.' });
     if (sportId !== undefined && !positiveId(sportId)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid sport.' });
     if (startDate && Number.isNaN(Date.parse(`${startDate}T00:00:00Z`)) || endDate && Number.isNaN(Date.parse(`${endDate}T00:00:00Z`))) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter valid tournament dates.' });
+    if (startTime !== undefined && !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(startTime)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a valid tournament start time.' });
     if (status !== undefined && status !== 'cancelled') return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Tournament status is set automatically from its dates. Only cancellation can be set manually.' });
     if (winnerProvided && winnerTeamId !== null && !positiveId(winnerTeamId)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid winner.' });
     for (const [label, value] of [['entry fee', entryFee], ['prize', prize]]) if (value !== null && (!Number.isFinite(value) || value < 0 || value > 99999999.99)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: `Enter a ${label} between 0 and 99,999,999.99 EGP.` });
@@ -60,7 +62,7 @@ export async function saveTournament(req, res) {
     try {
         const tournament = await saveAdminTournament({
             tournamentId, name: typeof name === 'string' ? name.trim() : null,
-            sportId: numberOrNull(sportId), startDate: startDate || null, endDate: endDate || null,
+            sportId: numberOrNull(sportId), startDate: startDate || null, startTime: startTime || null, endDate: endDate || null,
             entryFee, maxTeams, teamSize, prize, status: status || null,
             winnerTeamId, setWinner: winnerProvided,
         });
@@ -96,14 +98,14 @@ export async function createTournamentMatch(req, res) {
 
 export async function recordTournamentMatchResult(req, res) {
     const { matchId } = req.params;
-    const { result, winnerTeamId = null, status = 'completed' } = req.body || {};
+    const { result, winnerTeamId = null } = req.body || {};
     const hasWinner = winnerTeamId !== null && winnerTeamId !== '';
     const hasResult = typeof result === 'string' && Boolean(result.trim());
-    if (!positiveId(matchId) || !hasResult || !positiveId(winnerTeamId) || !['scheduled', 'in_progress', 'completed', 'cancelled'].includes(status)) {
+    if (!positiveId(matchId) || !hasResult || !positiveId(winnerTeamId)) {
         return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a result and select the winning team.' });
     }
     try {
-        const match = await saveAdminMatchResult({ matchId: Number(matchId), result: result.trim(), winnerTeamId: Number(winnerTeamId), status });
+        const match = await saveAdminMatchResult({ matchId: Number(matchId), result: result.trim(), winnerTeamId: Number(winnerTeamId) });
         return res.json({ match });
     } catch (error) { return sendFailure(res, error, 'Could not save match result.'); }
 }

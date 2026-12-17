@@ -45,13 +45,14 @@ BEGIN
   WHERE jr.member_id=@member_id AND jr.status IN('pending','rejected')
   ORDER BY jr.created_at DESC;
 
-  SELECT tr.tournament_id,tr.name,tr.sport_id,s.name AS sport_name,tr.start_date,tr.end_date,
+  SELECT tr.tournament_id,tr.name,tr.sport_id,s.name AS sport_name,tr.start_date,tr.start_time,tr.end_date,
     tr.entry_fee,tr.max_teams,tr.status,
     (SELECT COUNT(*) FROM dbo.team tm WHERE tm.tournament_id=tr.tournament_id) AS registered_team_count,
     COALESCE((SELECT STRING_AGG(CONVERT(varchar(20),tm.team_id), ',') FROM dbo.team tm WHERE tm.tournament_id=tr.tournament_id),'') AS registered_team_ids_csv
   FROM dbo.tournament tr JOIN dbo.sport s ON s.sport_id=tr.sport_id
-  WHERE tr.status IN('upcoming','in_progress') AND tr.prize_awarded=0 AND tr.winner_team_id IS NULL
-    AND tr.end_date>=CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')
+  WHERE tr.status IN('upcoming','in_progress') AND tr.winner_team_id IS NULL
+    AND CAST(CONCAT(tr.start_date,' ',CONVERT(varchar(8),tr.start_time,108)) AS datetime2)>
+        CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time' AS datetime2)
   ORDER BY tr.start_date;
 END;
 GO

@@ -194,7 +194,7 @@ BEGIN
         tr.end_date,
         CASE
             WHEN tr.status = 'cancelled' THEN 'cancelled'
-            WHEN tr.prize_awarded = 1 OR tr.winner_team_id IS NOT NULL OR tr.winner_team_name_snapshot IS NOT NULL THEN 'completed'
+            WHEN tr.winner_team_id IS NOT NULL OR tr.winner_team_name_snapshot IS NOT NULL THEN 'completed'
             WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time') < tr.start_date THEN 'upcoming'
             WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time') > tr.end_date THEN 'completed'
             ELSE 'in_progress'

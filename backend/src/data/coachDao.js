@@ -295,7 +295,7 @@ export async function checkCourtAvailabilityInDb({ courtId, sessionDate, startTi
             SELECT maintenance_id, reason, start_date, end_date
             FROM dbo.court_maintenance
             WHERE court_id = @court_id
-              AND status IN ('scheduled', 'in_progress')
+              AND result IS NULL
               AND NOT (end_date <= @start_datetime OR start_date >= @end_datetime);
         `);
 

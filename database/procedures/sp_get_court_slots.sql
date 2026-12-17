@@ -82,7 +82,7 @@ BEGIN
                WHEN OBJECT_ID('dbo.[match]', 'U') IS NOT NULL AND EXISTS (
                    SELECT 1 FROM dbo.[match] tm
                    WHERE tm.court_id = @court_id AND tm.match_date = @play_date
-                     AND tm.status IN ('scheduled', 'in_progress')
+                     AND tm.result IS NULL
                      AND NOT (tm.end_time <= s.start_time OR tm.start_time >= s.end_time)
                ) THEN 'match'
                ELSE 'available'

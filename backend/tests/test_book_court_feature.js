@@ -34,7 +34,7 @@ async function runTests() {
               )
               AND NOT EXISTS (
                   SELECT 1 FROM dbo.[court_maintenance] m
-                  WHERE m.court_id = c.court_id AND m.status IN ('scheduled', 'in_progress')
+                  WHERE m.court_id = c.court_id AND m.result IS NULL
                     AND m.start_date < '${testDate}T11:00:00' AND m.end_date > '${testDate}T10:00:00'
               )
             ORDER BY c.court_id;

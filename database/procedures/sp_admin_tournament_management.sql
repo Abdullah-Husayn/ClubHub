@@ -6,19 +6,19 @@
 CREATE OR ALTER PROCEDURE dbo.sp_admin_get_tournament_data AS
 BEGIN
   SET NOCOUNT ON;
-  SELECT t.tournament_id,t.name,t.sport_id,s.name AS sport_name,t.start_date,t.end_date,
+  SELECT t.tournament_id,t.name,t.sport_id,s.name AS sport_name,t.start_date,t.start_time,t.end_date,
     t.entry_fee,t.max_teams,t.team_size,t.prize,t.winner_team_id,
-    COALESCE(w.name,t.winner_team_name_snapshot) AS winner_team_name,t.prize_awarded,
+    COALESCE(w.name,t.winner_team_name_snapshot) AS winner_team_name,
     CASE WHEN t.status='cancelled' THEN 'cancelled'
-      WHEN t.prize_awarded=1 OR t.winner_team_id IS NOT NULL OR t.winner_team_name_snapshot IS NOT NULL THEN 'completed'
-      WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')<t.start_date THEN 'upcoming'
+      WHEN t.winner_team_id IS NOT NULL OR t.winner_team_name_snapshot IS NOT NULL THEN 'completed'
+      WHEN CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time' AS datetime2)<CAST(CONCAT(t.start_date,' ',CONVERT(varchar(8),t.start_time,108)) AS datetime2) THEN 'upcoming'
       WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')>t.end_date THEN 'completed'
       ELSE 'in_progress' END AS status,
     COALESCE(STRING_AGG(CONVERT(varchar(20),tm.team_id), ','), '') AS registered_team_ids_csv
   FROM dbo.tournament t JOIN dbo.sport s ON s.sport_id=t.sport_id
   LEFT JOIN dbo.team w ON w.team_id=t.winner_team_id
   LEFT JOIN dbo.team tm ON tm.tournament_id=t.tournament_id
-  GROUP BY t.tournament_id,t.name,t.sport_id,s.name,t.start_date,t.end_date,t.entry_fee,t.max_teams,t.team_size,t.prize,t.winner_team_id,w.name,t.winner_team_name_snapshot,t.prize_awarded,t.status
+  GROUP BY t.tournament_id,t.name,t.sport_id,s.name,t.start_date,t.start_time,t.end_date,t.entry_fee,t.max_teams,t.team_size,t.prize,t.winner_team_id,w.name,t.winner_team_name_snapshot,t.status
   ORDER BY t.start_date DESC;
   SELECT tm.team_id,tm.name,tr.tournament_id,tr.name AS tournament_name,
     tr.sport_id,s.name AS sport_name,tm.head_member_id,
@@ -36,7 +36,8 @@ BEGIN
   SELECT m.match_id,m.tournament_id,m.court_id,c.name AS court_name,m.referee_id,
     CONCAT(r.first_name,' ',r.last_name) AS referee_name,m.team1_id,t1.name AS team1_name,
     m.team2_id,t2.name AS team2_name,m.winner_team_id,tw.name AS winner_team_name,
-    m.round,m.match_date,m.start_time,m.end_time,m.result,m.status
+    m.round,m.match_date,m.start_time,m.end_time,m.result,
+    CASE WHEN m.result IS NULL THEN 'scheduled' ELSE 'completed' END AS status
   FROM dbo.[match] m JOIN dbo.court c ON c.court_id=m.court_id
   JOIN dbo.team t1 ON t1.team_id=m.team1_id JOIN dbo.team t2 ON t2.team_id=m.team2_id
   LEFT JOIN dbo.referee r ON r.referee_id=m.referee_id LEFT JOIN dbo.team tw ON tw.team_id=m.winner_team_id
@@ -47,13 +48,15 @@ END;
 GO
 
 CREATE OR ALTER PROCEDURE dbo.sp_admin_save_tournament
-  @tournament_id int=NULL,@name nvarchar(150)=NULL,@sport_id int=NULL,@start_date date=NULL,@end_date date=NULL,
+  @tournament_id int=NULL,@name nvarchar(150)=NULL,@sport_id int=NULL,@start_date date=NULL,@start_time time(0)=NULL,@end_date date=NULL,
   @entry_fee decimal(10,2)=NULL,@max_teams int=NULL,@team_size int=NULL,@prize decimal(10,2)=NULL,@status varchar(20)=NULL,
   @winner_team_id int=NULL,@set_winner bit=0
 AS BEGIN SET NOCOUNT ON;
   SET XACT_ABORT ON;
   IF @status IS NOT NULL AND @status<>'cancelled'
     THROW 51001,'Tournament status is automatic; only cancellation can be set manually.',1;
+  IF @set_winner=1
+    THROW 51027,'Tournament winners are set automatically after the final match.',1;
   IF @team_size IS NOT NULL AND @team_size NOT BETWEEN 2 AND 50
     THROW 51001,'Team size must be between 2 and 50 members.',1;
   IF @tournament_id IS NULL
@@ -63,29 +66,29 @@ AS BEGIN SET NOCOUNT ON;
     IF @end_date<@start_date OR @max_teams<2 OR @entry_fee<0 OR @prize<0 THROW 51001,'Invalid tournament values.',1;
     DECLARE @today DATE = CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time');
     DECLARE @initial_status VARCHAR(20) = COALESCE(@status, CASE
-      WHEN @today < @start_date THEN 'upcoming'
+      WHEN CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time' AS datetime2)<CAST(CONCAT(@start_date,' ',CONVERT(varchar(8),COALESCE(@start_time,'18:00'),108)) AS datetime2) THEN 'upcoming'
       WHEN @today <= @end_date THEN 'in_progress'
       ELSE 'completed'
     END);
-    INSERT dbo.tournament(sport_id,name,start_date,end_date,entry_fee,max_teams,team_size,prize,status,winner_team_id)
-      VALUES(@sport_id,@name,@start_date,@end_date,@entry_fee,@max_teams,COALESCE(@team_size,5),@prize,@initial_status,@winner_team_id);
+    INSERT dbo.tournament(sport_id,name,start_date,start_time,end_date,entry_fee,max_teams,team_size,prize,status,winner_team_id)
+      VALUES(@sport_id,@name,@start_date,COALESCE(@start_time,'18:00'),@end_date,@entry_fee,@max_teams,COALESCE(@team_size,5),@prize,@initial_status,@winner_team_id);
   END
   ELSE
   BEGIN
     BEGIN TRANSACTION;
     BEGIN TRY
-    DECLARE @existing_winner_team_id INT, @existing_prize_awarded BIT,
+    DECLARE @existing_winner_team_id INT,
             @tournament_name NVARCHAR(150),
             @tournament_prize DECIMAL(10,2), @tournament_start_date DATE, @tournament_end_date DATE,
             @tournament_status VARCHAR(20), @winner_leader_id INT,
             @winner_team_name NVARCHAR(100), @notification_id INT;
-    SELECT @existing_winner_team_id=winner_team_id,@existing_prize_awarded=prize_awarded,
+    SELECT @existing_winner_team_id=winner_team_id,
            @tournament_name=name,@tournament_prize=prize,
            @tournament_start_date=start_date,@tournament_end_date=end_date,
            @tournament_status=status
     FROM dbo.tournament WITH (UPDLOCK,HOLDLOCK) WHERE tournament_id=@tournament_id;
     IF @tournament_name IS NULL THROW 51014,'Tournament not found.',1;
-    IF @set_winner=1 AND @existing_prize_awarded=1
+    IF @set_winner=1 AND @existing_winner_team_id IS NOT NULL
        AND ISNULL(@winner_team_id,-1)<>@existing_winner_team_id
       THROW 51023,'Tournament winner has already been awarded.',1;
     IF @set_winner=1 AND @winner_team_id IS NOT NULL
@@ -101,13 +104,13 @@ AS BEGIN SET NOCOUNT ON;
     )
       THROW 51022,'Team size cannot change after teams have been created for this tournament.',1;
     UPDATE dbo.tournament SET sport_id=COALESCE(@sport_id,sport_id),name=COALESCE(@name,name),
-      start_date=COALESCE(@start_date,start_date),end_date=COALESCE(@end_date,end_date),
+      start_date=COALESCE(@start_date,start_date),start_time=COALESCE(@start_time,start_time),end_date=COALESCE(@end_date,end_date),
       entry_fee=COALESCE(@entry_fee,entry_fee),max_teams=COALESCE(@max_teams,max_teams),team_size=COALESCE(@team_size,team_size),prize=COALESCE(@prize,prize),
       status=CASE
         WHEN @status IS NOT NULL THEN @status
         WHEN status='cancelled' THEN 'cancelled'
-        WHEN prize_awarded=1 OR (CASE WHEN @set_winner=1 THEN @winner_team_id ELSE winner_team_id END) IS NOT NULL THEN 'completed'
-        WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time') < COALESCE(@start_date,start_date) THEN 'upcoming'
+        WHEN (CASE WHEN @set_winner=1 THEN @winner_team_id ELSE winner_team_id END) IS NOT NULL THEN 'completed'
+        WHEN CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time' AS datetime2)<CAST(CONCAT(COALESCE(@start_date,start_date),' ',CONVERT(varchar(8),COALESCE(@start_time,start_time),108)) AS datetime2) THEN 'upcoming'
         WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time') <= COALESCE(@end_date,end_date) THEN 'in_progress'
         ELSE 'completed'
       END,
@@ -121,7 +124,7 @@ AS BEGIN SET NOCOUNT ON;
       THROW 51001,'Invalid tournament values.',1;
     IF EXISTS(SELECT 1 FROM dbo.tournament tr WHERE tr.tournament_id=@tournament_id AND tr.max_teams<(SELECT COUNT(*) FROM dbo.team tm WHERE tm.tournament_id=@tournament_id))
       THROW 51001,'Team limit cannot be lower than teams already registered.',1;
-    IF @set_winner=1 AND @winner_team_id IS NOT NULL AND @existing_prize_awarded=0
+    IF @set_winner=1 AND @winner_team_id IS NOT NULL AND @existing_winner_team_id IS NULL
     BEGIN
       SELECT @winner_team_name=t.name,@winner_leader_id=t.head_member_id
       FROM dbo.team t WITH (UPDLOCK,HOLDLOCK)
@@ -170,7 +173,7 @@ AS BEGIN SET NOCOUNT ON;
       END;
 
       UPDATE dbo.tournament
-      SET winner_team_name_snapshot=@winner_team_name,prize_awarded=1,status='completed'
+      SET winner_team_name_snapshot=@winner_team_name,status='completed'
       WHERE tournament_id=@tournament_id;
     END;
     COMMIT TRANSACTION;
@@ -249,8 +252,8 @@ CREATE OR ALTER PROCEDURE dbo.sp_admin_restore_tournament @tournament_id int AS
 BEGIN
   SET NOCOUNT ON;
   UPDATE dbo.tournament
-  SET status=CASE WHEN prize_awarded=1 OR winner_team_id IS NOT NULL OR winner_team_name_snapshot IS NOT NULL THEN 'completed'
-                  WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')<start_date THEN 'upcoming'
+  SET status=CASE WHEN winner_team_id IS NOT NULL OR winner_team_name_snapshot IS NOT NULL THEN 'completed'
+                  WHEN CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time' AS datetime2)<CAST(CONCAT(start_date,' ',CONVERT(varchar(8),start_time,108)) AS datetime2) THEN 'upcoming'
                   WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')>end_date THEN 'completed'
                   ELSE 'in_progress' END
   WHERE tournament_id=@tournament_id AND status='cancelled';
@@ -277,7 +280,7 @@ AS BEGIN SET NOCOUNT ON;
 END;
 GO
 CREATE OR ALTER PROCEDURE dbo.sp_admin_record_match_result
-  @match_id int,@result nvarchar(100),@winner_team_id int,@status varchar(20) AS
+  @match_id int,@result nvarchar(100),@winner_team_id int AS
 BEGIN SET NOCOUNT ON;
   SET XACT_ABORT ON;
   DECLARE @clean_result NVARCHAR(100)=NULLIF(LTRIM(RTRIM(@result)),N'');
@@ -307,30 +310,28 @@ BEGIN SET NOCOUNT ON;
       THROW 51346,'MATCH_SCORE_OUTCOME_MISMATCH',1;
   END;
 
-  DECLARE @old_winner_id int,@old_status varchar(20),@tournament_id int,@round nvarchar(50),
+  DECLARE @old_winner_id int,@tournament_id int,@round nvarchar(50),
           @team_name nvarchar(100),@tournament_name nvarchar(150),@notification_id int;
-  SELECT @old_winner_id=winner_team_id,@old_status=status,@tournament_id=tournament_id,@round=round
+  SELECT @old_winner_id=winner_team_id,@tournament_id=tournament_id,@round=round
   FROM dbo.[match] WHERE match_id=@match_id;
   IF @tournament_id IS NULL THROW 51008,'Match not found or winner is not playing.',1;
 
   BEGIN TRANSACTION;
   BEGIN TRY
-  UPDATE dbo.[match] SET result=@clean_result,winner_team_id=@winner_team_id,status=@status
+  UPDATE dbo.[match] SET result=@clean_result,winner_team_id=@winner_team_id
   WHERE match_id=@match_id AND (@winner_team_id IS NULL OR @winner_team_id IN(team1_id,team2_id));
   IF @@ROWCOUNT=0 THROW 51008,'Match not found or winner is not playing.',1;
 
-  IF @old_status='completed' AND @old_winner_id IS NOT NULL AND @old_winner_id<>@winner_team_id
+  IF @old_winner_id IS NOT NULL AND @old_winner_id<>@winner_team_id
     UPDATE dbo.[team] SET tournament_id=@tournament_id
     WHERE team_id=CASE WHEN @old_winner_id=@team1_id THEN @team2_id ELSE @team1_id END
       AND tournament_id IS NULL;
 
-  IF @status='completed'
-    UPDATE dbo.[team] SET tournament_id=NULL
-    WHERE team_id=CASE WHEN @winner_team_id=@team1_id THEN @team2_id ELSE @team1_id END
-      AND tournament_id=@tournament_id;
+  UPDATE dbo.[team] SET tournament_id=NULL
+  WHERE team_id=CASE WHEN @winner_team_id=@team1_id THEN @team2_id ELSE @team1_id END
+    AND tournament_id=@tournament_id;
 
-  IF @status='completed' AND @winner_team_id IS NOT NULL
-     AND (@old_status<>'completed' OR @old_winner_id IS NULL OR @old_winner_id<>@winner_team_id)
+  IF @winner_team_id IS NOT NULL AND (@old_winner_id IS NULL OR @old_winner_id<>@winner_team_id)
   BEGIN
     SELECT @team_name=name FROM dbo.team WHERE team_id=@winner_team_id;
     SELECT @tournament_name=name FROM dbo.tournament WHERE tournament_id=@tournament_id;
@@ -341,13 +342,38 @@ BEGIN SET NOCOUNT ON;
     INSERT dbo.user_notification(notification_id,user_id,is_read)
     SELECT @notification_id,member_id,0 FROM dbo.team_member WHERE team_id=@winner_team_id;
   END;
+  DECLARE @remaining_teams int, @final_winner_id int, @prize decimal(10,2), @leader_id int;
+  SELECT @remaining_teams=COUNT(*),@final_winner_id=MIN(team_id)
+  FROM dbo.team WHERE tournament_id=@tournament_id;
+  IF @remaining_teams=1 AND NOT EXISTS(SELECT 1 FROM dbo.tournament WHERE tournament_id=@tournament_id AND winner_team_id IS NOT NULL)
+  BEGIN
+    SELECT @team_name=name,@leader_id=head_member_id FROM dbo.team WHERE team_id=@final_winner_id;
+    SELECT @tournament_name=name,@prize=prize FROM dbo.tournament WITH(UPDLOCK,HOLDLOCK) WHERE tournament_id=@tournament_id;
+    UPDATE dbo.tournament SET winner_team_id=@final_winner_id,winner_team_name_snapshot=@team_name,status='completed'
+      WHERE tournament_id=@tournament_id AND winner_team_id IS NULL;
+    IF @@ROWCOUNT=1
+    BEGIN
+      IF @prize>0
+      BEGIN
+        UPDATE dbo.[user] SET wallet_balance=wallet_balance+@prize WHERE user_id=@leader_id;
+        INSERT dbo.wallet_transaction(user_id,amount,type,description)
+        VALUES(@leader_id,@prize,'earning',CONCAT(N'Tournament prize for ',@tournament_name));
+      END;
+      INSERT dbo.notification(message,type)
+      VALUES(CONCAT(N'Congratulations! Team "',@team_name,N'" won ',@tournament_name,N'.'),'tournament_win');
+      SET @notification_id=CONVERT(int,SCOPE_IDENTITY());
+      INSERT dbo.user_notification(notification_id,user_id,is_read)
+      SELECT @notification_id,member_id,0 FROM dbo.team_member WHERE team_id=@final_winner_id;
+    END;
+  END;
   COMMIT TRANSACTION;
   END TRY
   BEGIN CATCH
     IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
     THROW;
   END CATCH
-  SELECT * FROM dbo.[match] WHERE match_id=@match_id;
+  SELECT m.*,CASE WHEN m.result IS NULL THEN 'scheduled' ELSE 'completed' END AS status
+  FROM dbo.[match] m WHERE m.match_id=@match_id;
 END;
 GO
 CREATE OR ALTER PROCEDURE dbo.sp_admin_create_referee @first_name nvarchar(50),@last_name nvarchar(50),@phone varchar(25),@salary decimal(10,2),@sport_id int AS

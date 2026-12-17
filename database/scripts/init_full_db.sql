@@ -810,7 +810,7 @@ BEGIN
         IF OBJECT_ID('dbo.[match]', 'U') IS NOT NULL AND EXISTS (
             SELECT 1 FROM dbo.[match] WITH (UPDLOCK, HOLDLOCK)
             WHERE court_id = @court_id AND match_date = @play_date
-              AND status IN ('scheduled', 'in_progress')
+              AND result IS NULL
               AND NOT (end_time <= @start_time OR start_time >= @end_time)
         ) THROW 51012, 'SLOT_BLOCKED_MATCH', 1;
 

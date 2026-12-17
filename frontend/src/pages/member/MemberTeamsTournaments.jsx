@@ -27,17 +27,14 @@ const fmtDate = (value, lang) => {
 };
 
 const isAcceptingTeams = (tournament) => {
-    if (!tournament || tournament.status === "cancelled" || tournament.prize_awarded ||
+    if (!tournament || tournament.status === "cancelled" ||
         tournament.winner_team_id || tournament.winner_team_name) return false;
-
-    const endDate = tournament.end_date ? String(tournament.end_date).slice(0, 10) : "";
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    const beforeOrOnEndDate = !endDate || endDate >= today;
-    const activeStatus = ["upcoming", "in_progress"].includes(tournament.status) ||
-        (tournament.status === "completed" && beforeOrOnEndDate);
-
-    return activeStatus && beforeOrOnEndDate;
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+    const now = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    const localNow = `${now.year}-${now.month}-${now.day}T${now.hour}:${now.minute}`;
+    const startDate = String(tournament.start_date || "").slice(0, 10);
+    const startTime = String(tournament.start_time || "00:00").slice(0, 5);
+    return Boolean(startDate) && `${startDate}T${startTime}` > localNow;
 };
 
 export default function MemberTeamsTournaments({ lang, onDataChanged }) {
@@ -361,7 +358,7 @@ export default function MemberTeamsTournaments({ lang, onDataChanged }) {
                         <>
                             <p className="member-empty">
                                 {say(
-                                    "The team leader pays the entry fee once when creating the team. You can create or join a team while the tournament is upcoming or in progress, until its end date or a winner is recorded. Other members can request to join for free and wait for the leader's decision.",
+                                    "The team leader pays the entry fee once when creating the team. Teams and members can register until the tournament start time. Registration closes when the tournament begins. Other members can request to join for free before then and wait for the leader's decision.",
                                     "يدفع قائد الفريق رسوم الاشتراك مرة واحدة عند إنشاء الفريق. يمكنك إنشاء فريق أو الانضمام إليه ما دامت البطولة قادمة أو جارية، حتى تاريخ انتهائها أو تحديد الفائز. ويمكن للأعضاء الآخرين طلب الانضمام مجانًا وانتظار قرار القائد.",
                                 )}
                             </p>

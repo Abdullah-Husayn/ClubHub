@@ -34,10 +34,18 @@ BEGIN
         )
             THROW 51219, 'MEMBER_ALREADY_ON_TOURNAMENT_TEAM', 1;
 
-        DECLARE @leader_id INT;
-        SELECT @leader_id = head_member_id
-        FROM dbo.[team] WITH (UPDLOCK, HOLDLOCK)
-        WHERE team_id = @team_id;
+        DECLARE @leader_id INT, @target_tournament_id INT, @start_date DATE, @start_time TIME(0), @winner_id INT, @tournament_status VARCHAR(20);
+        SELECT @leader_id = t.head_member_id,@target_tournament_id=t.tournament_id,
+               @start_date=tr.start_date,@start_time=tr.start_time,@winner_id=tr.winner_team_id,@tournament_status=tr.status
+        FROM dbo.[team] t WITH (UPDLOCK, HOLDLOCK)
+        LEFT JOIN dbo.tournament tr ON tr.tournament_id=t.tournament_id
+        WHERE t.team_id = @team_id;
+
+        IF @target_tournament_id IS NOT NULL AND (
+            @tournament_status='cancelled' OR @winner_id IS NOT NULL OR
+            CAST(CONCAT(@start_date,' ',CONVERT(varchar(8),@start_time,108)) AS datetime2)
+              <= CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time' AS datetime2)
+        ) THROW 51222, 'TOURNAMENT_CLOSED', 1;
 
         IF @leader_id IS NULL
         BEGIN
