@@ -26,14 +26,17 @@ BEGIN
     DECLARE @final_price DECIMAL(10,2);
     DECLARE @status VARCHAR(20);
     DECLARE @play_date DATE;
+    DECLARE @court_name NVARCHAR(100);
 
     SELECT 
         @member_id = member_id,
         @final_price = final_price,
         @status = status,
-        @play_date = play_date
-    FROM dbo.[booking]
-    WHERE booking_id = @booking_id;
+        @play_date = play_date,
+        @court_name = c.name
+    FROM dbo.[booking] b
+    JOIN dbo.[court] c ON c.court_id = b.court_id
+    WHERE b.booking_id = @booking_id;
 
     IF @member_id IS NULL
     BEGIN
@@ -78,7 +81,7 @@ BEGIN
                 (user_id, amount, type, description)
             VALUES
                 (@member_id, @final_price, 'booking_refund',
-                 CONCAT(N'Booking #', @booking_id, N' cancellation refund'));
+                 CONCAT(N'Court booking refund: ', @court_name));
         END;
 
         IF @cancellation_reason = N'maintenance' AND @member_id <> @user_id
@@ -86,7 +89,8 @@ BEGIN
             DECLARE @notification_id INT;
             INSERT INTO dbo.[notification] (message, type, sent_at)
             VALUES (
-                CONCAT(N'Your court booking #', @booking_id,
+                CONCAT(N'Your booking at ', @court_name,
+                    N' on ', CONVERT(NVARCHAR(10), @play_date, 23),
                     N' was cancelled because the court is scheduled for maintenance. ',
                     FORMAT(@final_price, 'N2'), N' EGP was refunded to your wallet.'),
                 'booking', SYSUTCDATETIME()
@@ -102,10 +106,12 @@ BEGIN
         -- Return result
         SELECT 
             b.booking_id,
+            c.name AS court_name,
             b.status,
             bc.cancelled_at,
             u.wallet_balance AS updated_wallet_balance
         FROM dbo.[booking] b
+        JOIN dbo.[court] c ON c.court_id = b.court_id
         JOIN dbo.booking_cancellation bc ON bc.booking_id = b.booking_id
         JOIN dbo.[user] u ON b.member_id = u.user_id
         WHERE b.booking_id = @booking_id;

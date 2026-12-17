@@ -69,6 +69,7 @@ async function run() {
         await executeSqlFile(pool, 'schema/028_remove_session_attendance_rating.sql');
         await executeSqlFile(pool, 'schema/029_unique_program_name_per_coach.sql');
         await executeSqlFile(pool, 'schema/030_remove_booking_duration.sql');
+        await executeSqlFile(pool, 'schema/031_coach_availability_attendance.sql');
         await executeSqlFile(pool, 'schema/012_tournament_scoped_teams.sql');
         await executeSqlFile(pool, 'schema/013_tournament_team_size.sql');
         await executeSqlFile(pool, 'schema/014_tournament_wallet_fee.sql');

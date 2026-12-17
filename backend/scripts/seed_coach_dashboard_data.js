@@ -10,72 +10,8 @@ async function seedCoachData() {
     }
 
     try {
-        // 1. Schema updates (availability columns & helper tables)
-        console.log('1️⃣ Updating schema for availability and wallet transactions...');
-        await pool.request().query(`
-            IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'coach' AND COLUMN_NAME = 'availability_days')
-            BEGIN
-                ALTER TABLE dbo.coach ADD availability_days NVARCHAR(200) NULL DEFAULT 'Sunday,Monday,Tuesday,Wednesday,Thursday';
-            END;
-
-            IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'coach' AND COLUMN_NAME = 'availability_start_time')
-            BEGIN
-                ALTER TABLE dbo.coach ADD availability_start_time VARCHAR(10) NULL DEFAULT '09:00';
-            END;
-
-            IF NOT EXISTS (SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'coach' AND COLUMN_NAME = 'availability_end_time')
-            BEGIN
-                ALTER TABLE dbo.coach ADD availability_end_time VARCHAR(10) NULL DEFAULT '17:00';
-            END;
-
-            IF OBJECT_ID('dbo.[wallet_transaction]', 'U') IS NULL
-            BEGIN
-                CREATE TABLE dbo.[wallet_transaction] (
-                    transaction_id INT IDENTITY(1,1) PRIMARY KEY,
-                    user_id INT NOT NULL,
-                    amount DECIMAL(10,2) NOT NULL CHECK (amount > 0),
-                    type VARCHAR(30) NOT NULL CHECK (type IN ('earning', 'withdrawal', 'topup', 'booking_fee', 'booking_refund', 'membership_fee')),
-                    description NVARCHAR(255) NULL,
-                    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-                    CONSTRAINT FK_WalletTx_User FOREIGN KEY (user_id) 
-                        REFERENCES dbo.[user](user_id) ON DELETE CASCADE
-                );
-            END;
-
-            IF OBJECT_ID('dbo.[session_attendance]', 'U') IS NULL
-            BEGIN
-                CREATE TABLE dbo.[session_attendance] (
-                    program_id INT NOT NULL,
-                    session_number INT NOT NULL,
-                    member_id INT NOT NULL,
-                    present BIT NOT NULL,
-                    confirmed_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-                    CONSTRAINT PK_SessionAttendance PRIMARY KEY (program_id, session_number, member_id),
-                    CONSTRAINT FK_Att_Session FOREIGN KEY (program_id, session_number) 
-                        REFERENCES dbo.[training_session](program_id, session_number) ON DELETE CASCADE,
-                    CONSTRAINT FK_Att_Member FOREIGN KEY (member_id) 
-                        REFERENCES dbo.[member](user_id)
-                );
-            END;
-        `);
-
-        // Check constraint update on training_program
-        const chkRes = await pool.request().query(`
-            SELECT name FROM sys.check_constraints 
-            WHERE parent_object_id = OBJECT_ID('dbo.training_program') AND definition LIKE '%status%'
-        `);
-        for (const row of chkRes.recordset) {
-            await pool.request().query(`
-                ALTER TABLE dbo.training_program DROP CONSTRAINT [${row.name}];
-            `);
-        }
-        await pool.request().query(`
-            ALTER TABLE dbo.training_program ADD CONSTRAINT CK_TrainingProgram_Status 
-            CHECK (status IN ('active', 'completed', 'cancelled', 'upcoming', 'pending'));
-        `);
-        console.log('✅ Schema enhancements verified.');
-
-        // 2. Identify coaches
+        // The schema is deployed by setup-db; this script only inserts demo dashboard data.
+        // 1. Identify coaches
         const coachesRes = await pool.request().query(`
             SELECT u.user_id, u.user_name, u.first_name, u.last_name, c.sport_id, s.name as sport_name
             FROM dbo.[user] u

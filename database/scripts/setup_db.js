@@ -18,7 +18,7 @@ if (fs.existsSync(backendEnvPath)) {
     dotenv.config();
 }
 
-const targetDb = process.env.DB_NAME || 'db81110';
+const targetDb = process.env.DB_NAME || 'clubhub';
 const isRemote = process.env.DB_HOST && 
                  !process.env.DB_HOST.includes('localhost') && 
                  !process.env.DB_HOST.includes('127.0.0.1');
@@ -153,7 +153,7 @@ async function setupDatabase() {
             .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of walletEnglishOnlyMigration) await pool.request().batch(batch);
 
-        for (const migrationFile of ['023_remove_tournament_format.sql', '024_normalize_training_program.sql', '025_remove_wallet_transaction_status.sql', '026_temporal_precision_seconds.sql', '027_maintenance_cairo_wall_time.sql', '028_remove_session_attendance_rating.sql', '029_unique_program_name_per_coach.sql', '030_remove_booking_duration.sql']) {
+        for (const migrationFile of ['023_remove_tournament_format.sql', '024_normalize_training_program.sql', '025_remove_wallet_transaction_status.sql', '026_temporal_precision_seconds.sql', '027_maintenance_cairo_wall_time.sql', '028_remove_session_attendance_rating.sql', '029_unique_program_name_per_coach.sql', '030_remove_booking_duration.sql', '031_coach_availability_attendance.sql']) {
             const migrationSql = fs.readFileSync(path.join(__dirname, '..', 'schema', migrationFile), 'utf8')
                 .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
             for (const batch of migrationSql) await pool.request().batch(batch);

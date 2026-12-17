@@ -206,10 +206,27 @@ export async function getMemberDashboardFromDb(memberId) {
             ORDER BY created_at DESC, transaction_id DESC
         `),
         pool.request().input('user_id', sql.Int, memberId).query(`
-            SELECT n.notification_id, n.message, n.type, un.is_read,
+            SELECT n.notification_id,
+                   CASE WHEN legacy_booking.booking_id IS NOT NULL
+                       THEN REPLACE(n.message, CONCAT(N'#', legacy_booking.booking_id), CONCAT(N'for ', legacy_booking.court_name))
+                       ELSE n.message
+                   END AS message,
+                   n.type, un.is_read,
                    CONVERT(VARCHAR(19), n.sent_at, 126) + 'Z' AS sent_at
             FROM dbo.[user_notification] un
             JOIN dbo.[notification] n ON un.notification_id = n.notification_id
+            OUTER APPLY (
+                SELECT TOP (1) b.booking_id, c.name AS court_name
+                FROM dbo.[booking] b
+                JOIN dbo.[court] c ON c.court_id = b.court_id
+                WHERE n.type = 'booking'
+                  AND CHARINDEX(N'#', n.message) > 0
+                  AND b.booking_id = TRY_CONVERT(INT, SUBSTRING(
+                      n.message,
+                      CHARINDEX(N'#', n.message) + 1,
+                      CHARINDEX(N' ', n.message + N' ', CHARINDEX(N'#', n.message)) - CHARINDEX(N'#', n.message) - 1
+                  ))
+            ) legacy_booking
             WHERE un.user_id = @user_id
             ORDER BY n.sent_at DESC, n.notification_id DESC
         `),
@@ -426,7 +443,7 @@ export async function cancelMemberBookingInDb({ memberId, bookingId }) {
         await createMemberNotification(
             pool,
             memberId,
-            `Booking #${bookingId} cancelled. The amount paid was refunded to your wallet.`,
+            `Your booking at ${result.court_name || 'the court'} was cancelled. The amount paid was refunded to your wallet.`,
             'booking',
         );
     }

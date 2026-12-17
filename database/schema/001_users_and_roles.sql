@@ -89,6 +89,9 @@ BEGIN
         user_id INT PRIMARY KEY,
         bio NVARCHAR(500) NULL,
         sport_id INT NULL,                            -- Sport specialization
+        availability_days NVARCHAR(200) NULL DEFAULT N'Sunday,Monday,Tuesday,Wednesday,Thursday',
+        availability_start_time VARCHAR(10) NULL DEFAULT '09:00',
+        availability_end_time VARCHAR(10) NULL DEFAULT '17:00',
         is_accepted BIT NOT NULL DEFAULT 0,           -- 0 = pending review, 1 = approved
         accepted_by_admin_id INT NULL,                -- Admin who accepted this coach
         accepted_at DATETIME2(0) NULL,

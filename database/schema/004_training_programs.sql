@@ -18,7 +18,7 @@ BEGIN
         start_date DATE NOT NULL,
         end_date DATE NOT NULL,
         status VARCHAR(20) NOT NULL DEFAULT 'active'
-            CHECK (status IN ('active', 'completed', 'cancelled')),
+            CHECK (status IN ('active', 'completed', 'cancelled', 'upcoming', 'pending')),
         CONSTRAINT FK_Program_Coach FOREIGN KEY (coach_id) 
             REFERENCES dbo.[coach](user_id),
         CONSTRAINT UQ_TrainingProgram_Coach_Title UNIQUE (coach_id, title),
@@ -59,6 +59,24 @@ BEGIN
             REFERENCES dbo.[training_program](program_id) ON DELETE CASCADE,
         CONSTRAINT FK_Session_Court FOREIGN KEY (court_id) 
             REFERENCES dbo.[court](court_id)
+    );
+END
+GO
+
+-- Attendance depends on training_session, so create it after the session table.
+IF OBJECT_ID('dbo.[session_attendance]', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.[session_attendance] (
+        program_id INT NOT NULL,
+        session_number INT NOT NULL,
+        member_id INT NOT NULL,
+        present BIT NOT NULL,
+        confirmed_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
+        CONSTRAINT PK_SessionAttendance PRIMARY KEY (program_id, session_number, member_id),
+        CONSTRAINT FK_Att_Session FOREIGN KEY (program_id, session_number)
+            REFERENCES dbo.[training_session](program_id, session_number) ON DELETE CASCADE,
+        CONSTRAINT FK_Att_Member FOREIGN KEY (member_id)
+            REFERENCES dbo.[member](user_id)
     );
 END
 GO

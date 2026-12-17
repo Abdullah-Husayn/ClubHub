@@ -1,7 +1,184 @@
+-- ClubHub submission demo data. Run after `npm run setup-db` with `npm run seed-db`.
+-- Demo logins: admin@clubhub.com / Admin@2026; coach@clubhub.com / Coach2026; alex@clubhub.com / ClubHub2026.
+-- Passwords are stored as bcrypt hashes only.
 -- ============================================================================
--- Script: 002_full_seed_data.sql
--- Description: Comprehensive realistic seed data meeting course rule:
---              "major tables need at least 20 meaningful rows (no test123 data)".
+-- Submission demo data: sports, login accounts, courts, plans, referees,
+-- tournaments, and sample members for the ClubHub demonstration.
+-- Passwords:
+--   Head Admin:  admin@clubhub.com  / Admin@2026
+--   Demo Coach:  coach@clubhub.com  / Coach2026
+--   Demo Member: alex@clubhub.com   / ClubHub2026
+-- ============================================================================
+
+GO
+
+-- ----------------------------------------------------------------------------
+-- 1. Seed Sports
+-- ----------------------------------------------------------------------------
+MERGE INTO dbo.sport AS target
+USING (VALUES 
+    (N'Football'),
+    (N'Basketball'),
+    (N'Tennis'),
+    (N'Padel'),
+    (N'Volleyball'),
+    (N'Badminton'),
+    (N'Squash'),
+    (N'Futsal')
+) AS source (name)
+ON target.name = source.name
+WHEN NOT MATCHED THEN
+    INSERT (name) VALUES (source.name);
+GO
+
+-- ----------------------------------------------------------------------------
+-- 2. Seed Head Admin
+-- Hard Rule: Only the first admin is created manually/via seed.
+-- Subsequent admins are created through sp_create_admin.
+-- ----------------------------------------------------------------------------
+IF NOT EXISTS (SELECT 1 FROM dbo.[user] WHERE user_name = 'headadmin' OR email = 'admin@clubhub.com')
+BEGIN
+    BEGIN TRANSACTION;
+
+    INSERT INTO dbo.[user] (
+        user_name,
+        password_hash,
+        first_name,
+        last_name,
+        email,
+        phone,
+        wallet_balance,
+        user_type
+    )
+    VALUES (
+        'headadmin',
+        '$2b$10$oUlZL.dXFhWfFEXlBRyi5ewAcNZINltfDofK/S/Vb6q03eZBGyWde', -- Hash for: Admin@2026
+        N'Club',
+        N'Admin',
+        'admin@clubhub.com',
+        '+201000000001',
+        0.00,
+        'admin'
+    );
+
+    DECLARE @head_admin_id INT = SCOPE_IDENTITY();
+
+    INSERT INTO dbo.[admin] (
+        user_id,
+        hire_date,
+        salary,
+        hired_by_admin_id
+    )
+    VALUES (
+        @head_admin_id,
+        CAST(GETUTCDATE() AS DATE),
+        15000.00,
+        NULL -- Head Admin has NULL hired_by_admin_id
+    );
+
+    COMMIT TRANSACTION;
+    PRINT 'Head Admin seeded successfully.';
+END
+GO
+
+-- ----------------------------------------------------------------------------
+-- 3. Seed Demo Pre-Approved Coach
+-- ----------------------------------------------------------------------------
+IF NOT EXISTS (SELECT 1 FROM dbo.[user] WHERE user_name = 'coach' OR email = 'coach@clubhub.com')
+BEGIN
+    BEGIN TRANSACTION;
+
+    DECLARE @tennis_id INT;
+    SELECT @tennis_id = sport_id FROM dbo.sport WHERE name = N'Tennis';
+
+    INSERT INTO dbo.[user] (
+        user_name,
+        password_hash,
+        first_name,
+        last_name,
+        email,
+        phone,
+        wallet_balance,
+        user_type
+    )
+    VALUES (
+        'coach',
+        '$2b$10$JG2N0UuxLBJGPk8SYlEJDucT1yIcd782W2ZIgmQ131rgRRe.5s83G', -- Hash for: Coach2026
+        N'Ahmed',
+        N'Khaled',
+        'coach@clubhub.com',
+        '+201100000002',
+        0.00,
+        'coach'
+    );
+
+    DECLARE @coach_id INT = SCOPE_IDENTITY();
+    DECLARE @head_admin_id INT;
+    SELECT @head_admin_id = user_id FROM dbo.[user] WHERE user_name = 'headadmin';
+
+    INSERT INTO dbo.[coach] (
+        user_id,
+        bio,
+        sport_id,
+        is_accepted,
+        accepted_by_admin_id,
+        accepted_at
+    )
+    VALUES (
+        @coach_id,
+        N'Certified professional tennis coach with 8 years of club experience.',
+        @tennis_id,
+        1, -- Pre-approved
+        @head_admin_id,
+        SYSUTCDATETIME()
+    );
+
+    COMMIT TRANSACTION;
+    PRINT 'Demo Coach seeded successfully.';
+END
+GO
+
+-- ----------------------------------------------------------------------------
+-- 4. Seed Demo Active Member
+-- ----------------------------------------------------------------------------
+IF NOT EXISTS (SELECT 1 FROM dbo.[user] WHERE user_name = 'alex' OR email = 'alex@clubhub.com')
+BEGIN
+    BEGIN TRANSACTION;
+
+    INSERT INTO dbo.[user] (
+        user_name,
+        password_hash,
+        first_name,
+        last_name,
+        email,
+        phone,
+        wallet_balance,
+        user_type
+    )
+    VALUES (
+        'alex',
+        '$2b$10$HzJUqeGpu4tg8kOay251qugcGUPoe8.o2nt0JSGae1LjRFqbZdfjm', -- Hash for: ClubHub2026
+        N'Alex',
+        N'Johnson',
+        'alex@clubhub.com',
+        '+201200000003',
+        500.00, -- Initial wallet balance for testing court booking
+        'member'
+    );
+
+    DECLARE @member_id INT = SCOPE_IDENTITY();
+
+    INSERT INTO dbo.[member] (user_id)
+    VALUES (@member_id);
+
+    COMMIT TRANSACTION;
+    PRINT 'Demo Member seeded successfully.';
+END
+GO
+
+-- ============================================================================
+-- Catalog and tournament sample data. Major sample tables include at least
+-- twenty courts and twenty member accounts across this seed file.
 -- Database: Microsoft SQL Server (T-SQL)
 -- ============================================================================
 
@@ -129,25 +306,6 @@ WHEN NOT MATCHED THEN
 GO
 
 -- ----------------------------------------------------------------------------
--- 5. SEED TEAMS (8 Teams for Tournaments)
--- ----------------------------------------------------------------------------
-MERGE INTO dbo.[team] AS target
-USING (VALUES 
-    (N'Cairo Thunder'),
-    (N'Nile Titans'),
-    (N'Giza Eagles'),
-    (N'Alexandria Waves'),
-    (N'Red Sea Strikers'),
-    (N'Pyramids FC'),
-    (N'Zamalek Warriors'),
-    (N'Ahly Legends')
-) AS source (name)
-ON target.name = source.name
-WHEN NOT MATCHED THEN
-    INSERT (name) VALUES (source.name);
-GO
-
--- ----------------------------------------------------------------------------
 -- 6. SEED TOURNAMENTS (2 Active Tournaments)
 -- ----------------------------------------------------------------------------
 DECLARE @football_id INT, @padel_id INT;
@@ -187,4 +345,25 @@ BEGIN
         'upcoming'
     );
 END
+GO
+
+
+-- Additional demo members (shared password: ClubHub2026; bcrypt hash only).
+DECLARE @demo_members TABLE (user_name VARCHAR(50), first_name NVARCHAR(50), last_name NVARCHAR(50), email VARCHAR(100), phone VARCHAR(25));
+INSERT INTO @demo_members VALUES
+('omar_k',N'Omar',N'Khalil','omar@example.com','+201099000001'),('nour_h',N'Nour',N'Hassan','nour@example.com','+201099000002'),('youssef_a',N'Youssef',N'Ali','youssef@example.com','+201099000003'),('menna_s',N'Menna',N'Samir','menna@example.com','+201099000004'),('karim_f',N'Karim',N'Farouk','karim.f@example.com','+201099000005'),('layla_i',N'Layla',N'Ibrahim','layla@example.com','+201099000006'),('hana_m',N'Hana',N'Mostafa','hana@example.com','+201099000007'),('ziad_f',N'Ziad',N'Fathy','ziad@example.com','+201099000008'),('salma_a',N'Salma',N'Adel','salma@example.com','+201099000009'),('adam_n',N'Adam',N'Nabil','adam@example.com','+201099000010'),('farida_h',N'Farida',N'Hossam','farida@example.com','+201099000011'),('mariam_e',N'Mariam',N'Ezz','mariam@example.com','+201099000012'),('omar_t',N'Omar',N'Tarek','omar.tarek@example.com','+201099000013'),('lina_s',N'Lina',N'Sameh','lina@example.com','+201099000014'),('yara_e',N'Yara',N'Emad','yara@example.com','+201099000015'),('seif_r',N'Seif',N'Rami','seif@example.com','+201099000016'),('jana_w',N'Jana',N'Wael','jana@example.com','+201099000017'),('malik_s',N'Malik',N'Sherif','malik@example.com','+201099000018'),('dina_m',N'Dina',N'Mahmoud','dina@example.com','+201099000019');
+DECLARE @name VARCHAR(50), @first NVARCHAR(50), @last NVARCHAR(50), @email VARCHAR(100), @phone VARCHAR(25), @id INT;
+DECLARE member_cursor CURSOR LOCAL FAST_FORWARD FOR SELECT user_name,first_name,last_name,email,phone FROM @demo_members;
+OPEN member_cursor; FETCH NEXT FROM member_cursor INTO @name,@first,@last,@email,@phone;
+WHILE @@FETCH_STATUS=0
+BEGIN
+ SET @id=NULL; SELECT @id=user_id FROM dbo.[user] WHERE email=@email OR user_name=@name;
+ IF @id IS NULL BEGIN
+  INSERT dbo.[user](user_name,password_hash,first_name,last_name,email,phone,wallet_balance,user_type)
+  VALUES(@name,'$2b$10$HzJUqeGpu4tg8kOay251qugcGUPoe8.o2nt0JSGae1LjRFqbZdfjm',@first,@last,@email,@phone,500.00,'member'); SET @id=SCOPE_IDENTITY();
+ END;
+ IF NOT EXISTS(SELECT 1 FROM dbo.[member] WHERE user_id=@id) INSERT dbo.[member](user_id) VALUES(@id);
+ FETCH NEXT FROM member_cursor INTO @name,@first,@last,@email,@phone;
+END;
+CLOSE member_cursor; DEALLOCATE member_cursor;
 GO
