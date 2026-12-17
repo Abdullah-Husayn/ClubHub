@@ -89,7 +89,7 @@ BEGIN
                 FROM dbo.[tournament] WITH (UPDLOCK, HOLDLOCK)
                 WHERE tournament_id = @target_tournament_id;
                 IF @tournament_status NOT IN ('upcoming', 'in_progress') OR @tournament_prize_awarded = 1
-                   OR @tournament_winner_id IS NOT NULL OR @tournament_end_date < CAST(SYSDATETIME() AS DATE)
+                   OR @tournament_winner_id IS NOT NULL OR @tournament_end_date < CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')
                     THROW 51222, 'TOURNAMENT_CLOSED', 1;
             END
 
@@ -97,12 +97,10 @@ BEGIN
                 SELECT 1
                 FROM dbo.team_member tm WITH (UPDLOCK, HOLDLOCK)
                 JOIN dbo.[team] current_team ON current_team.team_id = tm.team_id
-                JOIN dbo.[team] target_team ON target_team.team_id = @team_id
-                JOIN dbo.tournament current_tournament ON current_tournament.tournament_id=current_team.tournament_id
-                JOIN dbo.tournament target_tournament ON target_tournament.tournament_id=target_team.tournament_id
-                WHERE tm.member_id = @member_id AND current_tournament.sport_id=target_tournament.sport_id
+                WHERE tm.member_id = @member_id
+                  AND current_team.tournament_id = @target_tournament_id
             )
-                THROW 51220, 'SPORT_TEAM_MEMBERSHIP_EXISTS', 1;
+                THROW 51219, 'MEMBER_ALREADY_ON_TOURNAMENT_TEAM', 1;
 
             INSERT INTO dbo.[team_member] (team_id, member_id)
             VALUES (@team_id, @member_id);

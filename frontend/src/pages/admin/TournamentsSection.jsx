@@ -256,7 +256,23 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
                     <button className="adm-btn adm-btn--primary" disabled={saving || !selectedTournament || registeredTeams.length < 2 || eligibleCourts.length === 0 || eligibleReferees.length === 0 || !matchForm.refereeId || !matchDateInRange || matchForm.endTime <= matchForm.startTime}>{saving ? t(lang, "Scheduling…", "\u062c\u0627\u0631\u064d \u0627\u0644\u062c\u062f\u0648\u0644\u0629…") : t(lang, "Schedule match", "\u062c\u062f\u0648\u0644\u0629 \u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629")}</button>
                 </form>
             </div>
-            <div className="adm-card"><h2 className="adm-card-title">{t(lang, "Match schedule and results", "\u062c\u062f\u0648\u0644 \u0627\u0644\u0645\u0628\u0627\u0631\u064a\u0627\u062a \u0648\u0627\u0644\u0646\u062a\u0627\u0626\u062c")}</h2>{visibleMatches.map((match) => <MatchCard key={match.match_id} match={match} teams={data.teams} lang={lang} saving={saving} onSave={(values) => run(() => recordMatchResult(match.match_id, values), t(lang, "Match result saved.", "\u062a\u0645 \u062d\u0641\u0638 \u0646\u062a\u064a\u062c\u0629 \u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629."))} />)}<Pagination total={matches.length} page={matchPage} onChange={setMatchPage} lang={lang} />{matches.length === 0 && <p className="adm-empty">{t(lang, "No matches scheduled.", "\u0644\u0627 \u062a\u0648\u062c\u062f \u0645\u0628\u0627\u0631\u064a\u0627\u062a \u0645\u062c\u062f\u0648\u0644\u0629.")}</p>}</div>
+            <div className="adm-card">
+                <h2 className="adm-card-title">{t(lang, "Match schedule and results", "\u062c\u062f\u0648\u0644 \u0627\u0644\u0645\u0628\u0627\u0631\u064a\u0627\u062a \u0648\u0627\u0644\u0646\u062a\u0627\u0626\u062c")}</h2>
+                {visibleMatches.map((match) => {
+                    const tournament = data.tournaments.find((item) => Number(item.tournament_id) === Number(match.tournament_id));
+                    return <MatchCard
+                        key={match.match_id}
+                        match={match}
+                        tournament={tournament}
+                        teams={data.teams}
+                        lang={lang}
+                        saving={saving}
+                        onSave={(values) => run(() => recordMatchResult(match.match_id, values), t(lang, "Match result saved.", "\u062a\u0645 \u062d\u0641\u0638 \u0646\u062a\u064a\u062c\u0629 \u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629."))}
+                    />;
+                })}
+                <Pagination total={matches.length} page={matchPage} onChange={setMatchPage} lang={lang} />
+                {matches.length === 0 && <p className="adm-empty">{t(lang, "No matches scheduled.", "\u0644\u0627 \u062a\u0648\u062c\u062f \u0645\u0628\u0627\u0631\u064a\u0627\u062a \u0645\u062c\u062f\u0648\u0644\u0629.")}</p>}
+            </div>
         </>}
 
         {tab === "referees" && <><div className="adm-card"><h2 className="adm-card-title">{t(lang, "Add a referee", "\u0625\u0636\u0627\u0641\u0629 \u062d\u0643\u0645")}</h2><form className="adm-form" onSubmit={(e) => { e.preventDefault(); if (!refForm.firstName.trim() || !refForm.lastName.trim() || !refForm.phone.trim() || !refForm.sportId || Number(refForm.salary) < 0) { setError(t(lang, "Complete the referee details and choose their sport.", "\u0623\u0643\u0645\u0644 \u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u062d\u0643\u0645 \u0648\u0627\u062e\u062a\u0631 \u0627\u0644\u0631\u064a\u0627\u0636\u0629.")); return; } run(() => createReferee(refForm, sports), t(lang, "Referee added.", "\u062a\u0645\u062a \u0625\u0636\u0627\u0641\u0629 \u0627\u0644\u062d\u0643\u0645.")); setRefForm({ firstName: "", lastName: "", phone: "", salary: "", sportId: "" }); setError(""); }}><div className="adm-form-row"><Field label={t(lang, "First name", "\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0623\u0648\u0644")}><input className="adm-input" value={refForm.firstName} onChange={field(setRefForm, "firstName")} required /></Field><Field label={t(lang, "Last name", "\u0627\u0633\u0645 \u0627\u0644\u0639\u0627\u0626\u0644\u0629")}><input className="adm-input" value={refForm.lastName} onChange={field(setRefForm, "lastName")} required /></Field><Field label={t(lang, "Phone", "\u0627\u0644\u0647\u0627\u062a\u0641")}><input className="adm-input" type="tel" value={refForm.phone} onChange={field(setRefForm, "phone")} required /></Field><Field label={t(lang, "Sport", "\u0627\u0644\u0631\u064a\u0627\u0636\u0629")}><select className="adm-input adm-select" value={refForm.sportId} onChange={field(setRefForm, "sportId")} required><option value="">{t(lang, "Choose sport", "\u0627\u062e\u062a\u0631 \u0627\u0644\u0631\u064a\u0627\u0636\u0629")}</option>{sports.map((x) => <option key={x.sport_id} value={x.sport_id}>{x.name}</option>)}</select></Field><Field label={t(lang, "Monthly salary (EGP)", "\u0627\u0644\u0631\u0627\u062a\u0628 \u0627\u0644\u0634\u0647\u0631\u064a (\u062c\u0646\u064a\u0647)")}><input className="adm-input" type="number" min="0" step="0.01" value={refForm.salary} onChange={field(setRefForm, "salary")} required /></Field></div><button className="adm-btn adm-btn--primary" disabled={saving}>{t(lang, "Add referee", "\u0625\u0636\u0627\u0641\u0629 \u062d\u0643\u0645")}</button></form></div><div className="adm-card"><h2 className="adm-card-title">{t(lang, "Referee roster", "\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u062d\u0643\u0627\u0645")}</h2>{visibleReferees.map((r) => <div className="adm-match-card" key={r.referee_id}><div className="adm-match-head"><strong>{r.first_name} {r.last_name}</strong><span>{r.sport_name} · EGP {Number(r.salary || 0).toFixed(2)}</span><button type="button" className="adm-btn adm-btn--light" disabled={saving} onClick={() => run(() => toggleRefereeAvailability(r.referee_id, !r.is_available), t(lang, "Referee availability updated.", "\u062a\u0645 \u062a\u062d\u062f\u064a\u062b \u062a\u0648\u0641\u0631 \u0627\u0644\u062d\u0643\u0645."))}>{r.is_available ? t(lang, "Mark unavailable", "\u062a\u062d\u062f\u064a\u062f \u063a\u064a\u0631 \u0645\u062a\u0627\u062d") : t(lang, "Mark available", "\u062a\u062d\u062f\u064a\u062f \u0645\u062a\u0627\u062d")}</button></div><span className={`adm-badge ${r.is_available ? "adm-badge--green" : "adm-badge--gray"}`}>{r.is_available ? t(lang, "Available", "\u0645\u062a\u0627\u062d") : t(lang, "Unavailable", "\u063a\u064a\u0631 \u0645\u062a\u0627\u062d")}</span></div>)}<Pagination total={data.referees.length} page={refereePage} onChange={setRefereePage} lang={lang} />{data.referees.length === 0 && <p className="adm-empty">{t(lang, "No referees yet.", "\u0644\u0627 \u064a\u0648\u062c\u062f \u062d\u0643\u0627\u0645 \u062d\u062a\u0649 \u0627\u0644\u0622\u0646.")}</p>}</div></>}
@@ -280,10 +296,20 @@ function Pagination({ total, page, onChange, lang }) {
 }
 function field(setter, key) { return (e) => setter((prev) => ({ ...prev, [key]: e.target.value })); }
 function Field({ label, children }) { return <div className="adm-form-group"><label>{label}</label>{children}</div>; }
-function MatchCard({ match, teams, lang, saving, onSave }) {
+function MatchCard({ match, tournament, teams, lang, saving, onSave }) {
     const [result, setResult] = useState(match.result || "");
-    const [outcome, setOutcome] = useState(match.is_tie ? "tie" : match.winner_team_id ? String(match.winner_team_id) : "");
+    const [outcome, setOutcome] = useState(match.winner_team_id ? String(match.winner_team_id) : "");
     const participatingTeams = teams.filter((team) => [Number(match.team1_id), Number(match.team2_id)].includes(Number(team.team_id)));
+    const score = result.trim().match(/^(\d+)\s*[-–—]\s*(\d+)$/u);
+    const scoreMismatch = score && outcome
+        ? Number(score[1]) !== Number(score[2])
+            && outcome !== String(Number(score[1]) > Number(score[2]) ? match.team1_id : match.team2_id)
+        : false;
+    const hasSavedResult = typeof match.result === "string" && Boolean(match.result.trim());
+    const locked = hasSavedResult
+        || ["completed", "cancelled"].includes(match.status)
+        || Boolean(tournament?.prize_awarded || tournament?.winner_team_id);
+    const outcomeName = match.winner_team_name || participatingTeams.find((team) => Number(team.team_id) === Number(match.winner_team_id))?.name || "—";
 
     return (
         <div className="adm-match-card">
@@ -296,31 +322,41 @@ function MatchCard({ match, teams, lang, saving, onSave }) {
                 <span>{match.referee_name || "—"}</span>
                 <span>{match.status}</span>
             </div>
-            <div className="adm-form-row">
-                <Field label={t(lang, "Result", "النتيجة")}>
-                    <input className="adm-input" value={result} onChange={(event) => setResult(event.target.value)} placeholder="2–1" />
-                </Field>
-                <Field label={t(lang, "Winner or tie", "الفائز أو تعادل")}>
-                    <select className="adm-input adm-select" value={outcome} onChange={(event) => setOutcome(event.target.value)}>
-                        <option value="">{t(lang, "Choose winner or tie", "اختر الفائز أو تعادل")}</option>
-                        <option value="tie">{t(lang, "Tie", "تعادل")}</option>
-                        {participatingTeams.map((team) => <option key={team.team_id} value={team.team_id}>{team.name}</option>)}
-                    </select>
-                </Field>
-                <button
-                    className="adm-btn adm-btn--primary"
-                    type="button"
-                    disabled={saving || !result.trim() || !outcome}
-                    onClick={() => onSave({
-                        result,
-                        winnerTeamId: outcome === "tie" ? null : outcome,
-                        isTie: outcome === "tie",
-                        status: "completed",
-                    })}
-                >
-                    {t(lang, "Save result", "حفظ نتيجة المباراة")}
-                </button>
-            </div>
+            {locked ? (
+                <div className="adm-match-meta" aria-label={t(lang, "Final match result", "نتيجة المباراة النهائية")}>
+                    <span><strong>{t(lang, "Result", "النتيجة")}:</strong> {match.result || "—"}</span>
+                    <span><strong>{t(lang, "Winner", "الفائز")}:</strong> {outcomeName}</span>
+                </div>
+            ) : (
+                <>
+                    <div className="adm-form-row">
+                        <Field label={t(lang, "Result", "النتيجة")}>
+                            <input className="adm-input" value={result} onChange={(event) => setResult(event.target.value)} placeholder="2–1" aria-invalid={Boolean(scoreMismatch)} />
+                        </Field>
+                        <Field label={t(lang, "Winner", "الفائز")}>
+                            <select className="adm-input adm-select" value={outcome} onChange={(event) => setOutcome(event.target.value)} aria-invalid={Boolean(scoreMismatch)}>
+                                <option value="">{t(lang, "Choose a winner", "اختر الفائز")}</option>
+                                {participatingTeams.map((team) => <option key={team.team_id} value={team.team_id}>{team.name}</option>)}
+                            </select>
+                        </Field>
+                        <button
+                            className="adm-btn adm-btn--primary"
+                            type="button"
+                            disabled={saving || !result.trim() || !outcome || Boolean(scoreMismatch)}
+                            onClick={() => onSave({
+                                result,
+                                winnerTeamId: outcome,
+                                status: "completed",
+                            })}
+                        >
+                            {t(lang, "Save result", "حفظ نتيجة المباراة")}
+                        </button>
+                    </div>
+                    {scoreMismatch && <p className="adm-alert adm-alert--error" role="alert">
+                        {t(lang, "The selected winner does not match this score. For a non-equal score, select the team with the higher score. For an equal score, choose either team as the winner.", "الفائز المختار لا يتوافق مع النتيجة. إذا لم تكن النتيجة متعادلة فاختر الفريق صاحب النقاط الأعلى. وإذا تعادلت النتيجة فاختر أحد الفريقين فائزاً.")}
+                    </p>}
+                </>
+            )}
         </div>
     );
 }

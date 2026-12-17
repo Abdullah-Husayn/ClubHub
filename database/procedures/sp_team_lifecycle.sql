@@ -51,7 +51,7 @@ BEGIN
     COALESCE((SELECT STRING_AGG(CONVERT(varchar(20),tm.team_id), ',') FROM dbo.team tm WHERE tm.tournament_id=tr.tournament_id),'') AS registered_team_ids_csv
   FROM dbo.tournament tr JOIN dbo.sport s ON s.sport_id=tr.sport_id
   WHERE tr.status IN('upcoming','in_progress') AND tr.prize_awarded=0 AND tr.winner_team_id IS NULL
-    AND tr.end_date>=CAST(SYSDATETIME() AS date)
+    AND tr.end_date>=CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time')
   ORDER BY tr.start_date;
 END;
 GO

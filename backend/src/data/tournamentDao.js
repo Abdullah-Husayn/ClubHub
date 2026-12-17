@@ -72,13 +72,12 @@ export async function createAdminTournamentMatch({ adminUserId, tournamentId, co
     return result.recordset[0];
 }
 
-export async function saveAdminMatchResult({ matchId, result: matchResult, winnerTeamId = null, isTie = false, status }) {
+export async function saveAdminMatchResult({ matchId, result: matchResult, winnerTeamId, status }) {
     const pool = requirePool(await getDbPool());
     const response = await pool.request()
         .input('match_id', sql.Int, matchId)
         .input('result', sql.NVarChar(100), matchResult)
         .input('winner_team_id', sql.Int, winnerTeamId)
-        .input('is_tie', sql.Bit, isTie ? 1 : 0)
         .input('status', sql.VarChar(20), status)
         .execute('dbo.sp_admin_record_match_result');
     return response.recordset[0];
@@ -215,14 +214,13 @@ export async function scheduleMatch({
     return result.recordset[0];
 }
 
-export async function recordMatchResult({ adminUserId, matchId, result: matchResult = null, winnerTeamId = null, isTie = false, status = 'completed' }) {
+export async function recordMatchResult({ adminUserId, matchId, result: matchResult = null, winnerTeamId, status = 'completed' }) {
     const pool = requirePool(await getDbPool());
     const res = await pool.request()
         .input('admin_user_id', sql.Int, adminUserId)
         .input('match_id', sql.Int, matchId)
         .input('result', sql.NVarChar(100), matchResult)
         .input('winner_team_id', sql.Int, winnerTeamId)
-        .input('is_tie', sql.Bit, isTie ? 1 : 0)
         .input('status', sql.VarChar(20), status)
         .execute('dbo.sp_match_record_result');
     return res.recordset[0];

@@ -10,7 +10,7 @@ IF OBJECT_ID('dbo.[team]', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.[team] (
         team_id INT IDENTITY(1,1) PRIMARY KEY,
-        tournament_id INT NOT NULL,
+        tournament_id INT NULL,
         name NVARCHAR(100) NOT NULL,
         head_member_id INT NOT NULL,
         amount_paid DECIMAL(10,2) NOT NULL DEFAULT 0.00 CONSTRAINT CK_Team_AmountPaid CHECK (amount_paid >= 0),
@@ -89,7 +89,6 @@ BEGIN
         team1_id INT NOT NULL,
         team2_id INT NOT NULL,
         winner_team_id INT NULL,
-        is_tie BIT NOT NULL CONSTRAINT DF_Match_IsTie DEFAULT (0),
         round NVARCHAR(50) NOT NULL,                  -- e.g. 'Round of 16', 'Semi-Final', 'Final'
         match_date DATE NOT NULL,
         start_time TIME NOT NULL,
@@ -110,10 +109,8 @@ BEGIN
         CONSTRAINT FK_Match_Winner FOREIGN KEY (winner_team_id) 
             REFERENCES dbo.[team](team_id),
         CONSTRAINT CK_Match_ResultOutcome CHECK (
-            (result IS NULL AND winner_team_id IS NULL AND is_tie=0 AND status<>'completed')
-            OR (NULLIF(LTRIM(RTRIM(result)), N'') IS NOT NULL
-                AND ((winner_team_id IS NOT NULL AND is_tie=0)
-                     OR (winner_team_id IS NULL AND is_tie=1)))
+            (result IS NULL AND winner_team_id IS NULL AND status<>'completed')
+            OR (NULLIF(LTRIM(RTRIM(result)), N'') IS NOT NULL AND winner_team_id IS NOT NULL)
         )
     );
 END
