@@ -11,12 +11,11 @@ SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 BEGIN TRY
     INSERT INTO dbo.wallet_transaction
-        (user_id, amount, type, status, description)
+        (user_id, amount, type, description)
     SELECT
         b.member_id,
         b.final_price,
         'booking_refund',
-        'completed',
         CONCAT(N'Booking #', b.booking_id, N' cancellation refund')
     FROM dbo.booking_cancellation bc
     JOIN dbo.[booking] b ON b.booking_id = bc.booking_id

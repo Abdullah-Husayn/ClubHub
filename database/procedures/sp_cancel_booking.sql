@@ -75,9 +75,9 @@ BEGIN
         IF @final_price > 0
         BEGIN
             INSERT INTO dbo.wallet_transaction
-                (user_id, amount, type, status, description)
+                (user_id, amount, type, description)
             VALUES
-                (@member_id, @final_price, 'booking_refund', 'completed',
+                (@member_id, @final_price, 'booking_refund',
                  CONCAT(N'Booking #', @booking_id, N' cancellation refund'));
         END;
 

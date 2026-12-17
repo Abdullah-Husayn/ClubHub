@@ -20,7 +20,7 @@ export async function getAdminTournamentWorkspace() {
     return { tournaments, teams, matches, referees };
 }
 
-export async function saveAdminTournament({ tournamentId = null, name = null, sportId = null, startDate = null, endDate = null, format = null, entryFee = null, maxTeams = null, teamSize = null, prize = null, status = null, winnerTeamId = null, setWinner = false }) {
+export async function saveAdminTournament({ tournamentId = null, name = null, sportId = null, startDate = null, endDate = null, entryFee = null, maxTeams = null, teamSize = null, prize = null, status = null, winnerTeamId = null, setWinner = false }) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
         .input('tournament_id', sql.Int, tournamentId)
@@ -28,7 +28,6 @@ export async function saveAdminTournament({ tournamentId = null, name = null, sp
         .input('sport_id', sql.Int, sportId)
         .input('start_date', sql.Date, startDate)
         .input('end_date', sql.Date, endDate)
-        .input('format', sql.VarChar(50), format)
         .input('entry_fee', sql.Decimal(10, 2), entryFee)
         .input('max_teams', sql.Int, maxTeams)
         .input('team_size', sql.Int, teamSize)
@@ -137,7 +136,6 @@ export async function createTournament({
     name,
     startDate,
     endDate,
-    format,
     entryFee,
     maxTeams,
     teamSize = 5,
@@ -150,7 +148,6 @@ export async function createTournament({
         .input('name', sql.NVarChar(150), name)
         .input('start_date', sql.Date, startDate)
         .input('end_date', sql.Date, endDate)
-        .input('format', sql.VarChar(50), format)
         .input('entry_fee', sql.Decimal(10, 2), entryFee)
         .input('max_teams', sql.Int, maxTeams)
         .input('team_size', sql.Int, teamSize)

@@ -146,7 +146,8 @@ BEGIN
         tp.status
     FROM dbo.training_program tp
     JOIN dbo.[user] u ON u.user_id = tp.coach_id
-    JOIN dbo.sport sp ON sp.sport_id = tp.sport_id
+    JOIN dbo.coach c ON c.user_id = tp.coach_id
+    LEFT JOIN dbo.sport sp ON sp.sport_id = c.sport_id
     LEFT JOIN (
         SELECT program_id, COUNT(*) AS enrolled_count
         FROM dbo.program_enrollment
@@ -184,7 +185,6 @@ BEGIN
         tr.tournament_id,
         tr.name,
         sp.name AS sport_name,
-        tr.format,
         tr.entry_fee,
         tr.max_teams,
         COALESCE(tt.registered_teams, 0) AS registered_teams,
@@ -224,7 +224,6 @@ BEGIN
             wt.type,
             wt.description,
             wt.amount,
-            wt.status,
             wt.created_at
         FROM dbo.wallet_transaction wt
         JOIN dbo.[user] u ON u.user_id = wt.user_id
@@ -239,7 +238,6 @@ BEGIN
             CAST('' AS VARCHAR(30)) AS type,
             CAST(N'' AS NVARCHAR(255)) AS description,
             CAST(0 AS DECIMAL(10,2)) AS amount,
-            CAST('' AS VARCHAR(20)) AS status,
             CAST(GETUTCDATE() AS DATETIME2) AS created_at
         WHERE 1 = 0;
     END;

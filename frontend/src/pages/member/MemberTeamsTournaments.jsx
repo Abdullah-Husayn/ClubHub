@@ -299,7 +299,7 @@ export default function MemberTeamsTournaments({ lang, onDataChanged }) {
                                         </span>
                                     </strong>
                                     <span>
-                                        {tr.sport_name} · {tr.format} · {fmtDate(tr.start_date, lang)} –{" "}
+                                        {tr.sport_name} · {say("Single elimination", "خروج المغلوب")} · {fmtDate(tr.start_date, lang)} –{" "}
                                         {fmtDate(tr.end_date, lang)}
                                     </span>
                                     <span>
@@ -339,7 +339,7 @@ export default function MemberTeamsTournaments({ lang, onDataChanged }) {
                                 </span>
                             </h2>
                             <p>
-                                {selectedTournament.sport_name} · {selectedTournament.format} ·{" "}
+                                {selectedTournament.sport_name} · {say("Single elimination", "خروج المغلوب")} ·{" "}
                                 {fmtDate(selectedTournament.start_date, lang)} –{" "}
                                 {fmtDate(selectedTournament.end_date, lang)} ·{" "}
                                 {say("Team size", "حجم الفريق")}: {selectedTournament.team_size} ·{" "}

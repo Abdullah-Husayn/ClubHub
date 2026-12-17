@@ -261,7 +261,6 @@ const DATASET_CONFIG = {
         groupOptions: [
             { value: "none", en: "Group by: None", ar: "بدون تجميع" },
             { value: "sport", en: "Group by: Sport", ar: "تجميع حسب: الرياضة" },
-            { value: "format", en: "Group by: Format", ar: "تجميع حسب: النظام" },
             { value: "status", en: "Group by: Status", ar: "تجميع حسب: الحالة" },
         ],
         sortOptions: [
@@ -281,7 +280,6 @@ const DATASET_CONFIG = {
             { value: "none", en: "Group by: None", ar: "بدون تجميع" },
             { value: "type", en: "Group by: Activity Type", ar: "تجميع حسب: نوع العملية" },
             { value: "role", en: "Group by: User Role", ar: "تجميع حسب: الدور" },
-            { value: "status", en: "Group by: Status", ar: "تجميع حسب: الحالة" },
         ],
         sortOptions: [
             { value: "created_at", en: "Sort: Date", ar: "فرز: التاريخ" },
@@ -660,7 +658,7 @@ export default function AdminReportsSection({ courts = [], plans = [], lang = "e
                 });
                 return buildGroups(
                     sorted,
-                    (r) => (groupBy === "sport" ? r.sport_name : groupBy === "format" ? r.format : r.status),
+                    (r) => (groupBy === "sport" ? r.sport_name : r.status),
                     (k, rows) => {
                         const stats = computeMinMaxAvg(rows.map((r) => Number(r.prize || 0)));
                         const name = groupBy === "sport" ? sportLabel(k, lang) : groupBy === "status" ? statusLabel(k) : k;
@@ -676,7 +674,7 @@ export default function AdminReportsSection({ courts = [], plans = [], lang = "e
                 });
                 return buildGroups(
                     sorted,
-                    (r) => (groupBy === "type" ? r.type : groupBy === "role" ? r.user_role : r.status),
+                    (r) => (groupBy === "type" ? r.type : r.user_role),
                     (k, rows) => {
                         const stats = computeMinMaxAvg(rows.map((r) => Number(r.amount || 0)));
                         const name =
@@ -684,7 +682,7 @@ export default function AdminReportsSection({ courts = [], plans = [], lang = "e
                                 ? t(lang, WALLET_TYPE_LABELS[k]?.en || k, WALLET_TYPE_LABELS[k]?.ar || k)
                                 : groupBy === "role"
                                   ? t(lang, ROLE_LABELS[k]?.en || k, ROLE_LABELS[k]?.ar || k)
-                                  : statusLabel(k);
+                                : t(lang, ROLE_LABELS[k]?.en || k, ROLE_LABELS[k]?.ar || k);
                         return `${name} (${rows.length}) · ${t(lang, "Total", "الإجمالي")}: ${fmtMoney(stats.sum)} · ${t(lang, "Avg", "المتوسط")}: ${fmtMoney(stats.avg)}`;
                     }
                 );
@@ -948,7 +946,6 @@ export default function AdminReportsSection({ courts = [], plans = [], lang = "e
                                 <tr>
                                     <th>{t(lang, "Tournament", "البطولة")}</th>
                                     <th>{t(lang, "Sport", "الرياضة")}</th>
-                                    <th>{t(lang, "Format", "النظام")}</th>
                                     <th>{t(lang, "Teams", "الفرق")}</th>
                                     <th>{t(lang, "Entry Fee", "رسوم الاشتراك")}</th>
                                     <th>{t(lang, "Prize", "الجائزة")}</th>
@@ -961,12 +958,11 @@ export default function AdminReportsSection({ courts = [], plans = [], lang = "e
                                     <GroupRows
                                         key={group.key}
                                         group={group}
-                                        colSpan={8}
+                                        colSpan={7}
                                         renderRow={(tr) => (
                                             <tr key={tr.tournament_id}>
                                                 <td><strong>{tr.name}</strong></td>
                                                 <td>{sportLabel(tr.sport_name, lang)}</td>
-                                                <td>{tr.format}</td>
                                                 <td>{tr.registered_teams} / {tr.max_teams}</td>
                                                 <td>{fmtMoney(tr.entry_fee)}</td>
                                                 <td>{fmtMoney(tr.prize)}</td>
@@ -992,7 +988,6 @@ export default function AdminReportsSection({ courts = [], plans = [], lang = "e
                                     <th>{t(lang, "Activity", "نوع العملية")}</th>
                                     <th>{t(lang, "Details", "التفاصيل")}</th>
                                     <th>{t(lang, "Amount", "المبلغ")}</th>
-                                    <th>{t(lang, "Status", "الحالة")}</th>
                                     <th>{t(lang, "Date", "التاريخ")}</th>
                                 </tr>
                             </thead>
@@ -1001,7 +996,7 @@ export default function AdminReportsSection({ courts = [], plans = [], lang = "e
                                     <GroupRows
                                         key={group.key}
                                         group={group}
-                                        colSpan={7}
+                                        colSpan={6}
                                         renderRow={(w) => (
                                             <tr key={w.transaction_id}>
                                                 <td><strong>{w.user_name}</strong></td>
@@ -1009,7 +1004,6 @@ export default function AdminReportsSection({ courts = [], plans = [], lang = "e
                                                 <td>{t(lang, WALLET_TYPE_LABELS[w.type]?.en || w.type, WALLET_TYPE_LABELS[w.type]?.ar || w.type)}</td>
                                                 <td>{w.description || "—"}</td>
                                                 <td><strong>{fmtMoney(w.amount)}</strong></td>
-                                                <td><ReportStatusBadge status={w.status} lang={lang} /></td>
                                                 <td>{fmtDateTime(w.created_at, lang)}</td>
                                             </tr>
                                         )}

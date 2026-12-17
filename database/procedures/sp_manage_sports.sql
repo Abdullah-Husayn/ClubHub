@@ -23,6 +23,10 @@ BEGIN
 
     BEGIN TRANSACTION;
     BEGIN TRY
+        -- Delete programs while their coaches still identify this sport.
+        DELETE FROM dbo.[training_program]
+        WHERE coach_id IN (SELECT user_id FROM dbo.coach WHERE sport_id = @sport_id);
+
         -- 1. Detach coaches from this sport
         UPDATE dbo.[coach]
         SET sport_id = NULL
@@ -50,8 +54,6 @@ BEGIN
         FROM dbo.[training_session] ts
         JOIN dbo.[court] c ON ts.court_id = c.court_id
         WHERE c.sport_id = @sport_id;
-
-        DELETE FROM dbo.[training_program] WHERE sport_id = @sport_id;
 
         -- 5. Delete bookings on courts of this sport
         DELETE b

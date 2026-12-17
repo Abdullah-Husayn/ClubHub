@@ -13,7 +13,7 @@ import {
 
 const t = (lang, en, ar) => (lang === "ar" ? ar : en);
 const localDateISO = (value = new Date()) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
-const blankTournament = { name: "", sportId: "", startDate: "", endDate: "", format: "Single Elimination", entryFee: "0", maxTeams: "8", teamSize: "5", prize: "0" };
+const blankTournament = { name: "", sportId: "", startDate: "", endDate: "", entryFee: "0", maxTeams: "8", teamSize: "5", prize: "0" };
 const blankMatch = { tournamentId: "", team1Id: "", team2Id: "", courtId: "", refereeId: "", round: "", matchDate: "", startTime: "18:00", endTime: "19:00" };
 let tournamentSectionCache = null;
 const isRetryableLoadError = (error) => !error.status || (error.status >= 500 && error.code !== "TOURNAMENT_DB_UPDATE_REQUIRED");
@@ -125,7 +125,7 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
     };
     const editTournament = (item) => {
         setEditingId(item.tournament_id);
-        setForm({ name: item.name, sportId: String(item.sport_id), startDate: String(item.start_date).slice(0, 10), endDate: String(item.end_date).slice(0, 10), format: item.format, entryFee: String(item.entry_fee), maxTeams: String(item.max_teams), teamSize: String(item.team_size || 5), prize: String(item.prize) });
+        setForm({ name: item.name, sportId: String(item.sport_id), startDate: String(item.start_date).slice(0, 10), endDate: String(item.end_date).slice(0, 10), entryFee: String(item.entry_fee), maxTeams: String(item.max_teams), teamSize: String(item.team_size || 5), prize: String(item.prize) });
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
     const confirmTournamentCancellation = async () => {
@@ -153,7 +153,6 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
                 <form className="adm-form" onSubmit={saveTournament}><div className="adm-form-row">
                     <Field label={t(lang, "Tournament name", "\u0627\u0633\u0645 \u0627\u0644\u0628\u0637\u0648\u0644\u0629")}><input className="adm-input" value={form.name} onChange={field(setForm, "name")} required /></Field>
                     <Field label={t(lang, "Sport", "\u0627\u0644\u0631\u064a\u0627\u0636\u0629")}><select className="adm-input adm-select" value={form.sportId} onChange={field(setForm, "sportId")} required><option value="">{t(lang, "Choose sport", "\u0627\u062e\u062a\u0631 \u0627\u0644\u0631\u064a\u0627\u0636\u0629")}</option>{sports.map((s) => <option key={s.sport_id} value={s.sport_id}>{s.name}</option>)}</select></Field>
-                    <Field label={t(lang, "Format", "\u0627\u0644\u0646\u0638\u0627\u0645")}><select className="adm-input adm-select" value={form.format} onChange={field(setForm, "format")}><option>Single Elimination</option><option>Double Elimination</option><option>Round Robin</option></select><small className="adm-card-sub">{form.format === "Single Elimination" ? t(lang, "One loss eliminates a team.", "الخسارة مرة واحدة تُخرج الفريق من البطولة.") : form.format === "Double Elimination" ? t(lang, "A team is eliminated after two losses.", "يخرج الفريق من البطولة بعد خسارتين.") : t(lang, "Every team plays every other team.", "يلعب كل فريق مباراة مع كل فريق آخر.")} {t(lang, "Matches are scheduled manually; this setting does not generate a bracket.", "تُجدول المباريات يدويًا؛ هذا الاختيار لا ينشئ جدول مباريات تلقائيًا.")}</small></Field>
                     <Field label={t(lang, "First day", "\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0628\u062f\u0627\u064a\u0629")}><input className="adm-input" type="date" value={form.startDate} onChange={field(setForm, "startDate")} required /></Field>
                     <Field label={t(lang, "Last day", "\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0646\u0647\u0627\u064a\u0629")}><input className="adm-input" type="date" min={form.startDate} value={form.endDate} onChange={field(setForm, "endDate")} required /></Field>
                     <Field label={t(lang, "Team limit", "\u0627\u0644\u062d\u062f \u0627\u0644\u0623\u0642\u0635\u0649 \u0644\u0644\u0641\u0631\u0642")}><input className="adm-input" type="number" min="2" value={form.maxTeams} onChange={field(setForm, "maxTeams")} required /></Field>
@@ -172,7 +171,7 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
                     const canSelectWinner = hasStarted && tour.status !== "cancelled" && eligibleWinnerTeams.length > 0;
                     return <article className="adm-plan-card" key={tour.tournament_id}>
                         <div className="adm-card-head"><h3 className="adm-card-title">{tour.name}</h3><span className="adm-badge adm-badge--blue">{tour.status}</span></div>
-                        <p className="adm-card-sub">{tour.sport_name} · {tour.format}</p>
+                        <p className="adm-card-sub">{tour.sport_name} · {t(lang, "Single elimination", "خروج المغلوب")}</p>
                         <p>{String(tour.start_date).slice(0, 10)} – {String(tour.end_date).slice(0, 10)}</p>
                         <p>{t(lang, "Registered teams", "الفرق المسجلة")}: {count}/{tour.max_teams} · {t(lang, "Members per team", "الأعضاء لكل فريق")}: {tour.team_size} · {t(lang, "Entry", "الاشتراك")}: EGP {Number(tour.entry_fee).toFixed(2)} · {t(lang, "Prize", "الجائزة")}: EGP {Number(tour.prize).toFixed(2)}</p>
 

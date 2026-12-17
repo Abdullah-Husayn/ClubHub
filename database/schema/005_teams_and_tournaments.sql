@@ -40,7 +40,7 @@ END
 GO
 
 -- 3. Table: [tournament]
--- A competition for one sport with a format, entry fee, prize, and limited teams.
+-- A single-elimination competition for one sport with entry fee, prize, and limited teams.
 -- Relationship 'Is For': A tournament is for a sport.
 IF OBJECT_ID('dbo.[tournament]', 'U') IS NULL
 BEGIN
@@ -50,7 +50,6 @@ BEGIN
         name NVARCHAR(150) NOT NULL,
         start_date DATE NOT NULL,
         end_date DATE NOT NULL,
-        format VARCHAR(50) NOT NULL,                  -- e.g. 'Single Elimination', 'Round Robin'
         entry_fee DECIMAL(10,2) NOT NULL DEFAULT 0.00 CHECK (entry_fee >= 0),
         max_teams INT NOT NULL CHECK (max_teams >= 2),
         prize DECIMAL(10,2) NOT NULL DEFAULT 0.00 CHECK (prize >= 0),

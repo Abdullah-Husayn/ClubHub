@@ -37,7 +37,6 @@ BEGIN
         s.name AS sport_name,
         t.start_date,
         t.end_date,
-        t.format,
         t.entry_fee,
         t.max_teams,
         t.team_size,

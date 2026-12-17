@@ -13,8 +13,9 @@ BEGIN
     BEGIN TRANSACTION;
     BEGIN TRY
         DECLARE @sport_id INT, @program_start DATE, @program_end DATE;
-        SELECT @sport_id = tp.sport_id, @program_start = tp.start_date, @program_end = tp.end_date
+        SELECT @sport_id = co.sport_id, @program_start = tp.start_date, @program_end = tp.end_date
         FROM dbo.training_program tp WITH (UPDLOCK, HOLDLOCK)
+        JOIN dbo.coach co ON co.user_id = tp.coach_id
         WHERE tp.program_id = @program_id AND tp.coach_id = @coach_id
           AND tp.status NOT IN ('cancelled', 'completed');
         IF @sport_id IS NULL THROW 51001, 'PROGRAM_NOT_FOUND', 1;

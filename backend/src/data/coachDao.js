@@ -78,7 +78,7 @@ export async function getCoachProfileFromDb(coachId) {
         .query(`
             SELECT ISNULL(SUM(amount), 0.00) AS total_earnings
             FROM dbo.wallet_transaction
-            WHERE user_id = @coach_id AND type = 'earning' AND status = 'completed';
+            WHERE user_id = @coach_id AND type = 'earning';
         `);
 
     const availabilityDays = row.availability_days
@@ -160,7 +160,8 @@ export async function getCoachProgramsFromDb(coachId) {
                 s.name AS sport_name,
                 (SELECT COUNT(*) FROM dbo.program_enrollment pe WHERE pe.program_id = tp.program_id) AS enrolled_count
             FROM dbo.training_program tp
-            JOIN dbo.sport s ON tp.sport_id = s.sport_id
+            JOIN dbo.coach c ON c.user_id = tp.coach_id
+            LEFT JOIN dbo.sport s ON c.sport_id = s.sport_id
             WHERE tp.coach_id = @coach_id
             ORDER BY tp.program_id DESC;
         `);
@@ -466,22 +467,12 @@ export async function getCoachCourtSlotsFromDb(coachId, courtId, date, excludePr
 /**
  * 6. Create a Training Program
  */
-export async function createTrainingProgramInDb(coachId, { title, sportId, price, capacity, startDate, endDate }) {
+export async function createTrainingProgramInDb(coachId, { title, price, capacity, startDate, endDate }) {
     const pool = await getDbPool();
     if (!pool) return null;
 
-    // Resolve sportId if not passed
-    let resolvedSportId = sportId;
-    if (!resolvedSportId) {
-        const coachSportRes = await pool.request()
-            .input('coach_id', sql.Int, coachId)
-            .query(`SELECT sport_id FROM dbo.coach WHERE user_id = @coach_id`);
-        resolvedSportId = coachSportRes.recordset[0]?.sport_id || 3;
-    }
-
     const insertRes = await pool.request()
         .input('coach_id', sql.Int, coachId)
-        .input('sport_id', sql.Int, resolvedSportId)
         .input('title', sql.NVarChar(150), title.trim())
         .input('price', sql.Decimal(10, 2), price)
         .input('capacity', sql.Int, capacity)
@@ -489,8 +480,8 @@ export async function createTrainingProgramInDb(coachId, { title, sportId, price
         .input('end_date', sql.Date, endDate)
         .input('status', sql.VarChar(20), 'upcoming')
         .query(`
-            INSERT INTO dbo.training_program (coach_id, sport_id, title, price, capacity, start_date, end_date, status)
-            VALUES (@coach_id, @sport_id, @title, @price, @capacity, @start_date, @end_date, @status);
+            INSERT INTO dbo.training_program (coach_id, title, price, capacity, start_date, end_date, status)
+            VALUES (@coach_id, @title, @price, @capacity, @start_date, @end_date, @status);
             SELECT SCOPE_IDENTITY() AS program_id;
         `);
 
@@ -706,7 +697,6 @@ export async function getCoachWalletDataFromDb(coachId) {
                 transaction_id,
                 amount,
                 type,
-                status,
                 description,
                 CONVERT(VARCHAR(10), created_at, 23) AS tx_date
             FROM dbo.wallet_transaction
@@ -718,13 +708,12 @@ export async function getCoachWalletDataFromDb(coachId) {
         id: `w-${tx.transaction_id}`,
         amount: parseFloat(tx.amount),
         date: tx.tx_date,
-        status: tx.status,
         type: tx.type === 'earning' ? 'earning' : tx.type === 'booking_fee' ? 'booking_fee' : tx.type === 'booking_refund' ? 'booking_refund' : tx.type === 'topup' ? 'topup' : 'withdrawal',
         description: tx.description || 'Transaction',
     }));
 
     const totalEarnings = activity
-        .filter((item) => item.type === 'earning' && item.status === 'completed')
+        .filter((item) => item.type === 'earning')
         .reduce((sum, item) => sum + item.amount, 0);
 
     return { balance, totalEarnings, activity };
@@ -769,8 +758,8 @@ export async function requestCoachWithdrawalInDb(coachId, amount) {
             .input('user_id', sql.Int, coachId)
             .input('amount', sql.Decimal(10, 2), amount)
             .query(`
-                INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description)
-                VALUES (@user_id, @amount, 'withdrawal', 'completed', N'Bank transfer withdrawal');
+                INSERT INTO dbo.wallet_transaction (user_id, amount, type, description)
+                VALUES (@user_id, @amount, 'withdrawal', N'Bank transfer withdrawal');
                 SELECT SCOPE_IDENTITY() AS tx_id;
             `);
 
@@ -780,7 +769,6 @@ export async function requestCoachWithdrawalInDb(coachId, amount) {
             id: `w-${insTx.recordset[0].tx_id}`,
             amount,
             date: new Date().toISOString().slice(0, 10),
-            status: 'completed',
             type: 'withdrawal',
             description: 'Bank transfer withdrawal',
             newBalance: currentBalance - amount,
@@ -814,7 +802,6 @@ export async function topUpCoachWalletInDb(coachId, amount) {
         id: `w-${row.transaction_id}`,
         amount: parseFloat(row.amount),
         date: row.tx_date || new Date(row.created_at || Date.now()).toISOString().slice(0, 10),
-        status: 'completed',
         type: 'topup',
         description: 'Wallet top-up',
         newBalance: parseFloat(row.new_balance ?? row.wallet_balance),
