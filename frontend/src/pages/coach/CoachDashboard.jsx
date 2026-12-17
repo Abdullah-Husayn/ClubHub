@@ -366,6 +366,21 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
 
         try {
             const pId = program.rawId || parseInt(String(program.id).replace('prog-', ''), 10);
+            const latestAvailability = await fetchCoachCourtSlots(
+                selectedCourt.id,
+                sessionDraft.date,
+                pId,
+                isReschedule ? sessionNumber : null,
+            );
+            const startSlotIndex = latestAvailability.slots.findIndex((slot) => slot.start_time === sessionDraft.startTime);
+            const requestedSlots = startSlotIndex < 0
+                ? []
+                : latestAvailability.slots.slice(startSlotIndex, startSlotIndex + selectedSessionHours);
+            if (requestedSlots.length !== selectedSessionHours || requestedSlots.some((slot) => slot.status !== "available")) {
+                setSessionError(t(lang, "That time is no longer available. Choose another available time.", "هذا الموعد لم يعد متاحًا. اختر موعدًا آخر متاحًا."));
+                setDailySlots(latestAvailability.slots);
+                return;
+            }
             if (isReschedule) {
                 const updatedSession = await updateCoachSession(pId, sessionNumber, { courtId: selectedCourt.id, date: sessionDraft.date, startTime: sessionDraft.startTime, durationHours: selectedSessionHours });
                 Object.assign(savedSession, updatedSession);
@@ -405,7 +420,9 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
             setEditingSessionNumber(null);
         } catch (err) {
             let msg = err.message || "Failed to save session.";
-            if (err.code === 'COURT_UNDER_MAINTENANCE' || (err.message && err.message.toLowerCase().includes('maintenance'))) {
+            if (err.code === 'INVALID_SESSION_TIME' || (err.message && err.message.includes('INVALID_SESSION_TIME'))) {
+                msg = t(lang, "Choose a future time within the program dates, and make sure the session ends by midnight.", "اختر موعدًا مستقبليًا ضمن تواريخ البرنامج، وتأكد من انتهاء الجلسة قبل منتصف الليل.");
+            } else if (err.code === 'COURT_UNDER_MAINTENANCE' || (err.message && err.message.toLowerCase().includes('maintenance'))) {
                 msg = t(lang, err.message, "الملعب المحدد في صيانة مجدولة خلال هذا التوقيت. يرجى اختيار موعد أو ملعب آخر.");
             } else if (err.code === 'COURT_ALREADY_BOOKED' || (err.message && err.message.toLowerCase().includes('already booked'))) {
                 msg = t(lang, err.message, "الملعب المحدد محجوز بالفعل من قِبل عضو في هذا التوقيت. يرجى اختيار ملعب آخر.");

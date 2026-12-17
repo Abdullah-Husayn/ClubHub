@@ -86,16 +86,16 @@ BEGIN
         IF @delta > 0
         BEGIN
             UPDATE dbo.[user] SET wallet_balance = wallet_balance - @delta WHERE user_id = @coach_id;
-            INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description)
-            VALUES (@coach_id, @delta, 'booking_fee', 'completed',
+            INSERT INTO dbo.wallet_transaction (user_id, amount, type, description)
+            VALUES (@coach_id, @delta, 'booking_fee',
                     CONCAT(N'Training session reschedule charge: ', @court_name));
             SET @balance = @balance - @delta;
         END
         ELSE IF @delta < 0
         BEGIN
             UPDATE dbo.[user] SET wallet_balance = wallet_balance + ABS(@delta) WHERE user_id = @coach_id;
-            INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description)
-            VALUES (@coach_id, ABS(@delta), 'booking_refund', 'completed',
+            INSERT INTO dbo.wallet_transaction (user_id, amount, type, description)
+            VALUES (@coach_id, ABS(@delta), 'booking_refund',
                     CONCAT(N'Training session reschedule refund: ', @court_name));
             SET @balance = @balance + ABS(@delta);
         END;
