@@ -35,7 +35,7 @@ BEGIN
   ORDER BY tr.name,tm.name;
   SELECT m.match_id,m.tournament_id,m.court_id,c.name AS court_name,m.referee_id,
     CONCAT(r.first_name,' ',r.last_name) AS referee_name,m.team1_id,t1.name AS team1_name,
-    m.team2_id,t2.name AS team2_name,m.winner_team_id,m.is_tie,tw.name AS winner_team_name,
+    m.team2_id,t2.name AS team2_name,m.winner_team_id,tw.name AS winner_team_name,
     m.round,m.match_date,m.start_time,m.end_time,m.result,m.status
   FROM dbo.[match] m JOIN dbo.court c ON c.court_id=m.court_id
   JOIN dbo.team t1 ON t1.team_id=m.team1_id JOIN dbo.team t2 ON t2.team_id=m.team2_id
@@ -279,15 +279,12 @@ AS BEGIN SET NOCOUNT ON;
 END;
 GO
 CREATE OR ALTER PROCEDURE dbo.sp_admin_record_match_result
-  @match_id int,@result nvarchar(100),@winner_team_id int=NULL,@is_tie bit=0,@status varchar(20) AS
+  @match_id int,@result nvarchar(100),@winner_team_id int,@status varchar(20) AS
 BEGIN SET NOCOUNT ON;
   SET XACT_ABORT ON;
   DECLARE @clean_result NVARCHAR(100)=NULLIF(LTRIM(RTRIM(@result)),N'');
-  IF (@clean_result IS NULL AND (@winner_team_id IS NOT NULL OR @is_tie=1))
-     OR (@clean_result IS NOT NULL AND ((@winner_team_id IS NULL AND @is_tie=0)
-                                     OR (@winner_team_id IS NOT NULL AND @is_tie=1)))
-     OR (@status='completed' AND @clean_result IS NULL)
-    THROW 51345,'MATCH_RESULT_REQUIRES_WINNER_OR_TIE',1;
+  IF @winner_team_id IS NULL OR @clean_result IS NULL
+    THROW 51345,'MATCH_RESULT_REQUIRES_WINNER',1;
   DECLARE @team1_id int,@team2_id int,@score_text nvarchar(100),@separator_pos int,
           @score_team1 int,@score_team2 int;
   SELECT @team1_id=team1_id,@team2_id=team2_id
@@ -296,9 +293,8 @@ BEGIN SET NOCOUNT ON;
   IF @winner_team_id IS NOT NULL AND @winner_team_id NOT IN (@team1_id,@team2_id)
     THROW 51325,'INVALID_MATCH_WINNER',1;
 
-  -- Validate ordinary two-number scores (for example 2-1 or 2–2). Other
-  -- sport-specific formats remain free text and are still paired with an
-  -- explicitly selected winner or tie.
+  -- Validate ordinary two-number scores (for example 2-1 or 2–2). A tied
+  -- score still requires the administrator to select one of the two winners.
   SET @score_text=REPLACE(REPLACE(REPLACE(@clean_result,N' ',N''),N'-',N'|'),N'–',N'|');
   SET @score_text=REPLACE(@score_text,N'—',N'|');
   SET @separator_pos=CHARINDEX(N'|',@score_text);
@@ -307,9 +303,8 @@ BEGIN SET NOCOUNT ON;
     SET @score_team1=TRY_CONVERT(int,LEFT(@score_text,@separator_pos-1));
     SET @score_team2=TRY_CONVERT(int,SUBSTRING(@score_text,@separator_pos+1,100));
     IF @score_team1 IS NOT NULL AND @score_team2 IS NOT NULL
-       AND ((@is_tie=1 AND @score_team1<>@score_team2)
-         OR (@is_tie=0 AND (@score_team1=@score_team2
-           OR (@score_team1>@score_team2 AND @winner_team_id<>@team1_id)
+       AND ((@score_team1<>@score_team2
+           AND ((@score_team1>@score_team2 AND @winner_team_id<>@team1_id)
            OR (@score_team2>@score_team1 AND @winner_team_id<>@team2_id))))
       THROW 51346,'MATCH_SCORE_OUTCOME_MISMATCH',1;
   END;
@@ -322,7 +317,7 @@ BEGIN SET NOCOUNT ON;
 
   BEGIN TRANSACTION;
   BEGIN TRY
-  UPDATE dbo.[match] SET result=@clean_result,winner_team_id=@winner_team_id,is_tie=@is_tie,status=@status
+  UPDATE dbo.[match] SET result=@clean_result,winner_team_id=@winner_team_id,status=@status
   WHERE match_id=@match_id AND (@winner_team_id IS NULL OR @winner_team_id IN(team1_id,team2_id));
   IF @@ROWCOUNT=0 THROW 51008,'Match not found or winner is not playing.',1;
 

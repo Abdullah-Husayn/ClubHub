@@ -299,21 +299,18 @@ function field(setter, key) { return (e) => setter((prev) => ({ ...prev, [key]: 
 function Field({ label, children }) { return <div className="adm-form-group"><label>{label}</label>{children}</div>; }
 function MatchCard({ match, tournament, teams, lang, saving, onSave }) {
     const [result, setResult] = useState(match.result || "");
-    const [outcome, setOutcome] = useState(match.is_tie ? "tie" : match.winner_team_id ? String(match.winner_team_id) : "");
+    const [outcome, setOutcome] = useState(match.winner_team_id ? String(match.winner_team_id) : "");
     const participatingTeams = teams.filter((team) => [Number(match.team1_id), Number(match.team2_id)].includes(Number(team.team_id)));
     const score = result.trim().match(/^(\d+)\s*[-–—]\s*(\d+)$/u);
     const scoreMismatch = score && outcome
-        ? Number(score[1]) === Number(score[2])
-            ? outcome !== "tie"
-            : outcome === "tie" || outcome !== String(Number(score[1]) > Number(score[2]) ? match.team1_id : match.team2_id)
+        ? Number(score[1]) !== Number(score[2])
+            && outcome !== String(Number(score[1]) > Number(score[2]) ? match.team1_id : match.team2_id)
         : false;
     const hasSavedResult = typeof match.result === "string" && Boolean(match.result.trim());
     const locked = hasSavedResult
         || ["completed", "cancelled"].includes(match.status)
         || Boolean(tournament?.prize_awarded || tournament?.winner_team_id);
-    const outcomeName = match.is_tie
-        ? t(lang, "Tie", "\u062a\u0639\u0627\u062f\u0644")
-        : match.winner_team_name || participatingTeams.find((team) => Number(team.team_id) === Number(match.winner_team_id))?.name || "—";
+    const outcomeName = match.winner_team_name || participatingTeams.find((team) => Number(team.team_id) === Number(match.winner_team_id))?.name || "—";
 
     return (
         <div className="adm-match-card">
@@ -329,7 +326,7 @@ function MatchCard({ match, tournament, teams, lang, saving, onSave }) {
             {locked ? (
                 <div className="adm-match-meta" aria-label={t(lang, "Final match result", "نتيجة المباراة النهائية")}>
                     <span><strong>{t(lang, "Result", "النتيجة")}:</strong> {match.result || "—"}</span>
-                    <span><strong>{t(lang, "Winner or tie", "الفائز أو التعادل")}:</strong> {outcomeName}</span>
+                    <span><strong>{t(lang, "Winner", "الفائز")}:</strong> {outcomeName}</span>
                 </div>
             ) : (
                 <>
@@ -337,10 +334,9 @@ function MatchCard({ match, tournament, teams, lang, saving, onSave }) {
                         <Field label={t(lang, "Result", "النتيجة")}>
                             <input className="adm-input" value={result} onChange={(event) => setResult(event.target.value)} placeholder="2–1" aria-invalid={Boolean(scoreMismatch)} />
                         </Field>
-                        <Field label={t(lang, "Winner or tie", "الفائز أو تعادل")}>
+                        <Field label={t(lang, "Winner", "الفائز")}>
                             <select className="adm-input adm-select" value={outcome} onChange={(event) => setOutcome(event.target.value)} aria-invalid={Boolean(scoreMismatch)}>
-                                <option value="">{t(lang, "Choose winner or tie", "اختر الفائز أو تعادل")}</option>
-                                <option value="tie">{t(lang, "Tie", "تعادل")}</option>
+                                <option value="">{t(lang, "Choose a winner", "اختر الفائز")}</option>
                                 {participatingTeams.map((team) => <option key={team.team_id} value={team.team_id}>{team.name}</option>)}
                             </select>
                         </Field>
@@ -350,8 +346,7 @@ function MatchCard({ match, tournament, teams, lang, saving, onSave }) {
                             disabled={saving || !result.trim() || !outcome || Boolean(scoreMismatch)}
                             onClick={() => onSave({
                                 result,
-                                winnerTeamId: outcome === "tie" ? null : outcome,
-                                isTie: outcome === "tie",
+                                winnerTeamId: outcome,
                                 status: "completed",
                             })}
                         >
@@ -359,7 +354,7 @@ function MatchCard({ match, tournament, teams, lang, saving, onSave }) {
                         </button>
                     </div>
                     {scoreMismatch && <p className="adm-alert adm-alert--error" role="alert">
-                        {t(lang, "The selected winner or tie does not match this score. Scores like 2–1 require the first or second team to win; equal scores require a tie.", "الفائز أو التعادل المختار لا يتوافق مع النتيجة. نتيجة مثل ٢–١ تتطلب اختيار أحد الفريقين، والنتيجة المتساوية تتطلب اختيار التعادل.")}
+                        {t(lang, "The selected winner does not match this score. For a non-equal score, select the team with the higher score. For an equal score, choose either team as the winner.", "الفائز المختار لا يتوافق مع النتيجة. إذا لم تكن النتيجة متعادلة فاختر الفريق صاحب النقاط الأعلى. وإذا تعادلت النتيجة فاختر أحد الفريقين فائزاً.")}
                     </p>}
                 </>
             )}

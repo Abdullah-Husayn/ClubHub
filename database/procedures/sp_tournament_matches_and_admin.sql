@@ -218,7 +218,6 @@ BEGIN
             CONVERT(VARCHAR(5), m.end_time, 108) AS end_time,
             m.result,
             m.status,
-            m.is_tie,
             m.team1_id,
             t1.name AS team1_name,
             m.team2_id,
@@ -249,7 +248,6 @@ CREATE OR ALTER PROCEDURE dbo.sp_match_record_result
     @match_id       INT,
     @result         NVARCHAR(100) = NULL,
     @winner_team_id INT = NULL,
-    @is_tie         BIT = 0,
     @status         VARCHAR(20) = 'completed'
 AS
 BEGIN
@@ -281,11 +279,9 @@ BEGIN
         THROW 51342, 'INVALID_MATCH_WINNER', 1;
 
     DECLARE @clean_result NVARCHAR(100) = NULLIF(LTRIM(RTRIM(@result)), N'');
-    IF (@clean_result IS NULL AND (@winner_team_id IS NOT NULL OR @is_tie = 1))
-       OR (@clean_result IS NOT NULL AND ((@winner_team_id IS NULL AND @is_tie = 0)
-                                      OR (@winner_team_id IS NOT NULL AND @is_tie = 1)))
+    IF @winner_team_id IS NULL OR @clean_result IS NULL
        OR (@status = 'completed' AND @clean_result IS NULL)
-        THROW 51345, 'MATCH_RESULT_REQUIRES_WINNER_OR_TIE', 1;
+        THROW 51345, 'MATCH_RESULT_REQUIRES_WINNER', 1;
 
     SELECT @old_winner_id=winner_team_id,@old_status=status,@tournament_id=tournament_id,@round=round
     FROM dbo.[match] WHERE match_id=@match_id;
@@ -296,7 +292,6 @@ BEGIN
     SET
         result = @clean_result,
         winner_team_id = @winner_team_id,
-        is_tie = @is_tie,
         status = @status
     WHERE match_id = @match_id;
 
@@ -328,7 +323,6 @@ BEGIN
         CONVERT(VARCHAR(5), m.end_time, 108) AS end_time,
         m.result,
         m.status,
-        m.is_tie,
         m.team1_id,
         t1.name AS team1_name,
         m.team2_id,
