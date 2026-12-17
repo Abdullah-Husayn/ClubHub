@@ -2130,7 +2130,7 @@ export default function MemberDashboard({
                 </header>
                 <main className="member-main">
                     <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
-                        <button type="button" className="member-header-control" onClick={refreshCurrentPage} disabled={refreshingDashboard}>
+                        <button type="button" className="member-header-control member-refresh-button" onClick={refreshCurrentPage} disabled={refreshingDashboard}>
                             <DashboardIcon name="refresh" /> {refreshingDashboard ? say("Refreshing…", "جارٍ التحديث…") : say("Refresh", "تحديث")}
                         </button>
                     </div>

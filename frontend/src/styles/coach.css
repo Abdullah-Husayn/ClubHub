@@ -293,6 +293,12 @@ html.dark .ch-logout-btn:hover { background: #2d1515; }
 }
 .ch-main::-webkit-scrollbar { width: 5px; }
 .ch-main::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: 99px; }
+.ch-refresh-button {
+  background: #fff !important;
+  color: var(--color-primary, #365cf5) !important;
+  border: 1px solid #e5e7eb !important;
+}
+.ch-refresh-button:hover:not(:disabled) { background: #f8faff !important; }
 
 [dir="rtl"] .ch-main { margin-left: 0; margin-right: 256px; }
 

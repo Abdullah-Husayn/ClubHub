@@ -817,7 +817,7 @@ function RatingsSection({ ratings, lang, onRefresh, refreshing, error }) {
                     <p className="ch-page-sub">{t(lang, "Feedback from members who completed your programs.", "آراء المتدربين الذين أكملوا برامجك.")}</p>
                 </div>
                 <button
-                    className="ch-btn ch-btn--ghost ch-btn--sm"
+                    className="ch-btn ch-btn--light ch-btn--sm ch-refresh-button"
                     type="button"
                     onClick={onRefresh}
                     disabled={refreshing}
@@ -1290,8 +1290,8 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
 
             {/* ── Main content ── */}
             <main className="ch-main" ref={mainRef}>
-                <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
-                    <button className="ch-btn ch-btn--ghost ch-btn--sm" onClick={refreshDashboard} disabled={refreshingDashboard}>
+                <div style={{ maxWidth: 1060, margin: "0 auto", padding: "18px 28px 0", display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+                    <button className="ch-btn ch-btn--light ch-btn--sm ch-refresh-button" onClick={refreshDashboard} disabled={refreshingDashboard}>
                         <DashboardIcon name="refresh" /> {refreshingDashboard ? t(lang, "Refreshing…", "جارٍ التحديث…") : t(lang, "Refresh", "تحديث")}
                     </button>
                 </div>
