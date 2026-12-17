@@ -35,7 +35,6 @@ async function seedCoachData() {
                     user_id INT NOT NULL,
                     amount DECIMAL(10,2) NOT NULL CHECK (amount > 0),
                     type VARCHAR(30) NOT NULL CHECK (type IN ('earning', 'withdrawal', 'topup', 'booking_fee', 'booking_refund', 'membership_fee')),
-                    status VARCHAR(20) NOT NULL DEFAULT 'completed' CHECK (status IN ('completed', 'pending', 'rejected')),
                     description NVARCHAR(255) NULL,
                     created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
                     CONSTRAINT FK_WalletTx_User FOREIGN KEY (user_id) 
@@ -162,7 +161,6 @@ async function seedCoachData() {
 
         // 4. Tennis Courts
         const courtsRes = await pool.request()
-            .input('sport_id', sql.Int, tennisSportId)
             .query(`SELECT court_id, name FROM dbo.court WHERE sport_id = @sport_id ORDER BY court_id`);
         
         const court1Id = courtsRes.recordset[0]?.court_id || 4;
@@ -182,7 +180,6 @@ async function seedCoachData() {
         // Program 1: Tennis Beginner Course (Active)
         const prog1 = await pool.request()
             .input('coach_id', sql.Int, coachId)
-            .input('sport_id', sql.Int, tennisSportId)
             .input('title', sql.NVarChar(150), 'Tennis Beginner Course')
             .input('price', sql.Decimal(10,2), 150.00)
             .input('capacity', sql.Int, 10)
@@ -190,8 +187,8 @@ async function seedCoachData() {
             .input('end_date', sql.Date, '2026-12-31')
             .input('status', sql.VarChar(20), 'active')
             .query(`
-                INSERT INTO dbo.training_program (coach_id, sport_id, title, price, capacity, start_date, end_date, status)
-                VALUES (@coach_id, @sport_id, @title, @price, @capacity, @start_date, @end_date, @status);
+                INSERT INTO dbo.training_program (coach_id, title, price, capacity, start_date, end_date, status)
+                VALUES (@coach_id, @title, @price, @capacity, @start_date, @end_date, @status);
                 SELECT SCOPE_IDENTITY() AS program_id;
             `);
         const p1Id = prog1.recordset[0].program_id;
@@ -220,7 +217,6 @@ async function seedCoachData() {
         // Program 2: Advanced Tennis Workshop (Completed)
         const prog2 = await pool.request()
             .input('coach_id', sql.Int, coachId)
-            .input('sport_id', sql.Int, tennisSportId)
             .input('title', sql.NVarChar(150), 'Advanced Tennis Workshop')
             .input('price', sql.Decimal(10,2), 250.00)
             .input('capacity', sql.Int, 6)
@@ -228,8 +224,8 @@ async function seedCoachData() {
             .input('end_date', sql.Date, '2026-11-30')
             .input('status', sql.VarChar(20), 'completed')
             .query(`
-                INSERT INTO dbo.training_program (coach_id, sport_id, title, price, capacity, start_date, end_date, status)
-                VALUES (@coach_id, @sport_id, @title, @price, @capacity, @start_date, @end_date, @status);
+                INSERT INTO dbo.training_program (coach_id, title, price, capacity, start_date, end_date, status)
+                VALUES (@coach_id, @title, @price, @capacity, @start_date, @end_date, @status);
                 SELECT SCOPE_IDENTITY() AS program_id;
             `);
         const p2Id = prog2.recordset[0].program_id;
@@ -258,7 +254,6 @@ async function seedCoachData() {
         // Program 3: Kids Tennis Fundamentals (Upcoming)
         const prog3 = await pool.request()
             .input('coach_id', sql.Int, coachId)
-            .input('sport_id', sql.Int, tennisSportId)
             .input('title', sql.NVarChar(150), 'Kids Tennis Fundamentals')
             .input('price', sql.Decimal(10,2), 100.00)
             .input('capacity', sql.Int, 12)
@@ -266,8 +261,8 @@ async function seedCoachData() {
             .input('end_date', sql.Date, '2027-01-15')
             .input('status', sql.VarChar(20), 'upcoming')
             .query(`
-                INSERT INTO dbo.training_program (coach_id, sport_id, title, price, capacity, start_date, end_date, status)
-                VALUES (@coach_id, @sport_id, @title, @price, @capacity, @start_date, @end_date, @status);
+                INSERT INTO dbo.training_program (coach_id, title, price, capacity, start_date, end_date, status)
+                VALUES (@coach_id, @title, @price, @capacity, @start_date, @end_date, @status);
                 SELECT SCOPE_IDENTITY() AS program_id;
             `);
         const p3Id = prog3.recordset[0].program_id;
@@ -367,12 +362,12 @@ async function seedCoachData() {
         // 9. Seed Wallet Transactions & Balance
         console.log('7️⃣ Seeding Wallet Transactions & Balance...');
         const txs = [
-            { type: 'earning', amount: 1200.00, status: 'completed', desc: 'Tennis Beginner Course enrollments', daysAgo: 10 },
-            { type: 'earning', amount: 1500.00, status: 'completed', desc: 'Advanced Tennis Workshop enrollments', daysAgo: 30 },
-            { type: 'earning', amount: 300.00, status: 'completed', desc: 'Kids Tennis Fundamentals enrollments', daysAgo: 3 },
-            { type: 'withdrawal', amount: 500.00, status: 'completed', desc: 'Bank transfer withdrawal', daysAgo: 15 },
-            { type: 'withdrawal', amount: 1000.00, status: 'completed', desc: 'Bank transfer withdrawal', daysAgo: 25 },
-            { type: 'withdrawal', amount: 750.00, status: 'completed', desc: 'Bank transfer withdrawal', daysAgo: 40 },
+            { type: 'earning', amount: 1200.00, desc: 'Tennis Beginner Course enrollments', daysAgo: 10 },
+            { type: 'earning', amount: 1500.00, desc: 'Advanced Tennis Workshop enrollments', daysAgo: 30 },
+            { type: 'earning', amount: 300.00, desc: 'Kids Tennis Fundamentals enrollments', daysAgo: 3 },
+            { type: 'withdrawal', amount: 500.00, desc: 'Bank transfer withdrawal', daysAgo: 15 },
+            { type: 'withdrawal', amount: 1000.00, desc: 'Bank transfer withdrawal', daysAgo: 25 },
+            { type: 'withdrawal', amount: 750.00, desc: 'Bank transfer withdrawal', daysAgo: 40 },
         ];
 
         for (const tx of txs) {
@@ -380,11 +375,10 @@ async function seedCoachData() {
                 .input('user_id', sql.Int, coachId)
                 .input('amount', sql.Decimal(10,2), tx.amount)
                 .input('type', sql.VarChar(30), tx.type)
-                .input('status', sql.VarChar(20), tx.status)
                 .input('desc', sql.NVarChar(255), tx.desc)
                 .query(`
-                    INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description, created_at)
-                    VALUES (@user_id, @amount, @type, @status, @desc, DATEADD(day, -${tx.daysAgo}, SYSUTCDATETIME()));
+                    INSERT INTO dbo.wallet_transaction (user_id, amount, type, description, created_at)
+                    VALUES (@user_id, @amount, @type, @desc, DATEADD(day, -${tx.daysAgo}, SYSUTCDATETIME()));
                 `);
         }
 

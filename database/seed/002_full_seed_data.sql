@@ -157,14 +157,13 @@ SELECT @padel_id = sport_id FROM dbo.sport WHERE name = N'Padel';
 IF NOT EXISTS (SELECT 1 FROM dbo.[tournament] WHERE name = N'ClubHub Autumn Cup 2026')
 BEGIN
     INSERT INTO dbo.[tournament] (
-        sport_id, name, start_date, end_date, format, entry_fee, max_teams, prize, status
+        sport_id, name, start_date, end_date, entry_fee, max_teams, prize, status
     )
     VALUES (
         @football_id,
         N'ClubHub Autumn Cup 2026',
         DATEADD(day, 7, CAST(GETUTCDATE() AS DATE)),
         DATEADD(day, 21, CAST(GETUTCDATE() AS DATE)),
-        'Single Elimination',
         500.00,
         8,
         10000.00,
@@ -175,14 +174,13 @@ END
 IF NOT EXISTS (SELECT 1 FROM dbo.[tournament] WHERE name = N'Open Padel Masters')
 BEGIN
     INSERT INTO dbo.[tournament] (
-        sport_id, name, start_date, end_date, format, entry_fee, max_teams, prize, status
+        sport_id, name, start_date, end_date, entry_fee, max_teams, prize, status
     )
     VALUES (
         @padel_id,
         N'Open Padel Masters',
         DATEADD(day, 14, CAST(GETUTCDATE() AS DATE)),
         DATEADD(day, 28, CAST(GETUTCDATE() AS DATE)),
-        'Round Robin',
         300.00,
         6,
         6000.00,

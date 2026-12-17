@@ -20,17 +20,6 @@ import {
 
 const statuses = new Set(['upcoming', 'in_progress', 'completed', 'cancelled']);
 const matchStatuses = new Set(['scheduled', 'in_progress', 'completed', 'cancelled']);
-const formatsMap = {
-    single_elimination: 'Single Elimination',
-    'Single Elimination': 'Single Elimination',
-    double_elimination: 'Double Elimination',
-    'Double Elimination': 'Double Elimination',
-    round_robin: 'Round Robin',
-    'Round Robin': 'Round Robin',
-    league: 'League',
-    League: 'League',
-};
-
 const positiveId = value => /^\d+$/.test(String(value)) && Number(value) > 0;
 const validDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 const validTime = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(value);
@@ -76,8 +65,7 @@ export async function detail(req, res) {
 
 export async function createTournament(req, res) {
     const body = req.body || {};
-    const { sportId, name, startDate, endDate, format, entryFee = 0, maxTeams, teamSize = 5, prize = 0 } = body;
-    const normalizedFormat = formatsMap[format];
+    const { sportId, name, startDate, endDate, entryFee = 0, maxTeams, teamSize = 5, prize = 0 } = body;
 
     if (
         !positiveId(sportId) ||
@@ -87,7 +75,6 @@ export async function createTournament(req, res) {
         !validDate(startDate) ||
         !validDate(endDate) ||
         endDate < startDate ||
-        !normalizedFormat ||
         !Number.isFinite(Number(entryFee)) ||
         Number(entryFee) < 0 || Number(entryFee) > 99999999.99 ||
         !Number.isInteger(Number(maxTeams)) ||
@@ -99,7 +86,7 @@ export async function createTournament(req, res) {
     ) {
         return res.status(400).json({
             code: 'VALIDATION_ERROR',
-            message: 'Provide valid sportId, name, dates (endDate >= startDate), format (Single Elimination / Double Elimination / Round Robin / League), entryFee and prize between 0 and 99,999,999.99 EGP, and maxTeams >= 2.',
+            message: 'Provide valid sportId, name, dates (endDate >= startDate), entryFee and prize between 0 and 99,999,999.99 EGP, and maxTeams >= 2.',
         });
     }
 
@@ -110,7 +97,6 @@ export async function createTournament(req, res) {
             name: name.trim(),
             startDate,
             endDate,
-            format: normalizedFormat,
             entryFee: Number(entryFee),
             maxTeams: Number(maxTeams),
             teamSize: Number(teamSize),

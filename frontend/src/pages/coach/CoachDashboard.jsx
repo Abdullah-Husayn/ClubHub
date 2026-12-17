@@ -1196,7 +1196,7 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
         }
     };
 
-    const totalEarnings = (walletActivity || []).filter((item) => item.type === "earning" && item.status === "completed").reduce((sum, item) => sum + item.amount, 0);
+    const totalEarnings = (walletActivity || []).filter((item) => item.type === "earning").reduce((sum, item) => sum + item.amount, 0);
     const unreadCount = (notifications || []).filter((n) => !n.read).length;
     const isRtl = lang === "ar";
     const coachSport = profile.sport || user?.sport || "Tennis";

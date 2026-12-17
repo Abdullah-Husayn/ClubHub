@@ -23,8 +23,8 @@ BEGIN
         IF @amount > 0
         BEGIN
             UPDATE dbo.[user] SET wallet_balance = wallet_balance + @amount WHERE user_id = @coach_id;
-            INSERT INTO dbo.wallet_transaction(user_id, amount, type, status, description)
-            VALUES (@coach_id, @amount, 'booking_refund', 'completed', CONCAT(N'Refund: cancelled training session at ', @court_name));
+            INSERT INTO dbo.wallet_transaction(user_id, amount, type, description)
+            VALUES (@coach_id, @amount, 'booking_refund', CONCAT(N'Refund: cancelled training session at ', @court_name));
         END;
         INSERT INTO dbo.notification(message, type, sent_at)
         VALUES (CONCAT(N'Training session cancelled. ', FORMAT(@amount, 'N2'), N' EGP refunded to your wallet.'), 'wallet', SYSUTCDATETIME());

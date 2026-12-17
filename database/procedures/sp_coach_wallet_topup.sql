@@ -30,9 +30,9 @@ BEGIN
         SET @new_balance = @new_balance + @amount;
 
         INSERT INTO dbo.wallet_transaction
-            (user_id, amount, type, status, description)
+            (user_id, amount, type, description)
         VALUES
-            (@coach_id, @amount, 'topup', 'completed',
+            (@coach_id, @amount, 'topup',
              N'Coach wallet top-up');
         DECLARE @transaction_id INT = CONVERT(INT, SCOPE_IDENTITY());
 

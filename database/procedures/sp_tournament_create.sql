@@ -10,7 +10,6 @@ CREATE OR ALTER PROCEDURE dbo.sp_tournament_create
     @name          NVARCHAR(150),
     @start_date    DATE,
     @end_date      DATE,
-    @format        VARCHAR(50),
     @entry_fee     DECIMAL(10,2),
     @max_teams     INT,
     @prize         DECIMAL(10,2) = 0.00,
@@ -48,10 +47,10 @@ BEGIN
     END;
 
     INSERT INTO dbo.[tournament] (
-        sport_id, name, start_date, end_date, format, entry_fee, max_teams, team_size, prize, status
+        sport_id, name, start_date, end_date, entry_fee, max_teams, team_size, prize, status
     )
     VALUES (
-        @sport_id, @name, @start_date, @end_date, @format, @entry_fee, @max_teams, @team_size, @prize, @initial_status
+        @sport_id, @name, @start_date, @end_date, @entry_fee, @max_teams, @team_size, @prize, @initial_status
     );
 
     DECLARE @tournament_id INT = CONVERT(INT, SCOPE_IDENTITY());
@@ -63,7 +62,6 @@ BEGIN
         s.name AS sport_name,
         t.start_date,
         t.end_date,
-        t.format,
         t.entry_fee,
         t.max_teams,
         t.team_size,

@@ -16,12 +16,12 @@ BEGIN
     BEGIN ROLLBACK; THROW 51003, 'Insufficient wallet balance.', 1; END;
     UPDATE dbo.[user] SET wallet_balance = wallet_balance + CASE WHEN @action = 'add' THEN @amount ELSE -@amount END
     WHERE user_id = @admin_id;
-    INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description)
-    VALUES (@admin_id, @amount, CASE WHEN @action = 'add' THEN 'topup' ELSE 'withdrawal' END, 'completed',
+    INSERT INTO dbo.wallet_transaction (user_id, amount, type, description)
+    VALUES (@admin_id, @amount, CASE WHEN @action = 'add' THEN 'topup' ELSE 'withdrawal' END,
         COALESCE(NULLIF(@note, N''), CASE WHEN @action = 'add' THEN N'Admin wallet credit' ELSE N'Admin wallet debit' END));
     DECLARE @transaction_id INT = CONVERT(INT, SCOPE_IDENTITY());
     COMMIT;
-    SELECT wt.transaction_id, wt.user_id, wt.amount, wt.type, wt.status, wt.description, wt.created_at,
+    SELECT wt.transaction_id, wt.user_id, wt.amount, wt.type, wt.description, wt.created_at,
            u.wallet_balance
     FROM dbo.wallet_transaction wt
     JOIN dbo.[user] u ON u.user_id = wt.user_id
@@ -34,7 +34,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_admin_wallet_history
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT transaction_id, amount, type, status, description, created_at
+    SELECT transaction_id, amount, type, description, created_at
     FROM dbo.wallet_transaction
     WHERE user_id = @admin_id
     ORDER BY created_at DESC;
@@ -88,7 +88,7 @@ BEGIN
 
         COMMIT TRANSACTION;
 
-        SELECT wt.transaction_id, wt.user_id, wt.amount, wt.type, wt.status,
+        SELECT wt.transaction_id, wt.user_id, wt.amount, wt.type,
                wt.description, wt.created_at, u.wallet_balance
         FROM dbo.wallet_transaction wt
         JOIN dbo.[user] u ON u.user_id = wt.user_id

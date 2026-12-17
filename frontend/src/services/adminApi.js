@@ -451,7 +451,6 @@ export async function createTournament(payload) {
         sportId: Number(payload.sportId),
         startDate: payload.startDate,
         endDate: payload.endDate,
-        format: payload.format,
         entryFee: Number(payload.entryFee),
         maxTeams: Number(payload.maxTeams),
         teamSize: Number(payload.teamSize),

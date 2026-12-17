@@ -22,7 +22,7 @@ BEGIN
     BEGIN TRANSACTION;
     BEGIN TRY
         DECLARE @program_sport_id INT, @program_start DATE, @program_end DATE;
-        SELECT @program_sport_id = tp.sport_id, @program_start = tp.start_date,
+        SELECT @program_sport_id = co.sport_id, @program_start = tp.start_date,
                @program_end = tp.end_date
         FROM dbo.training_program tp WITH (UPDLOCK, HOLDLOCK)
         JOIN dbo.coach co ON co.user_id = tp.coach_id
@@ -104,9 +104,9 @@ BEGIN
         WHERE user_id = @coach_id;
 
         INSERT INTO dbo.wallet_transaction
-            (user_id, amount, type, status, description)
+            (user_id, amount, type, description)
         VALUES
-            (@coach_id, @amount, 'booking_fee', 'completed',
+            (@coach_id, @amount, 'booking_fee',
              CONCAT(N'Training session court booking: ', @court_name));
 
         DECLARE @message NVARCHAR(500) = CONCAT(N'Court session booked at ', @court_name,

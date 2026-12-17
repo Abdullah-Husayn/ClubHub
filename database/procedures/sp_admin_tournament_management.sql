@@ -6,7 +6,7 @@
 CREATE OR ALTER PROCEDURE dbo.sp_admin_get_tournament_data AS
 BEGIN
   SET NOCOUNT ON;
-  SELECT t.tournament_id,t.name,t.sport_id,s.name AS sport_name,t.start_date,t.end_date,t.format,
+  SELECT t.tournament_id,t.name,t.sport_id,s.name AS sport_name,t.start_date,t.end_date,
     t.entry_fee,t.max_teams,t.team_size,t.prize,t.winner_team_id,
     COALESCE(w.name,t.winner_team_name_snapshot) AS winner_team_name,t.prize_awarded,
     CASE WHEN t.status='cancelled' THEN 'cancelled'
@@ -18,7 +18,7 @@ BEGIN
   FROM dbo.tournament t JOIN dbo.sport s ON s.sport_id=t.sport_id
   LEFT JOIN dbo.team w ON w.team_id=t.winner_team_id
   LEFT JOIN dbo.team tm ON tm.tournament_id=t.tournament_id
-  GROUP BY t.tournament_id,t.name,t.sport_id,s.name,t.start_date,t.end_date,t.format,t.entry_fee,t.max_teams,t.team_size,t.prize,t.winner_team_id,w.name,t.winner_team_name_snapshot,t.prize_awarded,t.status
+  GROUP BY t.tournament_id,t.name,t.sport_id,s.name,t.start_date,t.end_date,t.entry_fee,t.max_teams,t.team_size,t.prize,t.winner_team_id,w.name,t.winner_team_name_snapshot,t.prize_awarded,t.status
   ORDER BY t.start_date DESC;
   SELECT tm.team_id,tm.name,tr.tournament_id,tr.name AS tournament_name,
     tr.sport_id,s.name AS sport_name,tm.head_member_id,
@@ -47,7 +47,7 @@ END;
 GO
 
 CREATE OR ALTER PROCEDURE dbo.sp_admin_save_tournament
-  @tournament_id int=NULL,@name nvarchar(150)=NULL,@sport_id int=NULL,@start_date date=NULL,@end_date date=NULL,@format varchar(50)=NULL,
+  @tournament_id int=NULL,@name nvarchar(150)=NULL,@sport_id int=NULL,@start_date date=NULL,@end_date date=NULL,
   @entry_fee decimal(10,2)=NULL,@max_teams int=NULL,@team_size int=NULL,@prize decimal(10,2)=NULL,@status varchar(20)=NULL,
   @winner_team_id int=NULL,@set_winner bit=0
 AS BEGIN SET NOCOUNT ON;
@@ -58,7 +58,7 @@ AS BEGIN SET NOCOUNT ON;
     THROW 51001,'Team size must be between 2 and 50 members.',1;
   IF @tournament_id IS NULL
   BEGIN
-    IF @name IS NULL OR @sport_id IS NULL OR @start_date IS NULL OR @end_date IS NULL OR @format IS NULL OR @entry_fee IS NULL OR @max_teams IS NULL OR @prize IS NULL
+    IF @name IS NULL OR @sport_id IS NULL OR @start_date IS NULL OR @end_date IS NULL OR @entry_fee IS NULL OR @max_teams IS NULL OR @prize IS NULL
       THROW 51001,'Complete all required tournament values.',1;
     IF @end_date<@start_date OR @max_teams<2 OR @entry_fee<0 OR @prize<0 THROW 51001,'Invalid tournament values.',1;
     DECLARE @today DATE = CAST(SYSDATETIME() AS date);
@@ -67,8 +67,8 @@ AS BEGIN SET NOCOUNT ON;
       WHEN @today <= @end_date THEN 'in_progress'
       ELSE 'completed'
     END);
-    INSERT dbo.tournament(sport_id,name,start_date,end_date,format,entry_fee,max_teams,team_size,prize,status,winner_team_id)
-      VALUES(@sport_id,@name,@start_date,@end_date,@format,@entry_fee,@max_teams,COALESCE(@team_size,5),@prize,@initial_status,@winner_team_id);
+    INSERT dbo.tournament(sport_id,name,start_date,end_date,entry_fee,max_teams,team_size,prize,status,winner_team_id)
+      VALUES(@sport_id,@name,@start_date,@end_date,@entry_fee,@max_teams,COALESCE(@team_size,5),@prize,@initial_status,@winner_team_id);
   END
   ELSE
   BEGIN
@@ -101,7 +101,7 @@ AS BEGIN SET NOCOUNT ON;
     )
       THROW 51022,'Team size cannot change after teams have been created for this tournament.',1;
     UPDATE dbo.tournament SET sport_id=COALESCE(@sport_id,sport_id),name=COALESCE(@name,name),
-      start_date=COALESCE(@start_date,start_date),end_date=COALESCE(@end_date,end_date),format=COALESCE(@format,format),
+      start_date=COALESCE(@start_date,start_date),end_date=COALESCE(@end_date,end_date),
       entry_fee=COALESCE(@entry_fee,entry_fee),max_teams=COALESCE(@max_teams,max_teams),team_size=COALESCE(@team_size,team_size),prize=COALESCE(@prize,prize),
       status=CASE
         WHEN @status IS NOT NULL THEN @status
@@ -131,8 +131,8 @@ AS BEGIN SET NOCOUNT ON;
       IF @tournament_prize>0
       BEGIN
         UPDATE dbo.[user] SET wallet_balance=wallet_balance+@tournament_prize WHERE user_id=@winner_leader_id;
-        INSERT dbo.wallet_transaction(user_id,amount,type,status,description)
-        VALUES(@winner_leader_id,@tournament_prize,'earning','completed',
+        INSERT dbo.wallet_transaction(user_id,amount,type,description)
+        VALUES(@winner_leader_id,@tournament_prize,'earning',
           CONCAT(N'Tournament prize for ',@tournament_name));
 
         INSERT dbo.notification(message,type)
@@ -213,8 +213,8 @@ BEGIN
     JOIN (SELECT leader_id,SUM(amount) AS total_amount FROM @refunds GROUP BY leader_id) refund_totals
       ON refund_totals.leader_id=u.user_id;
 
-    INSERT dbo.wallet_transaction(user_id,amount,type,status,description)
-    SELECT leader_id,amount,'earning','completed',
+    INSERT dbo.wallet_transaction(user_id,amount,type,description)
+    SELECT leader_id,amount,'earning',
       CONCAT(N'Tournament entry refund for ',team_name,N' (',@tournament_name,N')')
     FROM @refunds;
 

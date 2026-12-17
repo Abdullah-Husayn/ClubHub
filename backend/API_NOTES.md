@@ -11,7 +11,7 @@
 ## Tournaments & Matches
 - `GET /api/tournaments?status=upcoming|in_progress|completed|cancelled` — public; list tournaments with sport, winner, registered team count, and match count.
 - `GET /api/tournaments/:tournamentId` — public; get tournament details, its teams, and scheduled/completed matches.
-- `POST /api/tournaments` — admin; create a tournament (`sportId`, `name`, `startDate`, `endDate`, `format`, `entryFee`, `maxTeams`, `prize`).
+- `POST /api/tournaments` — admin; create a single-elimination tournament (`sportId`, `name`, `startDate`, `endDate`, `entryFee`, `maxTeams`, `prize`).
 - `PATCH /api/tournaments/:tournamentId/status` — admin; update tournament status (`upcoming`, `in_progress`, `completed`, `cancelled`) and optional `winnerTeamId`.
 - `POST /api/tournaments/:tournamentId/matches` — admin; schedule a tournament match on a sport-matching court and explicitly select an available, conflict-free, sport-matched referee (`{ "courtId", "team1Id", "team2Id", "round", "matchDate", "startTime", "endTime", "refereeId" }`).
 - `PATCH /api/tournaments/matches/:matchId` — admin; record a non-empty result together with either `winnerTeamId` or `isTie: true`, plus `status`.

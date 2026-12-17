@@ -243,7 +243,6 @@ BEGIN
     CREATE TABLE dbo.[training_program] (
         program_id INT IDENTITY(1,1) PRIMARY KEY,
         coach_id INT NOT NULL,
-        sport_id INT NOT NULL,
         title NVARCHAR(150) NOT NULL,
         price DECIMAL(10,2) NOT NULL CHECK (price >= 0),
         capacity INT NOT NULL CHECK (capacity > 0),
@@ -251,12 +250,20 @@ BEGIN
         end_date DATE NOT NULL,
         status VARCHAR(20) NOT NULL DEFAULT 'active'
             CHECK (status IN ('active', 'completed', 'cancelled')),
-        cancelled_at DATETIME2 NULL,
         CONSTRAINT FK_Program_Coach FOREIGN KEY (coach_id) 
             REFERENCES dbo.[coach](user_id),
-        CONSTRAINT FK_Program_Sport FOREIGN KEY (sport_id) 
-            REFERENCES dbo.sport(sport_id),
         CONSTRAINT CK_Program_Dates CHECK (end_date >= start_date)
+    );
+END
+GO
+
+IF OBJECT_ID('dbo.program_cancellation', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.program_cancellation (
+        program_id INT NOT NULL PRIMARY KEY,
+        cancelled_at DATETIME2 NOT NULL,
+        CONSTRAINT FK_ProgramCancellation_Program FOREIGN KEY (program_id)
+            REFERENCES dbo.training_program(program_id) ON DELETE CASCADE
     );
 END
 GO
@@ -360,7 +367,6 @@ BEGIN
         name NVARCHAR(150) NOT NULL,
         start_date DATE NOT NULL,
         end_date DATE NOT NULL,
-        format VARCHAR(50) NOT NULL,
         entry_fee DECIMAL(10,2) NOT NULL DEFAULT 0.00 CHECK (entry_fee >= 0),
         max_teams INT NOT NULL CHECK (max_teams >= 2),
         prize DECIMAL(10,2) NOT NULL DEFAULT 0.00 CHECK (prize >= 0),
@@ -916,9 +922,9 @@ BEGIN
         IF @final_price > 0
         BEGIN
             INSERT INTO dbo.wallet_transaction
-                (user_id, amount, type, status, description)
+            (user_id, amount, type, description)
             VALUES
-                (@member_id, @final_price, 'booking_refund', 'completed',
+            (@member_id, @final_price, 'booking_refund',
                  CONCAT(N'Booking #', @booking_id, N' cancellation refund'));
         END;
 

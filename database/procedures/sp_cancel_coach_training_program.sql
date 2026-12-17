@@ -21,15 +21,17 @@ BEGIN
         SET status = CASE WHEN CAST(CONCAT(session_date, ' ', CONVERT(VARCHAR(8), start_time, 108)) AS DATETIME2) > SYSDATETIME()
                           THEN 'cancelled' ELSE 'completed' END
         WHERE program_id = @program_id AND status = 'scheduled';
+        DECLARE @cancelled_at DATETIME2 = SYSUTCDATETIME();
+        INSERT dbo.program_cancellation(program_id, cancelled_at) VALUES(@program_id, @cancelled_at);
         UPDATE dbo.training_program
-        SET status = 'cancelled', cancelled_at = SYSUTCDATETIME()
+        SET status = 'cancelled'
         WHERE program_id = @program_id AND coach_id = @coach_id;
 
         IF @refund > 0
         BEGIN
             UPDATE dbo.[user] SET wallet_balance = wallet_balance + @refund WHERE user_id = @coach_id;
-            INSERT INTO dbo.wallet_transaction(user_id, amount, type, status, description)
-            VALUES (@coach_id, @refund, 'booking_refund', 'completed', N'Refund: cancelled future training sessions');
+            INSERT INTO dbo.wallet_transaction(user_id, amount, type, description)
+            VALUES (@coach_id, @refund, 'booking_refund', N'Refund: cancelled future training sessions');
         END;
         INSERT INTO dbo.notification(message, type, sent_at)
         VALUES (CONCAT(N'Training program cancelled. ', FORMAT(@refund, 'N2'), N' EGP refunded for remaining sessions.'), 'wallet', SYSUTCDATETIME());

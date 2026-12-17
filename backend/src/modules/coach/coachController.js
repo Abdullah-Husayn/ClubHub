@@ -101,7 +101,7 @@ export async function getCoachPrograms(req, res) {
 export async function createCoachProgram(req, res) {
     try {
         const coachId = req.user.userId || req.user.user_id;
-        const { title, price, capacity, startDate, endDate, sport } = req.body;
+        const { title, price, capacity, startDate, endDate } = req.body;
 
         if (!title || !startDate || !endDate) {
             return res.status(400).json({ success: false, code: 'INVALID_INPUT', message: 'Title, start date, and end date are required.' });

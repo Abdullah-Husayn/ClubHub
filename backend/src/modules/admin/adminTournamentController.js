@@ -33,7 +33,7 @@ export async function getTournamentWorkspace(req, res) {
 export async function saveTournament(req, res) {
     const tournamentId = req.params.tournamentId ? Number(req.params.tournamentId) : null;
     const body = req.body || {};
-    const { name, sportId, startDate, endDate, format, status } = body;
+    const { name, sportId, startDate, endDate, status } = body;
     const entryFee = numberOrNull(body.entryFee);
     const maxTeams = numberOrNull(body.maxTeams);
     const prize = numberOrNull(body.prize);
@@ -60,7 +60,7 @@ export async function saveTournament(req, res) {
         const tournament = await saveAdminTournament({
             tournamentId, name: typeof name === 'string' ? name.trim() : null,
             sportId: numberOrNull(sportId), startDate: startDate || null, endDate: endDate || null,
-            format: format || null, entryFee, maxTeams, teamSize, prize, status: status || null,
+            entryFee, maxTeams, teamSize, prize, status: status || null,
             winnerTeamId, setWinner: winnerProvided,
         });
         return res.status(tournamentId ? 200 : 201).json({ tournament });

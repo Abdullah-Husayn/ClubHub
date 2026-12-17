@@ -55,8 +55,8 @@ async function logWalletTransaction(pool, { userId, amount, type, description })
             .input('type', sql.VarChar(30), type)
             .input('description', sql.NVarChar(255), description)
             .query(`
-                INSERT INTO dbo.wallet_transaction (user_id, amount, type, status, description)
-                VALUES (@user_id, @amount, @type, 'completed', @description);
+                INSERT INTO dbo.wallet_transaction (user_id, amount, type, description)
+                VALUES (@user_id, @amount, @type, @description);
             `);
     } catch (err) {
         console.warn('Wallet transaction log warning:', err.message);
@@ -140,7 +140,8 @@ export async function getMemberDashboardFromDb(memberId) {
                     ORDER BY ts.session_date ASC, ts.start_time ASC) AS next_session
             FROM dbo.[training_program] tp
             JOIN dbo.[user] u ON tp.coach_id = u.user_id
-            JOIN dbo.sport s ON tp.sport_id = s.sport_id
+            JOIN dbo.coach c ON c.user_id = tp.coach_id
+            LEFT JOIN dbo.sport s ON c.sport_id = s.sport_id
             WHERE tp.status IN ('active', 'upcoming')
             ORDER BY tp.program_id DESC
         `),

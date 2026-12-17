@@ -153,6 +153,12 @@ async function setupDatabase() {
             .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of walletEnglishOnlyMigration) await pool.request().batch(batch);
 
+        for (const migrationFile of ['023_remove_tournament_format.sql', '024_normalize_training_program.sql', '025_remove_wallet_transaction_status.sql']) {
+            const migrationSql = fs.readFileSync(path.join(__dirname, '..', 'schema', migrationFile), 'utf8')
+                .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
+            for (const batch of migrationSql) await pool.request().batch(batch);
+        }
+
         const bookingRefundActivityMigration = fs.readFileSync(
             path.join(__dirname, '..', 'schema', '016_booking_refund_activity_backfill.sql'),
             'utf8',
