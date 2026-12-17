@@ -267,12 +267,6 @@ async function setupDatabase() {
             for (const batch of maintenanceUpdate) await pool.request().batch(batch);
         }
 
-        const courtAvailability = fs.readFileSync(
-            path.join(__dirname, '..', 'procedures', 'sp_get_courts.sql'),
-            'utf8',
-        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
-        for (const batch of courtAvailability) await pool.request().batch(batch);
-
         const sportProcedures = fs.readFileSync(path.join(__dirname, '..', 'procedures', 'sp_manage_sports.sql'), 'utf8')
             .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of sportProcedures) await pool.request().batch(batch);
