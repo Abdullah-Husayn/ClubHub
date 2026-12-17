@@ -10,7 +10,7 @@ IF OBJECT_ID('dbo.[team]', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.[team] (
         team_id INT IDENTITY(1,1) PRIMARY KEY,
-        tournament_id INT NOT NULL,
+        tournament_id INT NULL,
         name NVARCHAR(100) NOT NULL,
         head_member_id INT NOT NULL,
         amount_paid DECIMAL(10,2) NOT NULL DEFAULT 0.00 CONSTRAINT CK_Team_AmountPaid CHECK (amount_paid >= 0),
