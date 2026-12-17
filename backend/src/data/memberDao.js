@@ -118,9 +118,11 @@ export async function getMemberDashboardFromDb(memberId) {
                    CONVERT(VARCHAR(10), b.play_date, 23) AS play_date,
                    CONVERT(VARCHAR(5), b.start_time, 108) AS start_time,
                    CONVERT(VARCHAR(5), b.end_time, 108) AS end_time,
-                   b.duration, b.final_price, b.status,
-                   CONVERT(VARCHAR(19), b.booked_at, 126) AS created_at,
-                   bc.cancelled_at
+                   DATEDIFF(MINUTE, b.start_time, b.end_time) AS duration,
+                   b.final_price, b.status,
+                   CONVERT(VARCHAR(19), b.booked_at, 126) + 'Z' AS created_at,
+                   CASE WHEN bc.cancelled_at IS NULL THEN NULL
+                        ELSE CONVERT(VARCHAR(19), bc.cancelled_at, 126) + 'Z' END AS cancelled_at
             FROM dbo.[booking] b
             JOIN dbo.[court] c ON b.court_id = c.court_id
             JOIN dbo.sport s ON c.sport_id = s.sport_id
@@ -128,8 +130,9 @@ export async function getMemberDashboardFromDb(memberId) {
             WHERE b.member_id = @member_id
             ORDER BY b.play_date DESC, b.start_time DESC
         `),
-        pool.request().query(`
+        pool.request().input('member_id', sql.Int, memberId).query(`
             SELECT tp.program_id, tp.title, tp.price, tp.capacity,
+                   ISNULL(membership.discount_percentage, 0) AS discount_percentage,
                    CONVERT(VARCHAR(10), tp.start_date, 23) AS start_date,
                    tp.status, tp.coach_id, u.first_name + ' ' + u.last_name AS coach_name,
                    s.name AS sport_name,
@@ -142,11 +145,20 @@ export async function getMemberDashboardFromDb(memberId) {
             JOIN dbo.[user] u ON tp.coach_id = u.user_id
             JOIN dbo.coach c ON c.user_id = tp.coach_id
             LEFT JOIN dbo.sport s ON c.sport_id = s.sport_id
+            OUTER APPLY (
+                SELECT TOP 1 mp.discount_percentage
+                FROM dbo.member_membership mm
+                JOIN dbo.membership_plan mp ON mp.plan_id = mm.plan_id
+                WHERE mm.member_id = @member_id
+                  AND mm.status = 'active'
+                  AND CAST(GETUTCDATE() AS DATE) BETWEEN mm.start_date AND mm.end_date
+                ORDER BY mp.discount_percentage DESC
+            ) membership
             WHERE tp.status IN ('active', 'upcoming')
             ORDER BY tp.program_id DESC
         `),
         pool.request().input('member_id', sql.Int, memberId).query(`
-            SELECT program_id FROM dbo.[program_enrollment] WHERE member_id = @member_id
+            SELECT program_id, amount_paid FROM dbo.[program_enrollment] WHERE member_id = @member_id
         `),
         pool.request().input('member_id', sql.Int, memberId).query(`
             SELECT ts.program_id, ts.session_number,
@@ -159,7 +171,8 @@ export async function getMemberDashboardFromDb(memberId) {
             JOIN dbo.training_session ts ON ts.program_id = pe.program_id
             JOIN dbo.court c ON c.court_id = ts.court_id
             WHERE pe.member_id = @member_id AND ts.status = 'scheduled'
-              AND CAST(CONCAT(ts.session_date, ' ', CONVERT(VARCHAR(8), ts.start_time, 108)) AS DATETIME2) > SYSDATETIME()
+              AND CAST(CONCAT(ts.session_date, ' ', CONVERT(VARCHAR(8), ts.start_time, 108)) AS DATETIME2(0))
+                    > CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time')
             ORDER BY ts.session_date, ts.start_time
         `),
         pool.request().query(`
@@ -193,10 +206,27 @@ export async function getMemberDashboardFromDb(memberId) {
             ORDER BY created_at DESC, transaction_id DESC
         `),
         pool.request().input('user_id', sql.Int, memberId).query(`
-            SELECT n.notification_id, n.message, n.type, un.is_read,
-                   CONVERT(VARCHAR(19), n.sent_at, 126) AS sent_at
+            SELECT n.notification_id,
+                   CASE WHEN legacy_booking.booking_id IS NOT NULL
+                       THEN REPLACE(n.message, CONCAT(N'#', legacy_booking.booking_id), CONCAT(N'for ', legacy_booking.court_name))
+                       ELSE n.message
+                   END AS message,
+                   n.type, un.is_read,
+                   CONVERT(VARCHAR(19), n.sent_at, 126) + 'Z' AS sent_at
             FROM dbo.[user_notification] un
             JOIN dbo.[notification] n ON un.notification_id = n.notification_id
+            OUTER APPLY (
+                SELECT TOP (1) b.booking_id, c.name AS court_name
+                FROM dbo.[booking] b
+                JOIN dbo.[court] c ON c.court_id = b.court_id
+                WHERE n.type = 'booking'
+                  AND CHARINDEX(N'#', n.message) > 0
+                  AND b.booking_id = TRY_CONVERT(INT, SUBSTRING(
+                      n.message,
+                      CHARINDEX(N'#', n.message) + 1,
+                      CHARINDEX(N' ', n.message + N' ', CHARINDEX(N'#', n.message)) - CHARINDEX(N'#', n.message) - 1
+                  ))
+            ) legacy_booking
             WHERE un.user_id = @user_id
             ORDER BY n.sent_at DESC, n.notification_id DESC
         `),
@@ -258,6 +288,9 @@ export async function getMemberDashboardFromDb(memberId) {
     }));
 
     // 6. Training programs + enrollments + next session
+    const enrollmentPaidByProgram = new Map(
+        enrolledRes.recordset.map((r) => [r.program_id, parseFloat(r.amount_paid)]),
+    );
     const trainingPrograms = programsRes.recordset.map((p) => ({
         id: p.program_id,
         name: p.title,
@@ -265,7 +298,10 @@ export async function getMemberDashboardFromDb(memberId) {
         coachName: p.coach_name,
         sportName: p.sport_name,
         nextSession: p.next_session || null,
-        price: parseFloat(p.price),
+        price: Number((Number(p.price) * (1 - Number(p.discount_percentage || 0) / 100)).toFixed(2)),
+        basePrice: parseFloat(p.price),
+        discountPercent: parseFloat(p.discount_percentage || 0),
+        amountPaid: enrollmentPaidByProgram.get(p.program_id) ?? null,
         capacity: p.capacity,
         enrolled: p.enrolled_count || 0,
         sessions: enrolledSessionsRes.recordset
@@ -281,7 +317,6 @@ export async function getMemberDashboardFromDb(memberId) {
     }));
 
     const enrolledPrograms = enrolledRes.recordset.map((r) => r.program_id);
-
     // 7. Rateable coaches (accepted coaches) + member's submitted ratings
     const rateableCoaches = coachesRes.recordset.map((c) => ({
         id: c.coach_id,
@@ -408,7 +443,7 @@ export async function cancelMemberBookingInDb({ memberId, bookingId }) {
         await createMemberNotification(
             pool,
             memberId,
-            `Booking #${bookingId} cancelled. The amount paid was refunded to your wallet.`,
+            `Your booking at ${result.court_name || 'the court'} was cancelled. The amount paid was refunded to your wallet.`,
             'booking',
         );
     }

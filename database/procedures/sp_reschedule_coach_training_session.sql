@@ -10,6 +10,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    DECLARE @now DATETIME2(0) = CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time');
     BEGIN TRANSACTION;
     BEGIN TRY
         DECLARE @sport_id INT, @program_start DATE, @program_end DATE;
@@ -24,7 +25,7 @@ BEGIN
         IF NOT EXISTS (
             SELECT 1 FROM dbo.training_session WITH (UPDLOCK, HOLDLOCK)
             WHERE program_id = @program_id AND session_number = @session_number
-              AND status = 'scheduled' AND session_date >= CAST(SYSDATETIME() AS DATE)
+              AND status = 'scheduled' AND session_date >= CAST(@now AS DATE)
         ) THROW 51011, 'SESSION_NOT_RESCHEDULABLE', 1;
         SELECT @amount_paid = amount_paid FROM dbo.training_session
         WHERE program_id = @program_id AND session_number = @session_number;
@@ -34,8 +35,8 @@ BEGIN
            OR DATEPART(MINUTE, TRY_CONVERT(TIME, @start_time)) <> 0
            OR DATEPART(HOUR, TRY_CONVERT(TIME, @start_time)) + @duration_hours > 24
             THROW 51009, 'INVALID_SESSION_TIME', 1;
-        IF @session_date < CAST(SYSDATETIME() AS DATE)
-           OR (@session_date = CAST(SYSDATETIME() AS DATE) AND TRY_CONVERT(TIME, @start_time) <= CAST(SYSDATETIME() AS TIME))
+        IF @session_date < CAST(@now AS DATE)
+           OR (@session_date = CAST(@now AS DATE) AND TRY_CONVERT(TIME, @start_time) <= CAST(@now AS TIME(0)))
            OR @session_date < @program_start OR @session_date > @program_end
             THROW 51009, 'INVALID_SESSION_TIME', 1;
 

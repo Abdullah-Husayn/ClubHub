@@ -18,7 +18,7 @@ if (fs.existsSync(backendEnvPath)) {
     dotenv.config();
 }
 
-const targetDb = process.env.DB_NAME || 'db81110';
+const targetDb = process.env.DB_NAME || 'clubhub';
 const isRemote = process.env.DB_HOST && 
                  !process.env.DB_HOST.includes('localhost') && 
                  !process.env.DB_HOST.includes('127.0.0.1');
@@ -153,7 +153,7 @@ async function setupDatabase() {
             .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of walletEnglishOnlyMigration) await pool.request().batch(batch);
 
-        for (const migrationFile of ['023_remove_tournament_format.sql', '024_normalize_training_program.sql', '025_remove_wallet_transaction_status.sql']) {
+        for (const migrationFile of ['023_remove_tournament_format.sql', '024_normalize_training_program.sql', '025_remove_wallet_transaction_status.sql', '026_temporal_precision_seconds.sql', '027_maintenance_cairo_wall_time.sql', '028_remove_session_attendance_rating.sql', '029_unique_program_name_per_coach.sql', '030_remove_booking_duration.sql', '031_coach_availability_attendance.sql']) {
             const migrationSql = fs.readFileSync(path.join(__dirname, '..', 'schema', migrationFile), 'utf8')
                 .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
             for (const batch of migrationSql) await pool.request().batch(batch);
@@ -261,17 +261,11 @@ async function setupDatabase() {
         ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
         for (const batch of teamProcedures) await pool.request().batch(batch);
 
-        for (const sqlFile of ['sp_schedule_maintenance.sql', 'sp_update_court_maintenance.sql', 'sp_manage_active_court_maintenance.sql', 'sp_sync_court_maintenance_status.sql']) {
+        for (const sqlFile of ['sp_schedule_maintenance.sql', 'sp_update_court_maintenance.sql', 'sp_manage_active_court_maintenance.sql', 'sp_sync_court_maintenance_status.sql', 'sp_get_courts.sql']) {
             const maintenanceUpdate = fs.readFileSync(path.join(__dirname, '..', 'procedures', sqlFile), 'utf8')
                 .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
             for (const batch of maintenanceUpdate) await pool.request().batch(batch);
         }
-
-        const courtAvailability = fs.readFileSync(
-            path.join(__dirname, '..', 'procedures', 'sp_get_courts.sql'),
-            'utf8',
-        ).split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);
-        for (const batch of courtAvailability) await pool.request().batch(batch);
 
         const sportProcedures = fs.readFileSync(path.join(__dirname, '..', 'procedures', 'sp_manage_sports.sql'), 'utf8')
             .split(/^\s*GO\s*$/gim).map((batch) => batch.trim()).filter(Boolean);

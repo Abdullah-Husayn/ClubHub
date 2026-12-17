@@ -118,6 +118,13 @@ export async function createCoachProgram(req, res) {
 
         res.status(201).json({ success: true, program: newProg });
     } catch (err) {
+        if (err.code === 'PROGRAM_NAME_EXISTS') {
+            return res.status(409).json({
+                success: false,
+                code: err.code,
+                message: 'You already have a program with this name.',
+            });
+        }
         console.error('createCoachProgram error:', err);
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
     }
@@ -146,7 +153,7 @@ export async function addCoachSession(req, res) {
     } catch (err) {
         console.error('addCoachSession error:', err);
         const sqlCodes = { 51001: 'PROGRAM_NOT_FOUND', 51002: 'COURT_NOT_FOUND', 51003: 'COURT_NOT_AVAILABLE', 51004: 'COURT_UNDER_MAINTENANCE', 51005: 'COURT_ALREADY_BOOKED', 51006: 'COURT_SESSION_OVERLAP', 51007: 'COURT_MATCH_OVERLAP', 51008: 'INSUFFICIENT_WALLET_BALANCE', 51009: 'INVALID_SESSION_TIME', 51010: 'COURT_NOT_AVAILABLE_FOR_COACH' };
-        const code = err.code || sqlCodes[err.number];
+        const code = sqlCodes[err.number] || err.code;
         if (code === 'INSUFFICIENT_WALLET_BALANCE') return res.status(402).json({ success: false, code, message: 'Your wallet does not have enough funds to book this session.' });
         if (code === 'PROGRAM_NOT_FOUND') return res.status(404).json({ success: false, code, message: 'Training program was not found.' });
         if (code && code !== 'SERVER_ERROR') {
@@ -177,7 +184,7 @@ export async function updateCoachSession(req, res) {
     } catch (err) {
         console.error('updateCoachSession error:', err);
         const codes = { 51001: 'PROGRAM_NOT_FOUND', 51002: 'COURT_NOT_FOUND', 51003: 'COURT_NOT_AVAILABLE', 51004: 'COURT_UNDER_MAINTENANCE', 51005: 'COURT_ALREADY_BOOKED', 51006: 'COURT_SESSION_OVERLAP', 51007: 'COURT_MATCH_OVERLAP', 51008: 'INSUFFICIENT_WALLET_BALANCE', 51009: 'INVALID_SESSION_TIME', 51010: 'COURT_NOT_AVAILABLE_FOR_COACH', 51011: 'SESSION_NOT_RESCHEDULABLE' };
-        const code = err.code || codes[err.number];
+        const code = codes[err.number] || err.code;
         if (code === 'INSUFFICIENT_WALLET_BALANCE') return res.status(402).json({ success: false, code, message: 'Your wallet does not have enough funds to extend this session.' });
         if (code && code !== 'SERVER_ERROR') {
             return res.status(409).json({ success: false, code, message: err.message || 'This session cannot be moved to that court and time.' });

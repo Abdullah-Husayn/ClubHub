@@ -1,7 +1,7 @@
 -- ============================================================================
 -- Script: init_full_db.sql
--- Description: Master script to initialize the COMPLETE ClubHub database schema,
---              all stored procedures, and full seed data.
+-- Description: Master script to initialize the ClubHub database schema and
+--              stored procedures. Demo data is loaded separately from database/seed/.
 -- Database: Microsoft SQL Server 2022/2025 (T-SQL)
 -- Course: Introduction to Database Systems - Cairo University
 -- ============================================================================
@@ -33,7 +33,7 @@ BEGIN
         phone VARCHAR(25) NULL,
         wallet_balance DECIMAL(10,2) NOT NULL DEFAULT 0.00,
         user_type VARCHAR(10) NOT NULL CHECK (user_type IN ('admin', 'coach', 'member')),
-        created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+        created_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME()
     );
 END
 GO
@@ -61,9 +61,12 @@ BEGIN
         user_id INT PRIMARY KEY,
         bio NVARCHAR(MAX) NULL,
         sport_id INT NULL,
+        availability_days NVARCHAR(200) NULL DEFAULT N'Sunday,Monday,Tuesday,Wednesday,Thursday',
+        availability_start_time VARCHAR(10) NULL DEFAULT '09:00',
+        availability_end_time VARCHAR(10) NULL DEFAULT '17:00',
         is_accepted BIT NOT NULL DEFAULT 0,
         accepted_by_admin_id INT NULL,
-        accepted_at DATETIME2 NULL,
+        accepted_at DATETIME2(0) NULL,
         CONSTRAINT FK_Coach_User FOREIGN KEY (user_id) 
             REFERENCES dbo.[user](user_id) ON DELETE CASCADE,
         CONSTRAINT FK_Coach_Sport FOREIGN KEY (sport_id) 
@@ -125,12 +128,12 @@ BEGIN
         maintenance_id INT IDENTITY(1,1) PRIMARY KEY,
         court_id INT NOT NULL,
         admin_id INT NOT NULL,
-        start_date DATETIME2 NOT NULL,
-        end_date DATETIME2 NOT NULL,
+        start_date DATETIME2(0) NOT NULL,
+        end_date DATETIME2(0) NOT NULL,
         reason NVARCHAR(255) NOT NULL,
         status VARCHAR(20) NOT NULL DEFAULT 'scheduled'
             CHECK (status IN ('scheduled', 'in_progress', 'completed', 'cancelled')),
-        scheduled_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        scheduled_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT FK_Maintenance_Court FOREIGN KEY (court_id) 
             REFERENCES dbo.[court](court_id) ON DELETE CASCADE,
         CONSTRAINT FK_Maintenance_Admin FOREIGN KEY (admin_id) 
@@ -182,15 +185,14 @@ BEGIN
         member_id INT NOT NULL,
         court_id INT NOT NULL,
         play_date DATE NOT NULL,
-        start_time TIME NOT NULL,
-        duration INT NOT NULL CHECK (duration > 0),
-        end_time TIME NOT NULL,
+        start_time TIME(0) NOT NULL,
+        end_time TIME(0) NOT NULL,
         base_price DECIMAL(10,2) NOT NULL CHECK (base_price >= 0),
         discount_applied DECIMAL(10,2) NOT NULL DEFAULT 0.00 CHECK (discount_applied >= 0),
         final_price DECIMAL(10,2) NOT NULL CHECK (final_price >= 0),
         status VARCHAR(20) NOT NULL DEFAULT 'confirmed'
             CHECK (status IN ('confirmed', 'cancelled', 'completed')),
-        booked_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        booked_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT FK_Booking_Member FOREIGN KEY (member_id) 
             REFERENCES dbo.[member](user_id),
         CONSTRAINT FK_Booking_Court FOREIGN KEY (court_id) 
@@ -203,7 +205,7 @@ IF OBJECT_ID('dbo.booking_cancellation', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.booking_cancellation (
         booking_id INT NOT NULL PRIMARY KEY,
-        cancelled_at DATETIME2 NOT NULL,
+        cancelled_at DATETIME2(0) NOT NULL,
         CONSTRAINT FK_BookingCancellation_Booking FOREIGN KEY (booking_id)
             REFERENCES dbo.[booking](booking_id) ON DELETE CASCADE
     );
@@ -249,9 +251,10 @@ BEGIN
         start_date DATE NOT NULL,
         end_date DATE NOT NULL,
         status VARCHAR(20) NOT NULL DEFAULT 'active'
-            CHECK (status IN ('active', 'completed', 'cancelled')),
+            CHECK (status IN ('active', 'completed', 'cancelled', 'upcoming', 'pending')),
         CONSTRAINT FK_Program_Coach FOREIGN KEY (coach_id) 
             REFERENCES dbo.[coach](user_id),
+        CONSTRAINT UQ_TrainingProgram_Coach_Title UNIQUE (coach_id, title),
         CONSTRAINT CK_Program_Dates CHECK (end_date >= start_date)
     );
 END
@@ -261,7 +264,7 @@ IF OBJECT_ID('dbo.program_cancellation', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.program_cancellation (
         program_id INT NOT NULL PRIMARY KEY,
-        cancelled_at DATETIME2 NOT NULL,
+        cancelled_at DATETIME2(0) NOT NULL,
         CONSTRAINT FK_ProgramCancellation_Program FOREIGN KEY (program_id)
             REFERENCES dbo.training_program(program_id) ON DELETE CASCADE
     );
@@ -276,8 +279,8 @@ BEGIN
         session_number INT NOT NULL,
         court_id INT NOT NULL,
         session_date DATE NOT NULL,
-        start_time TIME NOT NULL,
-        end_time TIME NOT NULL,
+        start_time TIME(0) NOT NULL,
+        end_time TIME(0) NOT NULL,
         status VARCHAR(20) NOT NULL DEFAULT 'scheduled'
             CHECK (status IN ('scheduled', 'completed', 'cancelled', 'rescheduled')),
         CONSTRAINT PK_TrainingSession PRIMARY KEY (program_id, session_number),
@@ -289,6 +292,23 @@ BEGIN
 END
 GO
 
+-- Session attendance depends on the training_session table.
+IF OBJECT_ID('dbo.[session_attendance]', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.[session_attendance] (
+        program_id INT NOT NULL,
+        session_number INT NOT NULL,
+        member_id INT NOT NULL,
+        present BIT NOT NULL,
+        confirmed_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
+        CONSTRAINT PK_SessionAttendance PRIMARY KEY (program_id, session_number, member_id),
+        CONSTRAINT FK_Att_Session FOREIGN KEY (program_id, session_number)
+            REFERENCES dbo.[training_session](program_id, session_number) ON DELETE CASCADE,
+        CONSTRAINT FK_Att_Member FOREIGN KEY (member_id) REFERENCES dbo.[member](user_id)
+    );
+END
+GO
+
 -- 14. [program_enrollment] (Relationship: Enroll In)
 IF OBJECT_ID('dbo.[program_enrollment]', 'U') IS NULL
 BEGIN
@@ -296,7 +316,7 @@ BEGIN
         enrollment_id INT IDENTITY(1,1) PRIMARY KEY,
         program_id INT NOT NULL,
         member_id INT NOT NULL,
-        enrollment_date DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        enrollment_date DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
         amount_paid DECIMAL(10,2) NOT NULL CHECK (amount_paid >= 0),
         CONSTRAINT FK_Enrollment_Program FOREIGN KEY (program_id) 
             REFERENCES dbo.[training_program](program_id) ON DELETE CASCADE,
@@ -315,7 +335,7 @@ BEGIN
         coach_id INT NOT NULL,
         score INT NOT NULL CHECK (score >= 1 AND score <= 5),
         comment NVARCHAR(500) NULL,
-        created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        created_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT PK_coach_rating PRIMARY KEY (member_id, coach_id),
         CONSTRAINT FK_Rating_Member FOREIGN KEY (member_id) 
             REFERENCES dbo.[member](user_id),
@@ -334,8 +354,8 @@ BEGIN
         name NVARCHAR(100) NOT NULL,
         head_member_id INT NOT NULL,
         amount_paid DECIMAL(10,2) NOT NULL DEFAULT 0.00 CONSTRAINT CK_Team_AmountPaid CHECK (amount_paid >= 0),
-        created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-        registered_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        created_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
+        registered_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT UQ_Team_Tournament_Name UNIQUE (tournament_id, name),
         CONSTRAINT FK_Team_HeadMember FOREIGN KEY (head_member_id) REFERENCES dbo.[member](user_id)
     );
@@ -348,7 +368,7 @@ BEGIN
     CREATE TABLE dbo.[team_member] (
         team_id INT NOT NULL,
         member_id INT NOT NULL,
-        joined_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        joined_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT PK_TeamMember PRIMARY KEY (team_id, member_id),
         CONSTRAINT FK_TM_Team FOREIGN KEY (team_id) 
             REFERENCES dbo.[team](team_id) ON DELETE CASCADE,
@@ -398,8 +418,8 @@ BEGIN
         winner_team_id INT NULL,
         round NVARCHAR(50) NOT NULL,
         match_date DATE NOT NULL,
-        start_time TIME NOT NULL,
-        end_time TIME NOT NULL,
+        start_time TIME(0) NOT NULL,
+        end_time TIME(0) NOT NULL,
         result NVARCHAR(100) NULL,
         status VARCHAR(20) NOT NULL DEFAULT 'scheduled'
             CHECK (status IN ('scheduled', 'in_progress', 'completed', 'cancelled')),
@@ -426,7 +446,7 @@ BEGIN
         notification_id INT IDENTITY(1,1) PRIMARY KEY,
         message NVARCHAR(500) NOT NULL,
         type VARCHAR(50) NOT NULL,
-        sent_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+        sent_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME()
     );
 END
 GO
@@ -438,7 +458,7 @@ BEGIN
         notification_id INT NOT NULL,
         user_id INT NOT NULL,
         is_read BIT NOT NULL DEFAULT 0,
-        read_at DATETIME2 NULL,
+        read_at DATETIME2(0) NULL,
         CONSTRAINT PK_UserNotification PRIMARY KEY (notification_id, user_id),
         CONSTRAINT FK_UN_Notification FOREIGN KEY (notification_id) 
             REFERENCES dbo.[notification](notification_id) ON DELETE CASCADE,
@@ -749,12 +769,13 @@ CREATE OR ALTER PROCEDURE dbo.sp_book_court
     @member_id       INT,
     @court_id        INT,
     @play_date       DATE,
-    @start_time      TIME,
+    @start_time      TIME(0),
     @duration        INT = 60
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    DECLARE @now DATETIME2(0) = CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time');
 
     BEGIN TRANSACTION;
     BEGIN TRY
@@ -771,21 +792,21 @@ BEGIN
         IF @court_status <> 'available' THROW 51003, 'COURT_NOT_AVAILABLE', 1;
         IF @duration <= 0 OR @duration > 1440
             THROW 51008, 'INVALID_BOOKING_DURATION', 1;
-        IF @play_date < CAST(SYSDATETIME() AS DATE)
-           OR (@play_date = CAST(SYSDATETIME() AS DATE) AND @start_time <= CAST(SYSDATETIME() AS TIME))
+        IF @play_date < CAST(@now AS DATE)
+           OR (@play_date = CAST(@now AS DATE) AND @start_time <= CAST(@now AS TIME(0)))
             THROW 51009, 'CANNOT_BOOK_PAST_SLOT', 1;
 
-        DECLARE @start_minutes INT = DATEDIFF(MINUTE, CAST('00:00' AS TIME), @start_time);
+        DECLARE @start_minutes INT = DATEDIFF(MINUTE, CAST('00:00' AS TIME(0)), @start_time);
         IF @start_minutes + @duration > 1440
             THROW 51010, 'INVALID_BOOKING_DURATION', 1;
 
-        DECLARE @end_time TIME = CASE
-            WHEN @start_minutes + @duration >= 1440 THEN CAST('23:59:59' AS TIME)
-            ELSE CAST(DATEADD(MINUTE, @duration, CAST(@start_time AS DATETIME2)) AS TIME)
+        DECLARE @end_time TIME(0) = CASE
+            WHEN @start_minutes + @duration >= 1440 THEN CAST('23:59:59' AS TIME(0))
+            ELSE CAST(DATEADD(MINUTE, @duration, CAST(@start_time AS DATETIME2(0))) AS TIME(0))
         END;
-        DECLARE @start_datetime DATETIME2 = CAST(CONCAT(@play_date, ' ', CONVERT(VARCHAR(8), @start_time, 108)) AS DATETIME2);
-        DECLARE @end_datetime DATETIME2 = CASE
-            WHEN @start_minutes + @duration >= 1440 THEN DATEADD(SECOND, -1, DATEADD(DAY, 1, CAST(@play_date AS DATETIME2)))
+        DECLARE @start_datetime DATETIME2(0) = CAST(CONCAT(@play_date, ' ', CONVERT(VARCHAR(8), @start_time, 108)) AS DATETIME2(0));
+        DECLARE @end_datetime DATETIME2(0) = CASE
+            WHEN @start_minutes + @duration >= 1440 THEN DATEADD(SECOND, -1, DATEADD(DAY, 1, CAST(@play_date AS DATETIME2(0))))
             ELSE DATEADD(MINUTE, @duration, @start_datetime)
         END;
 
@@ -838,18 +859,19 @@ BEGIN
         WHERE user_id = @member_id;
 
         INSERT INTO dbo.[booking] (
-            member_id, court_id, play_date, start_time, duration, end_time,
+            member_id, court_id, play_date, start_time, end_time,
             base_price, discount_applied, final_price, status, booked_at
         )
         VALUES (
-            @member_id, @court_id, @play_date, @start_time, @duration, @end_time,
+            @member_id, @court_id, @play_date, @start_time, @end_time,
             @base_price, @discount_applied, @final_price, 'confirmed', SYSUTCDATETIME()
         );
 
         DECLARE @new_booking_id INT = SCOPE_IDENTITY();
         COMMIT TRANSACTION;
 
-        SELECT b.booking_id, b.play_date, b.start_time, b.duration, b.end_time,
+        SELECT b.booking_id, b.play_date, b.start_time,
+               DATEDIFF(MINUTE, b.start_time, b.end_time) AS duration, b.end_time,
                c.name AS court_name, s.name AS sport_name,
                b.base_price, b.discount_applied, b.final_price, b.status,
                u.wallet_balance AS new_wallet_balance
@@ -904,7 +926,7 @@ BEGIN
 
     BEGIN TRANSACTION;
     BEGIN TRY
-        DECLARE @cancelled_at DATETIME2 = SYSUTCDATETIME();
+        DECLARE @cancelled_at DATETIME2(0) = SYSUTCDATETIME();
 
         UPDATE dbo.[booking]
         SET status = 'cancelled'
@@ -1063,6 +1085,10 @@ BEGIN
     DECLARE @capacity INT;
     DECLARE @status VARCHAR(20);
     DECLARE @coach_id INT;
+    DECLARE @discount_percentage DECIMAL(5,2) = 0.00;
+    DECLARE @discount_applied DECIMAL(10,2) = 0.00;
+    DECLARE @amount_paid DECIMAL(10,2);
+    DECLARE @enrollment_date DATE = CAST(SYSUTCDATETIME() AS DATE);
 
     SELECT 
         @program_price = price,
@@ -1100,27 +1126,38 @@ BEGIN
         THROW 54005, 'PROGRAM_CAPACITY_FULL', 1;
     END
 
+    SELECT TOP 1 @discount_percentage = p.discount_percentage
+    FROM dbo.[member_membership] mm
+    JOIN dbo.[membership_plan] p ON mm.plan_id = p.plan_id
+    WHERE mm.member_id = @member_id
+      AND mm.status = 'active'
+      AND @enrollment_date BETWEEN mm.start_date AND mm.end_date
+    ORDER BY p.discount_percentage DESC;
+
+    SET @discount_applied = ROUND(@program_price * (@discount_percentage / 100.0), 2);
+    SET @amount_paid = @program_price - @discount_applied;
+
     DECLARE @member_wallet DECIMAL(10,2);
     SELECT @member_wallet = wallet_balance FROM dbo.[user] WITH (UPDLOCK, HOLDLOCK) WHERE user_id = @member_id;
 
-    IF @member_wallet < @program_price
+    IF @member_wallet < @amount_paid
     BEGIN
         THROW 54006, 'INSUFFICIENT_WALLET_BALANCE', 1;
     END
 
         UPDATE dbo.[user]
-        SET wallet_balance = wallet_balance - @program_price
+        SET wallet_balance = wallet_balance - @amount_paid
         WHERE user_id = @member_id;
 
         UPDATE dbo.[user]
-        SET wallet_balance = wallet_balance + @program_price
+        SET wallet_balance = wallet_balance + @amount_paid
         WHERE user_id = @coach_id;
 
         INSERT INTO dbo.[program_enrollment] (
             program_id, member_id, enrollment_date, amount_paid
         )
         VALUES (
-            @program_id, @member_id, SYSUTCDATETIME(), @program_price
+            @program_id, @member_id, SYSUTCDATETIME(), @amount_paid
         );
 
         DECLARE @new_enrollment_id INT = SCOPE_IDENTITY();
@@ -1146,13 +1183,14 @@ GO
 CREATE OR ALTER PROCEDURE dbo.sp_schedule_maintenance
     @court_id    INT,
     @admin_id    INT,
-    @start_date  DATETIME2,
-    @end_date    DATETIME2,
+    @start_date  DATETIME2(0),
+    @end_date    DATETIME2(0),
     @reason      NVARCHAR(255)
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    DECLARE @now DATETIME2(0) = CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time');
 
     IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @admin_id)
     BEGIN
@@ -1164,7 +1202,7 @@ BEGIN
         THROW 55002, 'COURT_NOT_FOUND', 1;
     END
 
-    IF @start_date <= SYSUTCDATETIME() OR @end_date <= @start_date
+    IF @start_date <= @now OR @end_date <= @start_date
     BEGIN
         THROW 55003, 'INVALID_MAINTENANCE_DATES', 1;
     END
@@ -1193,8 +1231,8 @@ BEGIN
             FROM dbo.[match] WITH (UPDLOCK, HOLDLOCK)
             WHERE court_id = @court_id
               AND status IN ('scheduled', 'in_progress')
-              AND CAST(CONCAT(match_date, ' ', CONVERT(VARCHAR(8), end_time, 108)) AS DATETIME2) > @start_date
-              AND CAST(CONCAT(match_date, ' ', CONVERT(VARCHAR(8), start_time, 108)) AS DATETIME2) < @end_date
+              AND CAST(CONCAT(match_date, ' ', CONVERT(VARCHAR(8), end_time, 108)) AS DATETIME2(0)) > @start_date
+              AND CAST(CONCAT(match_date, ' ', CONVERT(VARCHAR(8), start_time, 108)) AS DATETIME2(0)) < @end_date
         )
             THROW 55005, 'MAINTENANCE_CONFLICTS_MATCH', 1;
 
@@ -1230,8 +1268,8 @@ BEGIN
         WHERE b.court_id = @court_id
           AND b.status = 'confirmed'
           AND NOT (
-              CAST(CONCAT(b.play_date, ' ', b.end_time) AS DATETIME2) <= @start_date
-              OR CAST(CONCAT(b.play_date, ' ', b.start_time) AS DATETIME2) >= @end_date
+              CAST(CONCAT(b.play_date, ' ', b.end_time) AS DATETIME2(0)) <= @start_date
+              OR CAST(CONCAT(b.play_date, ' ', b.start_time) AS DATETIME2(0)) >= @end_date
           );
     END TRY
     BEGIN CATCH
@@ -1273,116 +1311,3 @@ END;
 GO
 
 -- ============================================================================
--- PART 3: SEED DATA
--- ============================================================================
-
--- Sports
-MERGE INTO dbo.sport AS target
-USING (VALUES 
-    (N'Football'), (N'Basketball'), (N'Tennis'), (N'Padel'),
-    (N'Volleyball'), (N'Badminton'), (N'Squash'), (N'Futsal')
-) AS source (name)
-ON target.name = source.name
-WHEN NOT MATCHED THEN INSERT (name) VALUES (source.name);
-GO
-
--- Membership Plans
-MERGE INTO dbo.[membership_plan] AS target
-USING (VALUES 
-    (N'Bronze Plan (Monthly)', 300.00, 1, 10.00),
-    (N'Silver Plan (Quarterly)', 750.00, 3, 15.00),
-    (N'Gold Plan (Semi-Annual)', 1350.00, 6, 25.00),
-    (N'Platinum VIP (Annual)', 2400.00, 12, 35.00)
-) AS source (name, price, duration_months, discount_percentage)
-ON target.name = source.name
-WHEN NOT MATCHED THEN
-    INSERT (name, price, duration_months, discount_percentage)
-    VALUES (source.name, source.price, source.duration_months, source.discount_percentage);
-GO
-
--- Courts (22 courts)
-DECLARE @football_id INT, @basketball_id INT, @tennis_id INT, @padel_id INT,
-        @volleyball_id INT, @badminton_id INT, @squash_id INT, @futsal_id INT;
-
-SELECT @football_id = sport_id FROM dbo.sport WHERE name = N'Football';
-SELECT @basketball_id = sport_id FROM dbo.sport WHERE name = N'Basketball';
-SELECT @tennis_id = sport_id FROM dbo.sport WHERE name = N'Tennis';
-SELECT @padel_id = sport_id FROM dbo.sport WHERE name = N'Padel';
-SELECT @volleyball_id = sport_id FROM dbo.sport WHERE name = N'Volleyball';
-SELECT @badminton_id = sport_id FROM dbo.sport WHERE name = N'Badminton';
-SELECT @squash_id = sport_id FROM dbo.sport WHERE name = N'Squash';
-SELECT @futsal_id = sport_id FROM dbo.sport WHERE name = N'Futsal';
-
-MERGE INTO dbo.[court] AS target
-USING (VALUES 
-    (N'Main Stadium Pitch (Grass)', @football_id, 350.00, 'available'),
-    (N'Field 2 (Artificial Turf)', @football_id, 250.00, 'available'),
-    (N'Field 3 – Youth Academy Pitch', @football_id, 220.00, 'available'),
-    (N'Center Court (Clay)', @tennis_id, 180.00, 'available'),
-    (N'Court 2 (Hard Court)', @tennis_id, 140.00, 'available'),
-    (N'Court 3 (Grass Court)', @tennis_id, 200.00, 'available'),
-    (N'Court 4 (Hard Court - Floodlit)', @tennis_id, 160.00, 'available'),
-    (N'Padel Court 1 (Panoramic Glass)', @padel_id, 220.00, 'available'),
-    (N'Padel Court 2 (Panoramic Glass)', @padel_id, 220.00, 'available'),
-    (N'Padel Court 3 (Standard)', @padel_id, 180.00, 'available'),
-    (N'Padel Court 4 (Standard)', @padel_id, 180.00, 'available'),
-    (N'Main Indoor Arena (Hardwood)', @basketball_id, 200.00, 'available'),
-    (N'Court B (Outdoor Court)', @basketball_id, 120.00, 'available'),
-    (N'Glass Court 1 (Championship)', @squash_id, 150.00, 'available'),
-    (N'Court 2 (Standard Air Conditioned)', @squash_id, 110.00, 'available'),
-    (N'Court 3 (Standard Air Conditioned)', @squash_id, 110.00, 'available'),
-    (N'Court 4 (Standard Air Conditioned)', @squash_id, 110.00, 'available'),
-    (N'Hall A – Court 1', @badminton_id, 90.00, 'available'),
-    (N'Hall A – Court 2', @badminton_id, 90.00, 'available'),
-    (N'Olympic Indoor Volleyball Court', @volleyball_id, 160.00, 'available'),
-    (N'Beach Volleyball Arena', @volleyball_id, 130.00, 'available'),
-    (N'Indoor Futsal Arena 1', @futsal_id, 240.00, 'available')
-) AS source (name, sport_id, price_per_hour, status)
-ON target.name = source.name
-WHEN NOT MATCHED THEN
-    INSERT (name, sport_id, price_per_hour, status) 
-    VALUES (source.name, source.sport_id, source.price_per_hour, source.status);
-GO
-
--- Referees (10 referees)
-DECLARE @football_id INT, @basketball_id INT, @tennis_id INT, @padel_id INT,
-        @volleyball_id INT, @badminton_id INT, @squash_id INT, @futsal_id INT;
-
-SELECT @football_id = sport_id FROM dbo.sport WHERE name = N'Football';
-SELECT @basketball_id = sport_id FROM dbo.sport WHERE name = N'Basketball';
-SELECT @tennis_id = sport_id FROM dbo.sport WHERE name = N'Tennis';
-SELECT @padel_id = sport_id FROM dbo.sport WHERE name = N'Padel';
-SELECT @volleyball_id = sport_id FROM dbo.sport WHERE name = N'Volleyball';
-SELECT @badminton_id = sport_id FROM dbo.sport WHERE name = N'Badminton';
-SELECT @squash_id = sport_id FROM dbo.sport WHERE name = N'Squash';
-SELECT @futsal_id = sport_id FROM dbo.sport WHERE name = N'Futsal';
-
-MERGE INTO dbo.[referee] AS target
-USING (VALUES 
-    (N'Mahmoud', N'Ashour', '+201011223344', 3500.00, 1, @football_id),
-    (N'Amin', N'Omar', '+201022334455', 4000.00, 1, @football_id),
-    (N'Tarek', N'Magdi', '+201033445566', 3200.00, 1, @futsal_id),
-    (N'Youssef', N'Hassan', '+201044556677', 2800.00, 1, @tennis_id),
-    (N'Mona', N'Al-Sayed', '+201055667788', 3000.00, 1, @tennis_id),
-    (N'Khaled', N'Fawzy', '+201066778899', 2600.00, 1, @padel_id),
-    (N'Hossam', N'Badawi', '+201077889900', 2500.00, 1, @padel_id),
-    (N'Sherif', N'Morsy', '+201088990011', 2700.00, 1, @basketball_id),
-    (N'Amr', N'Gawad', '+201099001122', 2400.00, 1, @squash_id),
-    (N'Nabil', N'Soliman', '+201000112233', 2200.00, 1, @volleyball_id)
-) AS source (first_name, last_name, phone, salary, is_available, sport_id)
-ON target.phone = source.phone
-WHEN NOT MATCHED THEN
-    INSERT (first_name, last_name, phone, salary, is_available, sport_id)
-    VALUES (source.first_name, source.last_name, source.phone, source.salary, source.is_available, source.sport_id);
-GO
-
--- Teams (8 Teams)
-MERGE INTO dbo.[team] AS target
-USING (VALUES 
-    (N'Cairo Thunder'), (N'Nile Titans'), (N'Giza Eagles'),
-    (N'Alexandria Waves'), (N'Red Sea Strikers'), (N'Pyramids FC'),
-    (N'Zamalek Warriors'), (N'Ahly Legends')
-) AS source (name)
-ON target.name = source.name
-WHEN NOT MATCHED THEN INSERT (name) VALUES (source.name);
-GO

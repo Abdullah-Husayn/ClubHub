@@ -18,6 +18,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    DECLARE @now DATETIME2(0) = CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time');
 
     BEGIN TRANSACTION;
     BEGIN TRY
@@ -37,9 +38,9 @@ BEGIN
            OR DATEPART(HOUR, TRY_CONVERT(TIME, @start_time)) + @duration_hours > 24
             THROW 51009, 'INVALID_SESSION_TIME', 1;
 
-        IF @session_date < CAST(SYSDATETIME() AS DATE)
-           OR (@session_date = CAST(SYSDATETIME() AS DATE)
-               AND TRY_CONVERT(TIME, @start_time) <= CAST(SYSDATETIME() AS TIME))
+        IF @session_date < CAST(@now AS DATE)
+           OR (@session_date = CAST(@now AS DATE)
+               AND TRY_CONVERT(TIME, @start_time) <= CAST(@now AS TIME(0)))
            OR @session_date < @program_start OR @session_date > @program_end
             THROW 51009, 'INVALID_SESSION_TIME', 1;
 

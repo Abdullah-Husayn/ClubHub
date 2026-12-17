@@ -5,7 +5,7 @@
  * Used ONLY when a backend route (such as /api/tournaments or /api/referees)
  * is not yet implemented (HTTP 404). Once the backend adds the route,
  * adminApi.js automatically uses the live backend response instead.
- * Initial data mirrors database/seed/002_full_seed_data.sql.
+ * Initial data mirrors database/seed/001_submission_demo_data.sql.
  * ============================================================================
  */
 

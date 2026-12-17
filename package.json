@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "node scripts/dev.js",
     "setup-db": "node database/scripts/setup_db.js",
+    "seed-db": "node database/scripts/seed_db.js",
     "deploy-features": "node database/scripts/deploy_feature_db.js"
   }
 }

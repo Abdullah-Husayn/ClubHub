@@ -45,7 +45,7 @@ GO
 -- 3. Table: [booking]
 -- Reservation of a court by a user for a date and time slot.
 -- Attributes:
---   - end_time is derived: start_time + duration (in minutes)
+--   - The requested duration is used to calculate end_time and is not stored.
 --   - final_price is derived: base_price - discount_applied
 --   - discount_applied is calculated at booking time from member's active membership plan
 IF OBJECT_ID('dbo.[booking]', 'U') IS NULL
@@ -55,15 +55,14 @@ BEGIN
         member_id INT NOT NULL,
         court_id INT NOT NULL,
         play_date DATE NOT NULL,
-        start_time TIME NOT NULL,
-        duration INT NOT NULL CHECK (duration > 0),   -- Duration in minutes
-        end_time TIME NOT NULL,                        -- Derived: start_time + duration
+        start_time TIME(0) NOT NULL,
+        end_time TIME(0) NOT NULL,                     -- Derived: start_time + duration
         base_price DECIMAL(10,2) NOT NULL CHECK (base_price >= 0),
         discount_applied DECIMAL(10,2) NOT NULL DEFAULT 0.00 CHECK (discount_applied >= 0),
         final_price DECIMAL(10,2) NOT NULL CHECK (final_price >= 0), -- Derived: base - discount
         status VARCHAR(20) NOT NULL DEFAULT 'confirmed'
             CHECK (status IN ('confirmed', 'cancelled', 'completed')),
-        booked_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        booked_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
         CONSTRAINT FK_Booking_Member FOREIGN KEY (member_id) 
             REFERENCES dbo.[member](user_id),
         CONSTRAINT FK_Booking_Court FOREIGN KEY (court_id) 
@@ -77,7 +76,7 @@ IF OBJECT_ID('dbo.booking_cancellation', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.booking_cancellation (
         booking_id INT NOT NULL PRIMARY KEY,
-        cancelled_at DATETIME2 NOT NULL,
+        cancelled_at DATETIME2(0) NOT NULL,
         CONSTRAINT FK_BookingCancellation_Booking FOREIGN KEY (booking_id)
             REFERENCES dbo.[booking](booking_id) ON DELETE CASCADE
     );

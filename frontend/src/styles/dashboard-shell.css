@@ -415,6 +415,21 @@ html.dark .dashboard-shell .member-nav-item--active {
   cursor: pointer;
 }
 .dashboard-shell .member-header-control:hover { background: var(--bg-page, #f7f9f7); }
+.dashboard-shell .member-header-control.member-refresh-button {
+  width: auto;
+  min-width: 100px;
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--color-primary, #365cf5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.dashboard-shell .member-header-control.member-refresh-button:hover { background: #f8faff; }
 .dashboard-shell .member-menu-toggle { display: none; }
 .dashboard-shell .member-main { max-width: 1116px; padding: 34px 28px 72px; }
 

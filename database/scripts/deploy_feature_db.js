@@ -64,7 +64,12 @@ async function run() {
         await executeSqlFile(pool, 'schema/023_remove_tournament_format.sql');
         await executeSqlFile(pool, 'schema/024_normalize_training_program.sql');
         await executeSqlFile(pool, 'schema/025_remove_wallet_transaction_status.sql');
-        await executeSqlFile(pool, 'procedures/sp_coach_wallet_topup.sql');
+        await executeSqlFile(pool, 'schema/026_temporal_precision_seconds.sql');
+        await executeSqlFile(pool, 'schema/027_maintenance_cairo_wall_time.sql');
+        await executeSqlFile(pool, 'schema/028_remove_session_attendance_rating.sql');
+        await executeSqlFile(pool, 'schema/029_unique_program_name_per_coach.sql');
+        await executeSqlFile(pool, 'schema/030_remove_booking_duration.sql');
+        await executeSqlFile(pool, 'schema/031_coach_availability_attendance.sql');
         await executeSqlFile(pool, 'schema/012_tournament_scoped_teams.sql');
         await executeSqlFile(pool, 'schema/013_tournament_team_size.sql');
         await executeSqlFile(pool, 'schema/014_tournament_wallet_fee.sql');
@@ -75,16 +80,19 @@ async function run() {
         // 2. Run booking, team, tournament, and referee procedures
         await executeSqlFile(pool, 'procedures/sp_team_lifecycle.sql');
         await executeSqlFile(pool, 'procedures/sp_book_court.sql');
-        await executeSqlFile(pool, 'procedures/sp_schedule_maintenance.sql');
+        await executeSqlFile(pool, 'procedures/sp_get_courts.sql');
+        await executeSqlFile(pool, 'procedures/sp_update_court_maintenance.sql');
         await executeSqlFile(pool, 'procedures/sp_manage_active_court_maintenance.sql');
+        await executeSqlFile(pool, 'procedures/sp_sync_court_maintenance_status.sql');
+        await executeSqlFile(pool, 'procedures/sp_schedule_maintenance.sql');
         await executeSqlFile(pool, 'procedures/sp_enroll_training_program.sql');
         await executeSqlFile(pool, 'procedures/sp_get_court_slots.sql');
         await executeSqlFile(pool, 'procedures/sp_add_coach_training_session.sql');
         await executeSqlFile(pool, 'procedures/sp_reschedule_coach_training_session.sql');
         await executeSqlFile(pool, 'procedures/sp_cancel_coach_training_session.sql');
         await executeSqlFile(pool, 'procedures/sp_cancel_coach_training_program.sql');
+        await executeSqlFile(pool, 'procedures/sp_admin_reports.sql');
         await executeSqlFile(pool, 'procedures/sp_coach_wallet_topup.sql');
-        await executeSqlFile(pool, 'procedures/sp_book_court.sql');
         await executeSqlFile(pool, 'procedures/sp_referee_ops.sql');
         await executeSqlFile(pool, 'procedures/sp_manage_sports.sql');
         await executeSqlFile(pool, 'procedures/sp_team_create.sql');
@@ -98,7 +106,6 @@ async function run() {
         await executeSqlFile(pool, 'procedures/sp_tournament_matches_and_admin.sql');
         await executeSqlFile(pool, 'procedures/sp_tournament_register_team.sql');
         await executeSqlFile(pool, 'procedures/sp_tournament_team_membership.sql');
-        await executeSqlFile(pool, 'procedures/sp_referee_ops.sql');
 
         console.log('\n🎉 All database schema updates and stored procedures deployed successfully!');
     } catch (err) {

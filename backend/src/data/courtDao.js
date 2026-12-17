@@ -145,7 +145,7 @@ export async function setCourtStatusInDb(courtId, status) {
                 SET status = 'cancelled'
                 WHERE court_id = @court_id
                   AND status = 'scheduled'
-                  AND start_date > SYSUTCDATETIME();
+                  AND start_date > CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time');
 
                 UPDATE dbo.[court]
                 SET status = @status

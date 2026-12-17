@@ -249,6 +249,11 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
             setFormError(t(lang, "Enter a name for this program.", "أدخل اسم البرنامج."));
             return;
         }
+        const normalizedTitle = form.title.trim().toLowerCase();
+        if (programs.some((program) => String(program.title || "").trim().toLowerCase() === normalizedTitle)) {
+            setFormError(t(lang, "You already have a program with this name.", "\u0644\u062f\u064a\u0643 \u0628\u0631\u0646\u0627\u0645\u062c \u0628\u0647\u0630\u0627 \u0627\u0644\u0627\u0633\u0645 \u0628\u0627\u0644\u0641\u0639\u0644."));
+            return;
+        }
         if (!form.startDate || !form.endDate || form.endDate < form.startDate || form.startDate < localDateInput()) {
             setFormError(t(lang, "Choose a start date of today or later and an end date on or after it.", "اختر تاريخ بداية اليوم أو بعده، وتاريخ نهاية لا يسبقه."));
             return;
@@ -366,6 +371,21 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
 
         try {
             const pId = program.rawId || parseInt(String(program.id).replace('prog-', ''), 10);
+            const latestAvailability = await fetchCoachCourtSlots(
+                selectedCourt.id,
+                sessionDraft.date,
+                pId,
+                isReschedule ? sessionNumber : null,
+            );
+            const startSlotIndex = latestAvailability.slots.findIndex((slot) => slot.start_time === sessionDraft.startTime);
+            const requestedSlots = startSlotIndex < 0
+                ? []
+                : latestAvailability.slots.slice(startSlotIndex, startSlotIndex + selectedSessionHours);
+            if (requestedSlots.length !== selectedSessionHours || requestedSlots.some((slot) => slot.status !== "available")) {
+                setSessionError(t(lang, "That time is no longer available. Choose another available time.", "هذا الموعد لم يعد متاحًا. اختر موعدًا آخر متاحًا."));
+                setDailySlots(latestAvailability.slots);
+                return;
+            }
             if (isReschedule) {
                 const updatedSession = await updateCoachSession(pId, sessionNumber, { courtId: selectedCourt.id, date: sessionDraft.date, startTime: sessionDraft.startTime, durationHours: selectedSessionHours });
                 Object.assign(savedSession, updatedSession);
@@ -405,7 +425,9 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
             setEditingSessionNumber(null);
         } catch (err) {
             let msg = err.message || "Failed to save session.";
-            if (err.code === 'COURT_UNDER_MAINTENANCE' || (err.message && err.message.toLowerCase().includes('maintenance'))) {
+            if (err.code === 'INVALID_SESSION_TIME' || (err.message && err.message.includes('INVALID_SESSION_TIME'))) {
+                msg = t(lang, "Choose a future time within the program dates, and make sure the session ends by midnight.", "اختر موعدًا مستقبليًا ضمن تواريخ البرنامج، وتأكد من انتهاء الجلسة قبل منتصف الليل.");
+            } else if (err.code === 'COURT_UNDER_MAINTENANCE' || (err.message && err.message.toLowerCase().includes('maintenance'))) {
                 msg = t(lang, err.message, "الملعب المحدد في صيانة مجدولة خلال هذا التوقيت. يرجى اختيار موعد أو ملعب آخر.");
             } else if (err.code === 'COURT_ALREADY_BOOKED' || (err.message && err.message.toLowerCase().includes('already booked'))) {
                 msg = t(lang, err.message, "الملعب المحدد محجوز بالفعل من قِبل عضو في هذا التوقيت. يرجى اختيار ملعب آخر.");
@@ -456,18 +478,8 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
             ...prev,
             [key]: {
                 ...(prev[key] || {}),
-                [memberId]: { present, rating: present ? prev[key]?.[memberId]?.rating || null : null },
+                [memberId]: { present },
             },
-        }));
-    };
-
-    const handleSetAttendanceRating = (program, session, memberId, rating) => {
-        const key = `${program.id}-${session.sessionNumber}`;
-        if (attendance[key]?._confirmed) return;
-        setAttendanceError("");
-        setAttendance((prev) => ({
-            ...prev,
-            [key]: { ...(prev[key] || {}), [memberId]: { ...prev[key]?.[memberId], present: true, rating } },
         }));
     };
 
@@ -482,18 +494,12 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
             setAttendanceError(t(lang, "Mark every enrolled member as present or absent first.", "حدّد الحضور أو الغياب لكل المتدربين المسجلين أولاً."));
             return;
         }
-        if (roster.some((member) => records[member.id].present && !(records[member.id].rating >= 1 && records[member.id].rating <= 5))) {
-            setAttendanceError(t(lang, "Choose a 1–5 rating for every present member.", "اختر تقييماً من ١ إلى ٥ لكل متدرب حاضر."));
-            return;
-        }
-
         const confirmedAt = new Date().toISOString();
         try {
             const pId = program.rawId || parseInt(String(program.id).replace('prog-', ''), 10);
             const recordsList = roster.map((m) => ({
                 memberId: m.id,
                 present: records[m.id]?.present,
-                rating: records[m.id]?.rating,
             }));
             await saveSessionAttendance(pId, session.sessionNumber, recordsList);
         } catch (err) {
@@ -629,7 +635,8 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                                 {(p.sessions || []).length === 0
                                     ? <p className="ch-empty">{t(lang, "No sessions added yet.", "لم تتم إضافة جلسات بعد.")}</p>
                                     : (p.sessions || []).map((s) => {
-                                        const roster = (trainees || []).filter((member) => member.program === p.title);
+                                        const programId = Number(p.rawId || String(p.id).replace(/^prog-/, ""));
+                                        const roster = (trainees || []).filter((member) => Number(member.programId) === programId);
                                         const attendanceKey = `${p.id}-${s.sessionNumber}`;
                                         const sessionAttendance = attendance[attendanceKey] || {};
                                         const markedCount = roster.filter((member) => typeof sessionAttendance[member.id]?.present === "boolean").length;
@@ -655,8 +662,8 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                                             {!sessionStarted && canMarkAttendance && <p className="ch-attendance-locked-note">{t(lang, `Attendance opens at ${s.startTime} on ${fmtDate(s.date, lang)}.`, `يفتح تسجيل الحضور الساعة ${s.startTime} يوم ${fmtDate(s.date, lang)}.`)}</p>}
                                             {attendanceSessionNumber === attendanceKey && <div className="ch-attendance-panel">
                                                 <div className="ch-attendance-summary">{sessionAttendance._confirmed
-                                                    ? t(lang, "Attendance confirmed. Present members received their rating notification.", "تم تأكيد الحضور وإرسال إشعارات التقييم للمتدربين الحاضرين.")
-                                                    : t(lang, "Mark each enrolled member as present or absent. Rate each present member from 1 to 5.", "حدّد الحضور أو الغياب لكل متدرب، وقيّم كل حاضر من ١ إلى ٥.")}</div>
+                                                    ? t(lang, "Attendance confirmed.", "\u062a\u0645 \u062a\u0623\u0643\u064a\u062f \u0627\u0644\u062d\u0636\u0648\u0631.")
+                                                    : t(lang, "Mark each enrolled member as present or absent.", "\u062d\u062f\u0651\u062f \u0627\u0644\u062d\u0636\u0648\u0631 \u0623\u0648 \u0627\u0644\u063a\u064a\u0627\u0628 \u0644\u0643\u0644 \u0627\u0644\u0645\u062a\u062f\u0631\u0628\u064a\u0646.")}</div>
                                                 {roster.map((member) => {
                                                     const value = sessionAttendance[member.id];
                                                     return <div className="ch-attendance-row" key={member.id}>
@@ -665,7 +672,6 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                                                             <button type="button" disabled={sessionAttendance._confirmed} className={`ch-btn ch-btn--xs ${value?.present === true ? "ch-btn--primary" : "ch-btn--ghost"}`} aria-pressed={value?.present === true} onClick={() => handleMarkAttendance(p, s, member.id, true)}>{t(lang, "Present", "حاضر")}</button>
                                                             <button type="button" disabled={sessionAttendance._confirmed} className={`ch-btn ch-btn--xs ${value?.present === false ? "ch-btn--danger" : "ch-btn--ghost"}`} aria-pressed={value?.present === false} onClick={() => handleMarkAttendance(p, s, member.id, false)}>{t(lang, "Absent", "غائب")}</button>
                                                         </div>
-                                                        {value?.present === true && <div className="ch-student-rating"><span>{t(lang, "Rate this member", "تقييم المتدرب")}</span><RatingStars interactive disabled={sessionAttendance._confirmed} value={value.rating || 0} label={t(lang, `Rating for ${member.name}`, `\u062a\u0642\u064a\u064a\u0645 ${member.name}`)} getStarLabel={(star) => t(lang, `${star} out of 5`, `${star} \u0645\u0646 \u0665`)} onChange={(rating) => handleSetAttendanceRating(p, s, member.id, rating)} /></div>}
                                                     </div>;
                                                 })}
                                                 {attendanceError && attendanceSessionNumber === attendanceKey && <div className="ch-alert ch-alert--error" role="alert">{attendanceError}</div>}
@@ -811,11 +817,12 @@ function RatingsSection({ ratings, lang, onRefresh, refreshing, error }) {
                     <p className="ch-page-sub">{t(lang, "Feedback from members who completed your programs.", "آراء المتدربين الذين أكملوا برامجك.")}</p>
                 </div>
                 <button
-                    className="ch-btn ch-btn--ghost ch-btn--sm"
+                    className="ch-btn ch-btn--light ch-refresh-button"
                     type="button"
                     onClick={onRefresh}
                     disabled={refreshing}
                 >
+                    <DashboardIcon name="refresh" />
                     {refreshing
                         ? t(lang, "Refreshing...", "جارٍ التحديث...")
                         : t(lang, "Refresh", "تحديث")}
@@ -1284,11 +1291,11 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
 
             {/* ── Main content ── */}
             <main className="ch-main" ref={mainRef}>
-                <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
-                    <button className="ch-btn ch-btn--ghost ch-btn--sm" onClick={refreshDashboard} disabled={refreshingDashboard}>
+                {activeSection !== "ratings" && <div style={{ maxWidth: 1060, margin: "0 auto", padding: "18px 28px 0", display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+                    <button className="ch-btn ch-btn--light ch-btn--sm ch-refresh-button" onClick={refreshDashboard} disabled={refreshingDashboard}>
                         <DashboardIcon name="refresh" /> {refreshingDashboard ? t(lang, "Refreshing…", "جارٍ التحديث…") : t(lang, "Refresh", "تحديث")}
                     </button>
-                </div>
+                </div>}
                 {isLoading && (
                     <div className="ch-loading-bar" style={{ padding: "10px", textAlign: "center", color: "#64748b", fontSize: "14px" }}>
                         {t(lang, "Loading live data from ClubHub database…", "جاري تحميل البيانات الحية من قاعدة البيانات…")}

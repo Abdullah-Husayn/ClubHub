@@ -47,7 +47,7 @@ BEGIN
         phone VARCHAR(25) NULL,
         wallet_balance DECIMAL(10,2) NOT NULL DEFAULT 0.00,
         user_type VARCHAR(10) NOT NULL CHECK (user_type IN ('admin', 'coach', 'member')),
-        created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+        created_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME()
     );
 END
 GO
@@ -89,9 +89,12 @@ BEGIN
         user_id INT PRIMARY KEY,
         bio NVARCHAR(500) NULL,
         sport_id INT NULL,                            -- Sport specialization
+        availability_days NVARCHAR(200) NULL DEFAULT N'Sunday,Monday,Tuesday,Wednesday,Thursday',
+        availability_start_time VARCHAR(10) NULL DEFAULT '09:00',
+        availability_end_time VARCHAR(10) NULL DEFAULT '17:00',
         is_accepted BIT NOT NULL DEFAULT 0,           -- 0 = pending review, 1 = approved
         accepted_by_admin_id INT NULL,                -- Admin who accepted this coach
-        accepted_at DATETIME2 NULL,
+        accepted_at DATETIME2(0) NULL,
         CONSTRAINT FK_Coach_User FOREIGN KEY (user_id) 
             REFERENCES dbo.[user](user_id) ON DELETE CASCADE,
         CONSTRAINT FK_Coach_Sport FOREIGN KEY (sport_id) 

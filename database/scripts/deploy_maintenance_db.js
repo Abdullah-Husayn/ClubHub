@@ -5,11 +5,19 @@ import { getDbPool } from '../../backend/src/config/db.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const sqlFiles = [
+    path.resolve(here, '../schema/027_maintenance_cairo_wall_time.sql'),
     path.resolve(here, '../procedures/sp_schedule_maintenance.sql'),
     path.resolve(here, '../procedures/sp_get_courts.sql'),
     path.resolve(here, '../procedures/sp_update_court_maintenance.sql'),
     path.resolve(here, '../procedures/sp_manage_active_court_maintenance.sql'),
     path.resolve(here, '../procedures/sp_sync_court_maintenance_status.sql'),
+    path.resolve(here, '../procedures/sp_get_court_slots.sql'),
+    path.resolve(here, '../procedures/sp_book_court.sql'),
+    path.resolve(here, '../procedures/sp_add_coach_training_session.sql'),
+    path.resolve(here, '../procedures/sp_reschedule_coach_training_session.sql'),
+    path.resolve(here, '../procedures/sp_cancel_coach_training_session.sql'),
+    path.resolve(here, '../procedures/sp_cancel_coach_training_program.sql'),
+    path.resolve(here, '../procedures/sp_admin_reports.sql'),
 ];
 
 async function deploy() {

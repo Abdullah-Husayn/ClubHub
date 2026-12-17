@@ -7,6 +7,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_get_court_slots
 AS
 BEGIN
     SET NOCOUNT ON;
+    DECLARE @now DATETIME2(0) = CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time');
 
     DECLARE @court_name NVARCHAR(100);
     DECLARE @sport_id INT;
@@ -45,12 +46,12 @@ BEGIN
                TIMEFROMPARTS(h_start, 0, 0, 0, 0) AS start_time,
                CASE WHEN h_end = 24 THEN TIMEFROMPARTS(23, 59, 59, 0, 0)
                     ELSE TIMEFROMPARTS(h_end, 0, 0, 0, 0) END AS end_time,
-               FORMAT(TIMEFROMPARTS(h_start, 0, 0, 0, 0), N'HH\:mm') + ' - ' +
+               CONVERT(VARCHAR(5), TIMEFROMPARTS(h_start, 0, 0, 0, 0), 108) + ' - ' +
                    CASE WHEN h_end = 24 THEN '24:00'
-                        ELSE FORMAT(TIMEFROMPARTS(h_end, 0, 0, 0, 0), N'HH\:mm') END AS label,
+                        ELSE CONVERT(VARCHAR(5), TIMEFROMPARTS(h_end, 0, 0, 0, 0), 108) END AS label,
                CASE WHEN h_end = 24 THEN DATEADD(SECOND, -1, DATEADD(DAY, 1, CAST(@play_date AS DATETIME2)))
-                    ELSE CAST(CONCAT(@play_date, ' ', FORMAT(TIMEFROMPARTS(h_end, 0, 0, 0, 0), N'HH\:mm')) AS DATETIME2) END AS end_datetime,
-               CAST(CONCAT(@play_date, ' ', FORMAT(TIMEFROMPARTS(h_start, 0, 0, 0, 0), N'HH\:mm')) AS DATETIME2) AS start_datetime
+                    ELSE DATEADD(SECOND, DATEDIFF(SECOND, CAST('00:00:00' AS TIME(0)), TIMEFROMPARTS(h_end, 0, 0, 0, 0)), CAST(@play_date AS DATETIME2(0))) END AS end_datetime,
+               DATEADD(SECOND, DATEDIFF(SECOND, CAST('00:00:00' AS TIME(0)), TIMEFROMPARTS(h_start, 0, 0, 0, 0)), CAST(@play_date AS DATETIME2(0))) AS start_datetime
         FROM HoursTable
     )
     SELECT s.slot_index, s.label,
@@ -61,8 +62,8 @@ BEGIN
            ROUND((@price_per_hour * @discount_percentage) / 100.0, 2) AS discount_applied,
            ROUND(@price_per_hour - (@price_per_hour * @discount_percentage / 100.0), 2) AS final_price,
            CASE
-               WHEN @play_date < CAST(SYSDATETIME() AS DATE)
-                 OR (@play_date = CAST(SYSDATETIME() AS DATE) AND s.start_time <= CAST(SYSDATETIME() AS TIME)) THEN 'past'
+               WHEN @play_date < CAST(@now AS DATE)
+                 OR (@play_date = CAST(@now AS DATE) AND s.start_time <= CAST(@now AS TIME(0))) THEN 'past'
                WHEN @court_status <> 'available' THEN 'unavailable'
                WHEN EXISTS (
                    SELECT 1 FROM dbo.[court_maintenance] m

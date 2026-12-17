@@ -293,6 +293,12 @@ html.dark .ch-logout-btn:hover { background: #2d1515; }
 }
 .ch-main::-webkit-scrollbar { width: 5px; }
 .ch-main::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: 99px; }
+.ch-refresh-button {
+  background: #fff !important;
+  color: var(--color-primary, #365cf5) !important;
+  border: 1px solid #e5e7eb !important;
+}
+.ch-refresh-button:hover:not(:disabled) { background: #f8faff !important; }
 
 [dir="rtl"] .ch-main { margin-left: 0; margin-right: 256px; }
 
@@ -1043,11 +1049,6 @@ html.dark .ch-alert--info    { background: #172554; color: #93c5fd; }
 html.dark .ch-attendance-locked-note { color: #fcd34d; }
 .ch-attendance-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border-card); color: var(--text-primary); font-size: 13px; }
 .ch-attendance-actions { display: flex; gap: 6px; }
-.ch-student-rating { display: flex; align-items: center; gap: 8px; width: 100%; color: var(--text-secondary); font-size: 12px; }
-.ch-rating-input { display: flex; gap: 2px; }
-.ch-rating-star { padding: 2px; border: none; background: transparent; color: var(--border-default); font-size: 22px; cursor: pointer; line-height: 1; }
-.ch-rating-star--selected { color: #d97706; }
-.ch-rating-star:disabled { cursor: default; }
 .ch-attendance-panel > .ch-btn { margin-top: 12px; }
 .ch-activity-type { font-size: 12px; font-weight: 600; }
 .ch-activity-type--credit, .ch-amount-credit { color: #15803d; }

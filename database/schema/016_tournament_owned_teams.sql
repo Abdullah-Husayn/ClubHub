@@ -11,7 +11,7 @@ IF COL_LENGTH('dbo.team', 'head_member_id') IS NULL
 IF COL_LENGTH('dbo.team', 'amount_paid') IS NULL
   ALTER TABLE dbo.team ADD amount_paid DECIMAL(10,2) NOT NULL CONSTRAINT DF_Team_AmountPaid DEFAULT(0);
 IF COL_LENGTH('dbo.team', 'registered_at') IS NULL
-  ALTER TABLE dbo.team ADD registered_at DATETIME2 NOT NULL CONSTRAINT DF_Team_RegisteredAt DEFAULT(SYSUTCDATETIME());
+  ALTER TABLE dbo.team ADD registered_at DATETIME2(0) NOT NULL CONSTRAINT DF_Team_RegisteredAt DEFAULT(SYSUTCDATETIME());
 GO
 
 IF OBJECT_ID('dbo.tournament_team', 'U') IS NOT NULL

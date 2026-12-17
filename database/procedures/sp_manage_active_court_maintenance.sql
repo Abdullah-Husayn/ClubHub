@@ -2,7 +2,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_manage_active_court_maintenance
     @maintenance_id INT,
     @admin_id INT,
     @action VARCHAR(20),
-    @end_date DATETIME2 = NULL
+    @end_date DATETIME2(0) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -11,7 +11,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @admin_id)
         THROW 55201, 'UNAUTHORIZED_ADMIN', 1;
 
-    DECLARE @now DATETIME2 = SYSUTCDATETIME();
+    DECLARE @now DATETIME2(0) = CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time');
     IF @action NOT IN ('return', 'deadline', 'cancel')
         THROW 55202, 'INVALID_ACTION', 1;
 

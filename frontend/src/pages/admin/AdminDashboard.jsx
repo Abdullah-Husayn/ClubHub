@@ -109,6 +109,31 @@ const fmtDateTime = (val, lang = "en") => {
     });
 };
 
+const cairoDateTimeParts = (date) => Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+}).formatToParts(date).map(({ type, value }) => [type, value]));
+
+const cairoDateTimeInput = (date = new Date()) => {
+    const p = cairoDateTimeParts(date);
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
+};
+
+const splitCairoDateTime = (value) => {
+    const match = String(value || "").match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2})?/);
+    return match ? { date: match[1], time: match[2] } : { date: "", time: "" };
+};
+
+const fmtCairoDateTime = (value, lang = "en") => {
+    const match = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+    if (!match) return fmtDateTime(value, lang);
+    const [, year, month, day, hour, minute] = match;
+    const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+    return `${date.toLocaleDateString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
+        day: "2-digit", month: "short", year: "numeric", timeZone: "UTC",
+    })}, ${hour}:${minute}`;
+};
+
 const fmtTime = (val) => {
     if (!val) return "—";
     const s = String(val);
@@ -394,7 +419,7 @@ function CoachesSection({ pendingCoaches, onApproveCoach, approvingCoachId, onRe
                     </p>
                 </div>
                 <div className="adm-header-actions">
-                    <button type="button" className="adm-btn adm-btn--ghost" onClick={onRefresh} disabled={refreshing}>
+                    <button type="button" className="adm-btn adm-btn--light" onClick={onRefresh} disabled={refreshing}>
                         <DashboardIcon name="refresh" />
                         <span>{refreshing ? t(lang, "Refreshing...", "جاري التحديث...") : t(lang, "Refresh", "تحديث")}</span>
                     </button>
@@ -558,16 +583,17 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
 
     const chooseCourtStatus = async (court, status) => {
         if (status === "maintenance") {
-            const start = new Date();
-            start.setMinutes(start.getMinutes() + 5, 0, 0);
-            const deadline = new Date();
-            deadline.setTime(start.getTime() + 4 * 60 * 60 * 1000);
+            const start = new Date(Date.now() + 5 * 60 * 1000);
+            start.setSeconds(0, 0);
+            const deadline = new Date(start.getTime() + 4 * 60 * 60 * 1000);
             setMaintenanceModalCourt(court);
             setMaintenanceReason("");
-            setMaintenanceStartDate(localDateInput(start));
-            setMaintenanceStartTime(`${String(start.getHours()).padStart(2, "0")}:${String(start.getMinutes()).padStart(2, "0")}`);
-            setMaintenanceEndDate(localDateInput(deadline));
-            setMaintenanceEndTime(`${String(deadline.getHours()).padStart(2, "0")}:${String(deadline.getMinutes()).padStart(2, "0")}`);
+            const startParts = cairoDateTimeParts(start);
+            const endParts = cairoDateTimeParts(deadline);
+            setMaintenanceStartDate(`${startParts.year}-${startParts.month}-${startParts.day}`);
+            setMaintenanceStartTime(`${startParts.hour}:${startParts.minute}`);
+            setMaintenanceEndDate(`${endParts.year}-${endParts.month}-${endParts.day}`);
+            setMaintenanceEndTime(`${endParts.hour}:${endParts.minute}`);
             setMaintenanceErrors({});
             setMaintenanceConflicts([]);
             setMaintenanceId(null);
@@ -588,12 +614,13 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
     const submitCourtMaintenance = async (event) => {
         event.preventDefault();
         if (maintenanceSubmitRef.current || maintenanceCreated) return;
-        const start = new Date(`${maintenanceStartDate}T${maintenanceStartTime}`);
-        const deadline = new Date(`${maintenanceEndDate}T${maintenanceEndTime}`);
+        const start = `${maintenanceStartDate}T${maintenanceStartTime}:00`;
+        const deadline = `${maintenanceEndDate}T${maintenanceEndTime}:00`;
+        const now = cairoDateTimeInput();
         const errors = {};
         if (!maintenanceReason.trim() || maintenanceReason.trim().length < 3) errors.reason = t(lang, "Add a short reason (at least 3 characters).", "اكتب سبب الصيانة (٣ أحرف على الأقل)." );
-        if (Number.isNaN(start.getTime()) || start <= new Date()) errors.start = t(lang, "Choose a start time in the future.", "اختر وقت بداية في المستقبل.");
-        if (Number.isNaN(deadline.getTime()) || deadline <= start) errors.deadline = t(lang, "Choose an end time after the start time.", "اختر وقت انتهاء بعد وقت البداية.");
+        if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00$/.test(start) || start <= now) errors.start = t(lang, "Choose a start time in the future.", "\u0627\u062e\u062a\u0631 \u0648\u0642\u062a \u0628\u062f\u0627\u064a\u0629 \u0641\u064a \u0627\u0644\u0645\u0633\u062a\u0642\u0628\u0644.");
+        if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00$/.test(deadline) || deadline <= start) errors.deadline = t(lang, "Choose an end time after the start time.", "\u0627\u062e\u062a\u0631 \u0648\u0642\u062a \u0627\u0646\u062a\u0647\u0627\u0621 \u0628\u0639\u062f \u0648\u0642\u062a \u0627\u0644\u0628\u062f\u0627\u064a\u0629.");
         setMaintenanceErrors(errors);
         if (Object.keys(errors).length) return;
 
@@ -602,8 +629,8 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
         try {
             const result = await scheduleMaintenance({
                 courtId: maintenanceModalCourt.court_id,
-                startDate: start.toISOString(),
-                endDate: deadline.toISOString(),
+                startDate: start,
+                endDate: deadline,
                 reason: maintenanceReason.trim(),
             });
             const conflicts = result.conflictingBookings || [];
@@ -974,7 +1001,7 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
                         <div className="adm-form-group">
                             <label htmlFor="court-maintenance-start">{t(lang, "Maintenance starts", "بداية الصيانة")}</label>
                             <div className="adm-maintenance-datetime">
-                                <input id="court-maintenance-start" type="date" min={localDateInput()} className={`adm-input ${maintenanceErrors.start ? "has-error" : ""}`} value={maintenanceStartDate} onChange={(event) => setMaintenanceStartDate(event.target.value)} disabled={saving} />
+                                <input id="court-maintenance-start" type="date" min={cairoDateTimeInput().slice(0, 10)} className={`adm-input ${maintenanceErrors.start ? "has-error" : ""}`} value={maintenanceStartDate} onChange={(event) => setMaintenanceStartDate(event.target.value)} disabled={saving} />
                                 <input aria-label={t(lang, "Start time", "وقت البداية")} type="time" className={`adm-input ${maintenanceErrors.start ? "has-error" : ""}`} value={maintenanceStartTime} onChange={(event) => setMaintenanceStartTime(event.target.value)} disabled={saving} />
                             </div>
                             {maintenanceErrors.start && <p className="adm-field-error">{maintenanceErrors.start}</p>}
@@ -982,7 +1009,7 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
                         <div className="adm-form-group">
                             <label htmlFor="court-maintenance-deadline">{t(lang, "Maintenance ends", "نهاية الصيانة")}</label>
                             <div className="adm-maintenance-datetime">
-                                <input id="court-maintenance-deadline" type="date" min={maintenanceStartDate || localDateInput()} className={`adm-input ${maintenanceErrors.deadline ? "has-error" : ""}`} value={maintenanceEndDate} onChange={(event) => setMaintenanceEndDate(event.target.value)} disabled={saving} />
+                                <input id="court-maintenance-deadline" type="date" min={maintenanceStartDate || cairoDateTimeInput().slice(0, 10)} className={`adm-input ${maintenanceErrors.deadline ? "has-error" : ""}`} value={maintenanceEndDate} onChange={(event) => setMaintenanceEndDate(event.target.value)} disabled={saving} />
                                 <input aria-label={t(lang, "Return time", "وقت العودة")} type="time" className={`adm-input ${maintenanceErrors.deadline ? "has-error" : ""}`} value={maintenanceEndTime} onChange={(event) => setMaintenanceEndTime(event.target.value)} disabled={saving} />
                             </div>
                             {maintenanceErrors.deadline && <p className="adm-field-error">{maintenanceErrors.deadline}</p>}
@@ -1195,38 +1222,38 @@ function MaintenanceSection({ showFeedback, lang, onReloadCourts }) {
     };
     const saveDeadline = (event) => {
         event.preventDefault();
-        const end = new Date(`${editor.date}T${editor.time}`);
-        if (!editor.date || !editor.time || Number.isNaN(end.getTime()) || end <= new Date()) {
+        const end = `${editor.date}T${editor.time}:00`;
+        if (!editor.date || !editor.time || end <= cairoDateTimeInput()) {
             setDeadlineError(t(lang, "Choose a return time in the future.", "اختر موعد عودة في المستقبل."));
             return;
         }
-        applyAction({ maintenance_id: editor.id }, "deadline", end.toISOString());
+        applyAction({ maintenance_id: editor.id }, "deadline", end);
     };
     return (
         <div className="adm-section">
             <div className="adm-page-header">
                 <div><h2 className="adm-page-title">{t(lang, "Maintenance", "الصيانة")}</h2>
                     <p className="adm-page-sub">{t(lang, "Upcoming maintenance and courts currently under repair are shown here. Courts reopen automatically when maintenance ends.", "تظهر هنا مواعيد الصيانة القادمة والملاعب التي تخضع للصيانة حالياً. تعود الملاعب للإتاحة تلقائياً عند انتهاء الصيانة.")}</p></div>
-                <button className="adm-btn adm-btn--ghost" type="button" onClick={() => { void refresh({ silent: records.length > 0 }); }}><DashboardIcon name="refresh" size={15} />{t(lang, "Refresh", "تحديث")}</button>
+                <button className="adm-btn adm-btn--light" type="button" onClick={() => { void Promise.allSettled([refresh({ silent: records.length > 0 }), onReloadCourts()]); }}><DashboardIcon name="refresh" size={15} />{t(lang, "Refresh", "تحديث")}</button>
             </div>
             {loading ? <div className="adm-card"><p className="adm-empty">{t(lang, "Loading…", "جارٍ التحميل…")}</p></div>
                 : error ? <div className="adm-card adm-empty-state"><p>{error}</p><button className="adm-btn adm-btn--primary adm-btn--sm" type="button" onClick={() => { void refresh({ silent: records.length > 0 }); }}>{t(lang, "Try again", "حاول مجددًا")}</button></div>
                     : records.length === 0 ? <div className="adm-card adm-maintenance-empty"><span className="adm-court-empty-icon"><DashboardIcon name="maintenance" size={24} /></span><h3>{t(lang, "No upcoming or active maintenance", "لا توجد صيانة قادمة أو جارية")}</h3><p>{t(lang, "Start maintenance from the court card in Courts.", "ابدأ الصيانة من كارت الملعب في صفحة الملاعب والرياضات.")}</p></div>
                         : <><div className="adm-maintenance-active-list">{records.map((record) => <article key={record.maintenance_id} className="adm-card adm-maintenance-active-card">
                             <div className="adm-maintenance-active-head"><div><span className={`adm-badge ${record.status === "in_progress" ? "adm-badge--amber" : "adm-badge--blue"}`}>{record.status === "in_progress" ? t(lang, "Under maintenance", "تحت الصيانة") : t(lang, "Scheduled", "مجدولة")}</span><h3>{record.court_name}</h3><p>{record.reason}</p></div>
-                                <div className="adm-maintenance-return-time"><span>{record.status === "in_progress" ? t(lang, "Expected return", "موعد العودة") : t(lang, "Scheduled period ends", "نهاية موعد الصيانة")}</span><strong>{fmtDateTime(record.end_date, lang)}</strong></div></div>
-                            <div className="adm-maintenance-active-meta"><span>{record.status === "in_progress" ? t(lang, "Started", "بدأت") : t(lang, "Starts", "تبدأ")}: {fmtDateTime(record.start_date, lang)}</span></div>
+                                <div className="adm-maintenance-return-time"><span>{record.status === "in_progress" ? t(lang, "Expected return", "موعد العودة") : t(lang, "Scheduled period ends", "نهاية موعد الصيانة")}</span><strong>{fmtCairoDateTime(record.end_date, lang)}</strong></div></div>
+                            <div className="adm-maintenance-active-meta"><span>{record.status === "in_progress" ? t(lang, "Started", "بدأت") : t(lang, "Starts", "تبدأ")}: {fmtCairoDateTime(record.start_date, lang)}</span></div>
                             <div className="adm-row-actions">
                                 {record.status === "scheduled" && <button className="adm-btn adm-btn--ghost adm-btn--sm" type="button" disabled={busy === record.maintenance_id} onClick={() => applyAction(record, "cancel")}>{busy === record.maintenance_id ? t(lang, "Updating…", "جارٍ التحديث…") : t(lang, "Cancel schedule", "إلغاء الجدولة")}</button>}
                                 {record.status === "in_progress" && <>
-                                <button className="adm-btn adm-btn--ghost adm-btn--sm" type="button" disabled={busy === record.maintenance_id} onClick={() => { const end = new Date(record.end_date); setDeadlineError(""); setEditor({ id: record.maintenance_id, name: record.court_name, date: localDateInput(end), time: `${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}` }); }}>{t(lang, "Change return time", "تعديل موعد العودة")}</button>
+                                <button className="adm-btn adm-btn--ghost adm-btn--sm" type="button" disabled={busy === record.maintenance_id} onClick={() => { setDeadlineError(""); setEditor({ id: record.maintenance_id, name: record.court_name, ...splitCairoDateTime(record.end_date) }); }}>{t(lang, "Change return time", "تعديل موعد العودة")}</button>
                                 <button className="adm-btn adm-btn--primary adm-btn--sm" type="button" disabled={busy === record.maintenance_id} onClick={() => applyAction(record, "return")}>{busy === record.maintenance_id ? t(lang, "Updating…", "جارٍ التحديث…") : t(lang, "Return from maintenance", "إعادة الملعب")}</button>
                                 </>}
                             </div>
                         </article>)}</div><AdminPagination total={total} page={page} onChange={setPage} lang={lang} /></>}
             {editor && <Modal title={t(lang, `Change return time · ${editor.name}`, `تعديل موعد العودة · ${editor.name}`)} onClose={() => busy === null && setEditor(null)} closeDisabled={busy !== null}>
                 <form className="adm-form" onSubmit={saveDeadline} noValidate><p className="adm-card-sub">{t(lang, "The court stays unavailable until this time.", "سيظل الملعب غير متاح حتى هذا الموعد.")}</p>
-                    <div className="adm-maintenance-datetime"><input aria-label={t(lang, "Return date", "تاريخ العودة")} type="date" min={localDateInput()} className={`adm-input ${deadlineError ? "has-error" : ""}`} value={editor.date} onChange={(e) => { setEditor((v) => ({ ...v, date: e.target.value })); setDeadlineError(""); }} />
+                    <div className="adm-maintenance-datetime"><input aria-label={t(lang, "Return date", "تاريخ العودة")} type="date" min={cairoDateTimeInput().slice(0, 10)} className={`adm-input ${deadlineError ? "has-error" : ""}`} value={editor.date} onChange={(e) => { setEditor((v) => ({ ...v, date: e.target.value })); setDeadlineError(""); }} />
                         <input aria-label={t(lang, "Return time", "وقت العودة")} type="time" className={`adm-input ${deadlineError ? "has-error" : ""}`} value={editor.time} onChange={(e) => { setEditor((v) => ({ ...v, time: e.target.value })); setDeadlineError(""); }} /></div>
                     {deadlineError && <p className="adm-field-error">{deadlineError}</p>}
                     <div className="adm-modal-actions"><button className="adm-btn adm-btn--ghost" type="button" onClick={() => setEditor(null)} disabled={busy !== null}>{t(lang, "Cancel", "إلغاء")}</button><button className="adm-btn adm-btn--primary" type="submit" disabled={busy !== null}>{t(lang, "Save deadline", "حفظ الموعد")}</button></div>
@@ -1309,7 +1336,7 @@ function AdminsSection({ showFeedback, lang, isHeadAdmin, currentUserId }) {
     };
 
     return <div className="adm-section">
-        <div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Admin Team", "فريق المشرفين")}</h2><p className="adm-page-sub">{isHeadAdmin ? t(lang, "View administrators, add new accounts, or remove added administrators.", "استعرض المشرفين وأضف حسابات جديدة أو احذف المشرفين المضافين.") : t(lang, "View administrators and add a new admin account.", "استعرض المشرفين وأضف حساب مشرف جديد.")}</p></div><button className="adm-btn adm-btn--ghost" type="button" onClick={() => void loadAdmins()} disabled={loadingAdmins}>{loadingAdmins ? t(lang, "Loading…", "جارٍ التحميل…") : t(lang, "Refresh", "تحديث")}</button></div>
+        <div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Admin Team", "فريق المشرفين")}</h2><p className="adm-page-sub">{isHeadAdmin ? t(lang, "View administrators, add new accounts, or remove added administrators.", "استعرض المشرفين وأضف حسابات جديدة أو احذف المشرفين المضافين.") : t(lang, "View administrators and add a new admin account.", "استعرض المشرفين وأضف حساب مشرف جديد.")}</p></div><button className="adm-btn adm-btn--light" type="button" onClick={() => void loadAdmins()} disabled={loadingAdmins}><DashboardIcon name="refresh" size={15} />{loadingAdmins ? t(lang, "Loading…", "جارٍ التحميل…") : t(lang, "Refresh", "تحديث")}</button></div>
         <div className="adm-card"><form className="adm-form" onSubmit={submit} noValidate>
             <h3 className="adm-card-title">{t(lang, "Create Administrator", "إضافة مشرف")}</h3>
             <div className="adm-form-row">
@@ -1509,7 +1536,7 @@ function AdminWalletSection({ lang }) {
         catch (error) { setHistoryError(error.message); }
         finally { setBusyTransactionId(null); }
     };
-    return <div className="adm-section"><div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Wallet", "???????")}</h2></div><button className="adm-btn adm-btn--ghost" type="button" onClick={() => void refresh()} disabled={refreshing}>{refreshing ? t(lang, "Refreshing…", "جارٍ التحديث…") : t(lang, "Refresh", "تحديث")}</button></div>
+    return <div className="adm-section"><div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Wallet", "???????")}</h2></div><button className="adm-btn adm-btn--light" type="button" onClick={() => void refresh()} disabled={refreshing}><DashboardIcon name="refresh" size={15} />{refreshing ? t(lang, "Refreshing…", "جارٍ التحديث…") : t(lang, "Refresh", "تحديث")}</button></div>
         <section className="adm-card adm-wallet-balance"><span>{t(lang, "Available balance", "?????? ??????")}</span><strong>{wallet.loading ? "…" : fmtMoney(wallet.balance)}</strong>{wallet.error && <p className="adm-field-error">{wallet.error}</p>}</section>
         <form className="adm-card adm-wallet-adjust" onSubmit={submit}><h3>{t(lang, "Manage balance", "????? ??????")}</h3><div className="adm-wallet-adjust-row"><select className="adm-input adm-select" value={action} onChange={(event) => setAction(event.target.value)}><option value="add">{t(lang, "Add money", "????? ?????")}</option><option value="remove">{t(lang, "Remove money", "??? ?????")}</option></select><input className="adm-input" type="number" min="0.01" step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={t(lang, "Amount (EGP)", "?????? (????)")} /><input className="adm-input" value={note} maxLength={150} onChange={(event) => setNote(event.target.value)} placeholder={t(lang, "Note", "??????")} /><button className="adm-btn adm-btn--primary" disabled={saving}>{t(lang, "Save", "???")}</button></div></form>        <form className="adm-card adm-wallet-adjust adm-wallet-credit-form" onSubmit={submitCredit}>
             <h3>{t(lang, "Add money to a member or coach", "\u0625\u0636\u0627\u0641\u0629 \u0631\u0635\u064a\u062f \u0644\u0639\u0636\u0648 \u0623\u0648 \u0645\u062f\u0631\u0628")}</h3>
@@ -1681,6 +1708,7 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
     };
 
     const isRtl = lang === "ar";
+    const sectionHasOwnRefresh = ["coaches", "maintenance", "wallet", "tournaments", "admins", "reports"].includes(activeSection);
     const displayName =
         profile?.name ||
         user?.name ||
@@ -1824,11 +1852,11 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
             {/* Main Content */}
             <main className="adm-main">
                 <div style={{ maxWidth: "1060px", margin: "0 auto", padding: "18px 28px 0" }}>
-                    <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+                    {!sectionHasOwnRefresh && <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
                         <button type="button" className="adm-btn adm-btn--light" onClick={refreshDashboard} disabled={refreshingDashboard}>
                             <DashboardIcon name="refresh" /> {refreshingDashboard ? t(lang, "Refreshing…", "جارٍ التحديث…") : t(lang, "Refresh", "تحديث")}
                         </button>
-                    </div>
+                    </div>}
                     {loading && (
                         <div className="adm-loading-banner">
                             {t(lang, "Loading live admin data from ClubHub backend…", "جاري تحميل بيانات الإدارة الحية من الخادم…")}
