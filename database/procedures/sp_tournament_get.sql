@@ -13,18 +13,19 @@ BEGIN
     SET NOCOUNT ON;
 
     DECLARE @today DATE = CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time');
+    DECLARE @now DATETIME2 = CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time' AS DATETIME2);
     UPDATE dbo.[tournament]
     SET status = CASE
-        WHEN prize_awarded = 1 OR winner_team_id IS NOT NULL OR winner_team_name_snapshot IS NOT NULL THEN 'completed'
-        WHEN @today < start_date THEN 'upcoming'
+        WHEN winner_team_id IS NOT NULL OR winner_team_name_snapshot IS NOT NULL THEN 'completed'
+        WHEN @now < CAST(CONCAT(start_date,' ',CONVERT(varchar(8),start_time,108)) AS datetime2) THEN 'upcoming'
         WHEN @today <= end_date THEN 'in_progress'
         ELSE 'completed'
     END
     WHERE tournament_id = @tournament_id
       AND status <> 'cancelled'
       AND status <> CASE
-          WHEN prize_awarded = 1 OR winner_team_id IS NOT NULL OR winner_team_name_snapshot IS NOT NULL THEN 'completed'
-          WHEN @today < start_date THEN 'upcoming'
+          WHEN winner_team_id IS NOT NULL OR winner_team_name_snapshot IS NOT NULL THEN 'completed'
+          WHEN @now < CAST(CONCAT(start_date,' ',CONVERT(varchar(8),start_time,108)) AS datetime2) THEN 'upcoming'
           WHEN @today <= end_date THEN 'in_progress'
           ELSE 'completed'
       END;
@@ -36,12 +37,12 @@ BEGIN
         t.sport_id,
         s.name AS sport_name,
         t.start_date,
+        t.start_time,
         t.end_date,
         t.entry_fee,
         t.max_teams,
         t.team_size,
         t.prize,
-        t.prize_awarded,
         t.winner_team_id,
         COALESCE(w.name,t.winner_team_name_snapshot) AS winner_team_name,
         t.status,
@@ -77,7 +78,7 @@ BEGIN
         CONVERT(VARCHAR(5), m.start_time, 108) AS start_time,
         CONVERT(VARCHAR(5), m.end_time, 108) AS end_time,
         m.result,
-        m.status,
+        CASE WHEN m.result IS NULL THEN 'scheduled' ELSE 'completed' END AS status,
         m.team1_id,
         t1.name AS team1_name,
         m.team2_id,

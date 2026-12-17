@@ -19,7 +19,6 @@ import {
 } from '../../data/tournamentDao.js';
 
 const statuses = new Set(['upcoming', 'in_progress', 'completed', 'cancelled']);
-const matchStatuses = new Set(['scheduled', 'in_progress', 'completed', 'cancelled']);
 const positiveId = value => /^\d+$/.test(String(value)) && Number(value) > 0;
 const validDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 const validTime = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(value);
@@ -65,7 +64,7 @@ export async function detail(req, res) {
 
 export async function createTournament(req, res) {
     const body = req.body || {};
-    const { sportId, name, startDate, endDate, entryFee = 0, maxTeams, teamSize = 5, prize = 0 } = body;
+    const { sportId, name, startDate, startTime, endDate, entryFee = 0, maxTeams, teamSize = 5, prize = 0 } = body;
 
     if (
         !positiveId(sportId) ||
@@ -73,6 +72,7 @@ export async function createTournament(req, res) {
         !name.trim() ||
         name.trim().length > 150 ||
         !validDate(startDate) ||
+        !validTime(startTime) ||
         !validDate(endDate) ||
         endDate < startDate ||
         !Number.isFinite(Number(entryFee)) ||
@@ -96,6 +96,7 @@ export async function createTournament(req, res) {
             sportId: Number(sportId),
             name: name.trim(),
             startDate,
+            startTime,
             endDate,
             entryFee: Number(entryFee),
             maxTeams: Number(maxTeams),
@@ -238,11 +239,11 @@ export async function scheduleMatch(req, res) {
 
 export async function recordMatchResult(req, res) {
     const { matchId } = req.params;
-    const { result = null, winnerTeamId = null, status = 'completed' } = req.body || {};
+    const { result = null, winnerTeamId = null } = req.body || {};
     const hasWinner = winnerTeamId !== null && winnerTeamId !== '';
     const hasResult = typeof result === 'string' && Boolean(result.trim());
 
-    if (!positiveId(matchId) || !matchStatuses.has(status) || !hasResult || !positiveId(winnerTeamId)) {
+    if (!positiveId(matchId) || !hasResult || !positiveId(winnerTeamId)) {
         return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a result and select the winning team.' });
     }
 
@@ -252,7 +253,6 @@ export async function recordMatchResult(req, res) {
             matchId: Number(matchId),
             result: result.trim(),
             winnerTeamId: Number(winnerTeamId),
-            status,
         });
         return res.json({ match });
     } catch (error) {

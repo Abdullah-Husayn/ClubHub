@@ -14,7 +14,7 @@ import {
 
 const t = (lang, en, ar) => (lang === "ar" ? ar : en);
 const localDateISO = (value = new Date()) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
-const blankTournament = { name: "", sportId: "", startDate: "", endDate: "", entryFee: "0", maxTeams: "8", teamSize: "5", prize: "0" };
+const blankTournament = { name: "", sportId: "", startDate: "", startTime: "18:00", endDate: "", entryFee: "0", maxTeams: "8", teamSize: "5", prize: "0" };
 const blankMatch = { tournamentId: "", team1Id: "", team2Id: "", courtId: "", refereeId: "", round: "", matchDate: "", startTime: "18:00", endTime: "19:00" };
 let tournamentSectionCache = null;
 const isRetryableLoadError = (error) => !error.status || (error.status >= 500 && error.code !== "TOURNAMENT_DB_UPDATE_REQUIRED");
@@ -82,8 +82,8 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
     const eligibleCourts = courts.filter((x) => x.status === "available" && Number(x.sport_id) === selectedSportId);
     const eligibleReferees = data.referees.filter((x) => x.is_available && Number(x.sport_id) === selectedSportId);
     const matches = useMemo(() => data.matches.slice().sort((a, b) => `${a.match_date}${a.start_time}`.localeCompare(`${b.match_date}${b.start_time}`)), [data.matches]);
-    const currentTournaments = data.tournaments.filter((tour) => !tour.prize_awarded);
-    const endedTournaments = data.tournaments.filter((tour) => Boolean(tour.prize_awarded));
+    const currentTournaments = data.tournaments.filter((tour) => !tour.winner_team_id);
+    const endedTournaments = data.tournaments.filter((tour) => Boolean(tour.winner_team_id));
     const visibleTournaments = pageSlice(currentTournaments, tournamentPage);
     const visibleEndedTournaments = pageSlice(endedTournaments, endedPage);
     const visibleMatches = pageSlice(matches, matchPage);
@@ -117,7 +117,7 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
     const saveTournament = (e) => {
         e.preventDefault();
         const validAmount = (value) => /^\d+(?:\.\d{1,2})?$/.test(value) && Number(value) <= 99999999.99;
-        if (!form.name.trim() || !form.sportId || !form.startDate || !form.endDate || form.endDate < form.startDate || Number(form.maxTeams) < 2 || !Number.isInteger(Number(form.teamSize)) || Number(form.teamSize) < 2 || Number(form.teamSize) > 50 || !validAmount(form.entryFee) || !validAmount(form.prize)) {
+        if (!form.name.trim() || !form.sportId || !form.startDate || !form.startTime || !form.endDate || form.endDate < form.startDate || Number(form.maxTeams) < 2 || !Number.isInteger(Number(form.teamSize)) || Number(form.teamSize) < 2 || Number(form.teamSize) > 50 || !validAmount(form.entryFee) || !validAmount(form.prize)) {
             setError(t(lang, "Enter valid tournament details. Fees and prizes must be numbers from 0 to 99,999,999.99 EGP.", "أدخل بيانات البطولة بشكل صحيح. يجب أن تكون الرسوم والجوائز أرقامًا بين 0 و99,999,999.99 جنيه.")); return;
         }
         const action = () => editingId ? updateTournament(editingId, form, sports) : createTournament(form, sports);
@@ -126,7 +126,7 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
     };
     const editTournament = (item) => {
         setEditingId(item.tournament_id);
-        setForm({ name: item.name, sportId: String(item.sport_id), startDate: String(item.start_date).slice(0, 10), endDate: String(item.end_date).slice(0, 10), entryFee: String(item.entry_fee), maxTeams: String(item.max_teams), teamSize: String(item.team_size || 5), prize: String(item.prize) });
+        setForm({ name: item.name, sportId: String(item.sport_id), startDate: String(item.start_date).slice(0, 10), startTime: String(item.start_time || "18:00").slice(0, 5), endDate: String(item.end_date).slice(0, 10), entryFee: String(item.entry_fee), maxTeams: String(item.max_teams), teamSize: String(item.team_size || 5), prize: String(item.prize) });
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
     const confirmTournamentCancellation = async () => {
@@ -154,7 +154,8 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
                 <form className="adm-form" onSubmit={saveTournament}><div className="adm-form-row">
                     <Field label={t(lang, "Tournament name", "\u0627\u0633\u0645 \u0627\u0644\u0628\u0637\u0648\u0644\u0629")}><input className="adm-input" value={form.name} onChange={field(setForm, "name")} required /></Field>
                     <Field label={t(lang, "Sport", "\u0627\u0644\u0631\u064a\u0627\u0636\u0629")}><select className="adm-input adm-select" value={form.sportId} onChange={field(setForm, "sportId")} required><option value="">{t(lang, "Choose sport", "\u0627\u062e\u062a\u0631 \u0627\u0644\u0631\u064a\u0627\u0636\u0629")}</option>{sports.map((s) => <option key={s.sport_id} value={s.sport_id}>{s.name}</option>)}</select></Field>
-                    <Field label={t(lang, "First day", "\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0628\u062f\u0627\u064a\u0629")}><input className="adm-input" type="date" value={form.startDate} onChange={field(setForm, "startDate")} required /></Field>
+                    <Field label={t(lang, "Start date", "\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0628\u062f\u0627\u064a\u0629")}><input className="adm-input" type="date" value={form.startDate} onChange={field(setForm, "startDate")} required /></Field>
+                    <Field label={t(lang, "Start time", "\u0648\u0642\u062a \u0627\u0644\u0628\u062f\u0627\u064a\u0629")}><input className="adm-input" type="time" value={form.startTime} onChange={field(setForm, "startTime")} required /></Field>
                     <Field label={t(lang, "Last day", "\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u0646\u0647\u0627\u064a\u0629")}><input className="adm-input" type="date" min={form.startDate} value={form.endDate} onChange={field(setForm, "endDate")} required /></Field>
                     <Field label={t(lang, "Team limit", "\u0627\u0644\u062d\u062f \u0627\u0644\u0623\u0642\u0635\u0649 \u0644\u0644\u0641\u0631\u0642")}><input className="adm-input" type="number" min="2" value={form.maxTeams} onChange={field(setForm, "maxTeams")} required /></Field>
                     <Field label={t(lang, "Members per team", "\u0627\u0644\u0623\u0639\u0636\u0627\u0621 \u0641\u064a \u0643\u0644 \u0641\u0631\u064a\u0642")}><input className="adm-input" type="number" min="2" max="50" value={form.teamSize} onChange={field(setForm, "teamSize")} required /></Field>
@@ -166,14 +167,11 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
                 {visibleTournaments.map((tour) => {
                     const count = tour.registered_team_ids?.length || 0;
                     const tournamentTeams = data.teams.filter((team) => Number(team.tournament_id) === Number(tour.tournament_id));
-                    const eligibleWinnerTeams = tournamentTeams.filter((team) => team.is_registered);
                     const startIso = String(tour.start_date || "").slice(0, 10);
-                    const hasStarted = tour.status !== "upcoming" && (!startIso || startIso <= todayIso);
-                    const canSelectWinner = hasStarted && tour.status !== "cancelled" && eligibleWinnerTeams.length > 0;
                     return <article className="adm-plan-card" key={tour.tournament_id}>
                         <div className="adm-card-head"><h3 className="adm-card-title">{tour.name}</h3><span className="adm-badge adm-badge--blue">{tour.status}</span></div>
                         <p className="adm-card-sub">{tour.sport_name} · {t(lang, "Single elimination", "خروج المغلوب")}</p>
-                        <p>{String(tour.start_date).slice(0, 10)} – {String(tour.end_date).slice(0, 10)}</p>
+                        <p>{String(tour.start_date).slice(0, 10)} · {String(tour.start_time || "18:00").slice(0, 5)} – {String(tour.end_date).slice(0, 10)}</p>
                         <p>{t(lang, "Registered teams", "الفرق المسجلة")}: {count}/{tour.max_teams} · {t(lang, "Members per team", "الأعضاء لكل فريق")}: {tour.team_size} · {t(lang, "Entry", "الاشتراك")}: EGP {Number(tour.entry_fee).toFixed(2)} · {t(lang, "Prize", "الجائزة")}: EGP {Number(tour.prize).toFixed(2)}</p>
 
                         <div className="adm-tournament-team-list">
@@ -200,25 +198,7 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
                         <div className="adm-tournament-actions">
                             <button className="adm-btn adm-btn--danger" type="button" disabled={saving} onClick={() => setCancelTarget(tour)}>{t(lang, "Cancel tournament and refund", "إلغاء البطولة ورد الرسوم")}</button>
                         </div>
-                        <Field label={t(lang, "Tournament winner", "الفريق الفائز")}>
-                            <select
-                                className="adm-input adm-select"
-                                value={tour.winner_team_id || ""}
-                                disabled={saving || !canSelectWinner}
-                                onChange={(e) => {
-                                    if (!e.target.value && !tour.winner_team_id) return;
-                                    run(() => updateTournament(tour.tournament_id, { winnerTeamId: e.target.value || null }, sports), t(lang, "Tournament winner updated.", "تم تحديث الفائز بالبطولة."));
-                                }}
-                            >
-                                <option value="">{t(lang, "Not decided", "لم يحدد بعد")}</option>
-                                {eligibleWinnerTeams.map((team) => <option key={team.team_id} value={team.team_id}>{team.name}</option>)}
-                            </select>
-                            {!hasStarted ? (
-                                <small className="adm-card-sub">{t(lang, "A winner can only be selected once the tournament start date arrives.", "لا يمكن تحديد الفائز قبل حلول تاريخ بداية البطولة.")}</small>
-                            ) : eligibleWinnerTeams.length === 0 ? (
-                                <small className="adm-card-sub">{t(lang, "No registered teams are available to select as winner.", "لا توجد فرق مسجلة لاختيار فائز.")}</small>
-                            ) : null}
-                        </Field>
+                        {tour.winner_team_name && <p>{t(lang, "Automatic winner", "الفائز تلقائيًا")}: {tour.winner_team_name}</p>}
                         <button className="adm-btn adm-btn--light" type="button" onClick={() => editTournament(tour)}>{t(lang, "Edit details", "تعديل التفاصيل")}</button>
                     </article>;
                 })}
@@ -308,8 +288,8 @@ function MatchCard({ match, tournament, teams, lang, saving, onSave }) {
         : false;
     const hasSavedResult = typeof match.result === "string" && Boolean(match.result.trim());
     const locked = hasSavedResult
-        || ["completed", "cancelled"].includes(match.status)
-        || Boolean(tournament?.prize_awarded || tournament?.winner_team_id);
+        || match.status === "completed"
+        || Boolean(tournament?.winner_team_id);
     const outcomeName = match.winner_team_name || participatingTeams.find((team) => Number(team.team_id) === Number(match.winner_team_id))?.name || "—";
 
     return (
@@ -347,7 +327,6 @@ function MatchCard({ match, tournament, teams, lang, saving, onSave }) {
                             onClick={() => onSave({
                                 result,
                                 winnerTeamId: outcome,
-                                status: "completed",
                             })}
                         >
                             {t(lang, "Save result", "حفظ نتيجة المباراة")}

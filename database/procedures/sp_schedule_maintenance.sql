@@ -68,7 +68,7 @@ BEGIN
             SELECT 1
             FROM dbo.[match] WITH (UPDLOCK, HOLDLOCK)
             WHERE court_id = @court_id
-              AND status IN ('scheduled', 'in_progress')
+              AND result IS NULL
               AND CAST(CONCAT(match_date, ' ', CONVERT(VARCHAR(8), end_time, 108)) AS DATETIME2) > @start_date
               AND CAST(CONCAT(match_date, ' ', CONVERT(VARCHAR(8), start_time, 108)) AS DATETIME2) < @end_date
         )
