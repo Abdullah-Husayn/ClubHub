@@ -51,7 +51,7 @@ export async function fetchMemberCourtSlots({ courtId, date, duration = 1 }) {
         headers: getAuthHeaders(),
     });
     const data = await handleResponse(res);
-    return data.slots || [];
+    return { slots: data.slots || [], dailySlots: data.dailySlots || [] };
 }
 
 export async function createMemberBooking({ courtId, playDate, startTime, duration }) {

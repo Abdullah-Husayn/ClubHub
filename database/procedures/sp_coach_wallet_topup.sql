@@ -1,3 +1,8 @@
+-- Purpose: Atomically add funds to the authenticated coach's internal wallet,
+--          record the wallet transaction, and notify the coach.
+-- Parameters: @coach_id, @amount.
+-- Tables touched: user, coach, wallet_transaction, notification, user_notification.
+-- Caller: POST /api/coach/wallet/topup.
 CREATE OR ALTER PROCEDURE dbo.sp_coach_wallet_topup
     @coach_id INT,
     @amount DECIMAL(10,2)
@@ -6,34 +11,50 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    IF @amount IS NULL OR @amount <= 0
-        THROW 51051, 'INVALID_AMOUNT', 1;
-
-    IF NOT EXISTS (SELECT 1 FROM dbo.[coach] WHERE user_id = @coach_id)
-        THROW 51052, 'COACH_NOT_FOUND', 1;
+    IF @amount IS NULL OR @amount <= 0 OR @amount > 99999999.99
+        THROW 51020, 'INVALID_AMOUNT', 1;
 
     BEGIN TRANSACTION;
+    BEGIN TRY
+        DECLARE @new_balance DECIMAL(10,2);
+        SELECT @new_balance = wallet_balance
+        FROM dbo.[user] AS u WITH (UPDLOCK, HOLDLOCK)
+        JOIN dbo.coach AS co ON co.user_id = u.user_id
+        WHERE u.user_id = @coach_id;
 
-    UPDATE dbo.[user] WITH (ROWLOCK)
-    SET wallet_balance = wallet_balance + @amount
-    WHERE user_id = @coach_id;
+        IF @new_balance IS NULL THROW 51021, 'COACH_NOT_FOUND', 1;
 
-    INSERT INTO dbo.wallet_transaction
-        (user_id, amount, type, status, description)
-    VALUES
-        (@coach_id, @amount, 'topup', 'completed', N'Wallet top-up');
+        UPDATE dbo.[user]
+        SET wallet_balance = wallet_balance + @amount
+        WHERE user_id = @coach_id;
+        SET @new_balance = @new_balance + @amount;
 
-    DECLARE @transaction_id INT = CONVERT(INT, SCOPE_IDENTITY());
-    DECLARE @new_balance DECIMAL(10,2);
-    SELECT @new_balance = wallet_balance FROM dbo.[user] WHERE user_id = @coach_id;
+        INSERT INTO dbo.wallet_transaction
+            (user_id, amount, type, status, description)
+        VALUES
+            (@coach_id, @amount, 'topup', 'completed',
+             N'Coach wallet top-up');
+        DECLARE @transaction_id INT = CONVERT(INT, SCOPE_IDENTITY());
 
-    COMMIT TRANSACTION;
+        DECLARE @message NVARCHAR(500) = CONCAT(
+            N'Your wallet was topped up by ', FORMAT(@amount, 'N2'), N' EGP.');
+        INSERT INTO dbo.notification (message, type, sent_at)
+        VALUES (@message, 'wallet', SYSUTCDATETIME());
 
-    SELECT
-        @transaction_id AS transaction_id,
-        @coach_id AS coach_id,
-        @amount AS amount,
-        @new_balance AS new_balance,
-        CONVERT(VARCHAR(10), SYSUTCDATETIME(), 23) AS tx_date;
-END
+        DECLARE @notification_id INT = CONVERT(INT, SCOPE_IDENTITY());
+        INSERT INTO dbo.user_notification (notification_id, user_id, is_read)
+        VALUES (@notification_id, @coach_id, 0);
+
+        COMMIT TRANSACTION;
+        SELECT @transaction_id AS transaction_id, @amount AS amount,
+               @new_balance AS wallet_balance,
+               N'Coach wallet top-up' AS description,
+               @new_balance AS new_balance,
+               CONVERT(VARCHAR(10), SYSUTCDATETIME(), 23) AS tx_date;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH
+END;
 GO

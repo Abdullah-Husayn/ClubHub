@@ -1,5 +1,8 @@
 # Tournaments, Teams & Referees API
 
+## Court Availability
+- `GET /api/member/court-slots?courtId=...&date=YYYY-MM-DD&duration=1-4` — member; return the database-backed hourly status grid and start times that fit the selected booking duration.
+
 ## Coach Ratings
 - `POST /api/member/ratings` — member; create or update the authenticated member's rating for an accepted coach (`{ "coachId", "score": 1-5, "comment" }`).
 - `GET /api/coach/ratings` — coach; read ratings submitted by members for the authenticated coach.
@@ -30,3 +33,8 @@
 - `POST /api/referees` — admin; add a referee (`firstName`, `lastName`, `phone`, `salary`, `sportId`, `isAvailable`).
 - `PUT /api/referees/:refereeId` — admin; edit referee details, sport specialization, salary, or availability.
 - `POST /api/member/bookings` — members book and pay for an available court slot directly; the database procedure checks conflicts and charges the wallet atomically.
+- `GET /api/coach/courts/:courtId/slots?date=YYYY-MM-DD` — coach; load hourly court availability for a session.
+- `POST /api/coach/programs/:programId/sessions` — coach; reserve a court session, charge the coach wallet, and send a notification atomically.
+- `POST /api/coach/wallet/topup` — coach; confirm an amount to credit the internal wallet, record the transaction, and notify the coach atomically.
+- `GET /api/wallet/admin/users?search=...` — admin; search members and coaches before crediting a wallet.
+- `POST /api/wallet/admin/credit` — admin; credit a member or coach wallet, record the transaction, and send a notification.

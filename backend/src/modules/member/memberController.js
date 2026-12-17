@@ -29,18 +29,28 @@ export async function getMemberDashboard(req, res) {
 export async function getMemberCourtSlots(req, res) {
     try {
         const { courtId, date, duration } = req.query;
-        if (!courtId || !date) {
-            return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'courtId and date are required.' });
+        const parsedCourtId = Number(courtId);
+        const parsedDuration = duration === undefined ? 1 : Number(duration);
+        const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? new Date(`${date}T00:00:00Z`) : null;
+        if (!Number.isInteger(parsedCourtId) || parsedCourtId < 1 || !parsedDate ||
+            Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date ||
+            !Number.isInteger(parsedDuration) || parsedDuration < 1 || parsedDuration > 4) {
+            return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid court, date, and duration.' });
         }
-        const slots = await getMemberAvailableSlotsFromDb({
-            courtId: parseInt(courtId, 10),
+        const { availableStarts, dailySlots } = await getMemberAvailableSlotsFromDb({
+            courtId: parsedCourtId,
             playDate: date,
-            durationHours: duration ? parseInt(duration, 10) : 1,
+            durationHours: parsedDuration,
+            memberId: req.user.userId,
         });
-        return res.status(200).json({ slots });
+        return res.status(200).json({ slots: availableStarts, dailySlots });
     } catch (err) {
         console.error('Error fetching member court slots:', err.message);
-        return res.status(500).json({ code: 'SERVER_ERROR', message: 'Failed to fetch available slots.' });
+        const courtNotFound = err.code === 'COURT_NOT_FOUND' || err.number === 51001;
+        return res.status(courtNotFound ? 404 : 500).json({
+            code: courtNotFound ? 'COURT_NOT_FOUND' : 'SERVER_ERROR',
+            message: courtNotFound ? 'Court not found.' : 'Failed to fetch available slots.',
+        });
     }
 }
 

@@ -6,6 +6,8 @@ import {
     getAdminWalletHistoryFromDb,
     editAdminWalletTransactionInDb,
     deleteAdminWalletTransactionInDb,
+    findWalletUsersForAdminInDb,
+    creditUserWalletAsAdminInDb,
 } from '../../data/walletDao.js';
 
 /**
@@ -54,6 +56,34 @@ export async function adjustAdminWallet(req, res) {
     } catch (err) {
         if (err.number === 51003) return res.status(400).json({ code: 'INSUFFICIENT_BALANCE', message: 'The wallet does not have enough money.' });
         return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not update wallet.' });
+    }
+}
+
+export async function getAdminWalletUsers(req, res) {
+    try {
+        const search = String(req.query.search || '').trim().slice(0, 100);
+        const users = await findWalletUsersForAdminInDb(search);
+        return res.status(200).json({ users });
+    } catch (err) {
+        return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not load wallet users.' });
+    }
+}
+
+export async function creditUserWalletAsAdmin(req, res) {
+    const targetUserId = Number(req.body?.userId);
+    const amount = Number(req.body?.amount);
+    const note = req.body?.note == null ? '' : req.body.note;
+    if (!Number.isInteger(targetUserId) || targetUserId <= 0 || !Number.isFinite(amount) || amount <= 0 || amount > 99999999.99 || typeof note !== 'string' || note.length > 150) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a user and enter a valid positive amount and note.' });
+    }
+    try {
+        const entry = await creditUserWalletAsAdminInDb({ adminId: req.user.userId, targetUserId, amount, note: note.trim() });
+        return res.status(201).json({ entry, walletBalance: entry.wallet_balance });
+    } catch (err) {
+        if (err.number === 51004) return res.status(403).json({ code: 'ADMIN_NOT_FOUND', message: 'An administrator account is required.' });
+        if (err.number === 51006) return res.status(404).json({ code: 'WALLET_USER_NOT_FOUND', message: 'Choose an existing member or coach.' });
+        if (err.number === 51005) return res.status(400).json({ code: 'INVALID_AMOUNT', message: 'Enter a positive credit amount.' });
+        return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not add money to this wallet.' });
     }
 }
 

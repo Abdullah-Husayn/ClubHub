@@ -10,7 +10,6 @@ import {
     updateCoachSession,
     cancelCoachSession,
     cancelCoachProgram,
-    approveCoachProgram,
     fetchCoachTrainees,
     fetchCoachRatings,
     fetchCoachWallet,
@@ -20,6 +19,8 @@ import {
     markAllCoachNotificationsRead,
     markCoachNotificationRead,
     saveSessionAttendance,
+    fetchCoachCourts,
+    fetchCoachCourtSlots,
 } from "../../services/coachApi";
 import "../../styles/coach.css";
 import "../../styles/dashboard-shell.css";
@@ -32,16 +33,6 @@ import RatingStars from "../../components/RatingStars";
 import { walletTransactionText } from "../../utils/walletTransactionText";
 
 /* ─── Available sports & courts ───────────────────────────────── */
-const COURTS_BY_SPORT = {
-    Football:   ["Main Stadium Pitch (Grass)", "Field 2 (Artificial Turf)", "Field 3 – Youth Academy Pitch"],
-    Basketball: ["Main Indoor Arena (Hardwood)", "Court B (Outdoor Court)"],
-    Tennis:     ["Center Court (Clay)", "Court 2 (Hard Court)", "Court 3 (Grass Court)", "Court 4 (Hard Court - Floodlit)"],
-    Padel:      ["Padel Court 1 (Panoramic Glass)", "Padel Court 2 (Panoramic Glass)", "Padel Court 3 (Standard)", "Padel Court 4 (Standard)"],
-    Volleyball: ["Olympic Indoor Volleyball Court", "Beach Volleyball Arena"],
-    Badminton:  ["Hall A – Court 1", "Hall A – Court 2"],
-    Squash:     ["Glass Court 1 (Championship)", "Court 2 (Standard Air Conditioned)", "Court 3 (Standard Air Conditioned)", "Court 4 (Standard Air Conditioned)"],
-    Futsal:     ["Indoor Futsal Arena 1"],
-};
 const SPORT_LABELS_AR = {
     Football: "كرة القدم", Basketball: "كرة السلة", Tennis: "التنس", Padel: "بادل",
     Volleyball: "الكرة الطائرة", Badminton: "الريشة الطائرة", Squash: "الإسكواش", Futsal: "كرة الصالات",
@@ -60,10 +51,43 @@ const localDateInput = (date = new Date()) => {
     const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
     return local.toISOString().slice(0, 10);
 };
+const addDateDays = (date, days) => {
+    const result = parseLocalDate(date);
+    result.setDate(result.getDate() + days);
+    return localDateInput(result);
+};
+const sessionDateChoices = (program) => {
+    const firstDate = program.startDate && program.startDate > localDateInput() ? program.startDate : localDateInput();
+    return Array.from({ length: 7 }, (_, index) => addDateDays(firstDate, index))
+        .filter((date) => !program.endDate || date <= program.endDate);
+};
+const formatDateChoice = (date, lang) => parseLocalDate(date).toLocaleDateString(
+    lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB",
+    { weekday: "short", day: "numeric", month: "short" },
+);
 const timeToMinutes = (time) => {
     if (!time) return 0;
     const [hours, minutes] = time.split(":").map(Number);
     return (hours || 0) * 60 + (minutes || 0);
+};
+const formatHour = (time) => {
+    const [hours] = String(time || "").split(":").map(Number);
+    return `${String(hours || 0).padStart(2, "0")}:00`;
+};
+const addHours = (time, count) => {
+    const minutes = timeToMinutes(time) + Number(count || 0) * 60;
+    if (minutes >= 1440) return "24:00";
+    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:00`;
+};
+const hourStarts = (time, count) => Array.from({ length: count }, (_, index) => {
+    const minutes = timeToMinutes(time) + index * 60;
+    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:00`;
+});
+const sessionHoursBetween = (startTime, endTime) => {
+    const end = String(endTime).startsWith("23:59:59") || String(endTime) === "24:00"
+        ? 1440
+        : timeToMinutes(endTime);
+    return Math.max(1, Math.round((end - timeToMinutes(startTime)) / 60));
 };
 const dateAtTime = (date, time) => {
     const result = parseLocalDate(date);
@@ -168,23 +192,25 @@ function DashboardSection({ coach, programs, lang, totalEarnings, onNavigate }) 
 }
 
 /* ─── Section: Programs ───────────────────────────────────────── */
-function ProgramsSection({ programs, setPrograms, setNotifications, attendance, setAttendance, coachSport, lang, trainees }) {
+function ProgramsSection({ programs, setPrograms, setNotifications, attendance, setAttendance, coachSport, walletBalance, setWalletBalance, lang, trainees }) {
     const [selected, setSelected]   = useState(null);
     const [showForm, setShowForm]   = useState(false);
     const [submitted, setSubmitted] = useState(false);
     const [formError, setFormError] = useState("");
     const [sessionProgramId, setSessionProgramId] = useState(null);
-    const [sessionDraft, setSessionDraft] = useState({ date: "", startTime: "", endTime: "", court: "" });
+    const [sessionDraft, setSessionDraft] = useState({ date: "", startTime: "", endTime: "", courtId: "", selectedSlots: [] });
     const [sessionError, setSessionError] = useState("");
+    const [sessionCourts, setSessionCourts] = useState([]);
+    const [dailySlots, setDailySlots] = useState([]);
+    const [loadingSessionData, setLoadingSessionData] = useState(false);
     const [editingSessionNumber, setEditingSessionNumber] = useState(null);
     const [attendanceSessionNumber, setAttendanceSessionNumber] = useState(null);
     const [attendanceError, setAttendanceError] = useState("");
     const [now, setNow] = useState(() => new Date());
-    const availableCourts = COURTS_BY_SPORT[coachSport] || COURTS_BY_SPORT.Tennis;
     const [form, setForm] = useState({
         title: "", price: "", capacity: "",
         startDate: "", endDate: "",
-        sport: coachSport, court: availableCourts[0],
+        sport: coachSport,
     });
 
     useEffect(() => {
@@ -192,8 +218,38 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
         return () => clearInterval(timer);
     }, []);
 
+    useEffect(() => {
+        let live = true;
+        fetchCoachCourts().then((courts) => { if (live) setSessionCourts(courts); })
+            .catch(() => { if (live) setSessionError(t(lang, "Could not load courts for your sport.", "تعذر تحميل الملاعب المتاحة لرياضتك.")); });
+        return () => { live = false; };
+    }, [lang]);
+
+    useEffect(() => {
+        const courtId = sessionDraft.courtId;
+        const date = sessionDraft.date;
+        if (!sessionProgramId || !courtId || !date) {
+            setDailySlots([]);
+            return undefined;
+        }
+        let live = true;
+        setLoadingSessionData(true);
+        fetchCoachCourtSlots(courtId, date).then(({ slots }) => {
+            if (live) {
+                setDailySlots(slots);
+                setSessionError("");
+            }
+        }).catch((error) => {
+            if (live) {
+                setDailySlots([]);
+                setSessionError(error.message || t(lang, "Could not load court availability.", "تعذر تحميل مواعيد الملعب."));
+            }
+        }).finally(() => { if (live) setLoadingSessionData(false); });
+        return () => { live = false; };
+    }, [sessionProgramId, sessionDraft.courtId, sessionDraft.date, lang]);
+
     const resetForm = () => {
-        setForm({ title: "", price: "", capacity: "", startDate: "", endDate: "", sport: coachSport, court: availableCourts[0] });
+        setForm({ title: "", price: "", capacity: "", startDate: "", endDate: "", sport: coachSport });
     };
 
     const handleCreate = async (e) => {
@@ -215,9 +271,8 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                 capacity: Number(form.capacity),
                 startDate: form.startDate,
                 endDate: form.endDate,
-                court: form.court,
                 sport: coachSport,
-                status: "pending",
+                status: "upcoming",
             });
 
             setPrograms((prev) => [newProg, ...prev]);
@@ -225,7 +280,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
             setNotifications((prev) => [
                 {
                     id: `n-${Date.now()}`,
-                    message: `Your program "${form.title.trim()}" has been submitted for admin approval.`,
+                    message: `Your program "${form.title.trim()}" is live and ready for sessions.`,
                     type: "program",
                     sentAt: new Date().toISOString(),
                     read: false,
@@ -242,6 +297,48 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
         }
     };
 
+    const selectedCourt = sessionCourts.find((court) => String(court.id) === String(sessionDraft.courtId));
+    const selectedSessionHours = sessionDraft.selectedSlots.length;
+    const selectedSessionEnd = selectedSessionHours ? addHours(sessionDraft.startTime, selectedSessionHours) : "";
+    const sessionCost = Number(selectedCourt?.pricePerHour || 0) * selectedSessionHours;
+
+    const toggleSessionSlot = (slot) => {
+        const selectedCurrentSessionSlot = editingSessionNumber !== null && sessionDraft.selectedSlots.includes(slot.start_time) && slot.status === "training";
+        if (slot.status !== "available" && !selectedCurrentSessionSlot) return;
+        const index = dailySlots.findIndex((item) => item.slot_index === slot.slot_index);
+        if (index < 0) return;
+        const selectedIndices = sessionDraft.selectedSlots
+            .map((time) => dailySlots.findIndex((item) => item.start_time === time))
+            .filter((value) => value >= 0)
+            .sort((a, b) => a - b);
+        let nextIndices;
+        if (!selectedIndices.length) nextIndices = [index];
+        else {
+            const first = selectedIndices[0];
+            const last = selectedIndices[selectedIndices.length - 1];
+            if (index >= first && index <= last) {
+                if (selectedIndices.length === 1) nextIndices = [];
+                else if (index === first) nextIndices = selectedIndices.slice(1);
+                else if (index === last) nextIndices = selectedIndices.slice(0, -1);
+                else nextIndices = [index];
+            } else if (index === first - 1 || index === last + 1) {
+                const low = Math.min(index, first);
+                const high = Math.max(index, last);
+                nextIndices = dailySlots.slice(low, high + 1).every((item) => item.status === "available")
+                    ? Array.from({ length: high - low + 1 }, (_, offset) => low + offset)
+                    : [index];
+            } else nextIndices = [index];
+        }
+        const selectedSlots = nextIndices.map((itemIndex) => dailySlots[itemIndex].start_time);
+        const lastSlot = nextIndices.length ? dailySlots[nextIndices[nextIndices.length - 1]] : null;
+        setSessionDraft((draft) => ({
+            ...draft,
+            selectedSlots,
+            startTime: selectedSlots[0] || "",
+            endTime: !lastSlot ? "" : lastSlot.end_time === "24:00" ? "23:59:59" : lastSlot.end_time,
+        }));
+    };
+
     const handleCreateSession = async (e, program) => {
         e.preventDefault();
         setSessionError("");
@@ -254,13 +351,13 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
             setSessionError(t(lang, "The session date must fall within this program's start and end dates.", "يجب أن يقع موعد الجلسة ضمن تاريخ بداية البرنامج ونهايته."));
             return;
         }
-        if (!sessionDraft.startTime || !sessionDraft.endTime || timeToMinutes(sessionDraft.endTime) <= timeToMinutes(sessionDraft.startTime)) {
+        if (!selectedCourt || !sessionDraft.startTime || !sessionDraft.endTime || !selectedSessionHours) {
             setSessionError(t(lang, "The end time must be later than the start time.", "يجب أن يكون وقت النهاية بعد وقت البداية."));
             return;
         }
 
         const start = timeToMinutes(sessionDraft.startTime);
-        const end = timeToMinutes(sessionDraft.endTime);
+        const end = start + selectedSessionHours * 60;
         const overlaps = (programs || []).some((otherProgram) => otherProgram.status !== "cancelled" && (otherProgram.sessions || []).some((session) =>
             session.status === "scheduled" && !(otherProgram.id === program.id && session.sessionNumber === editingSessionNumber) && session.date === sessionDraft.date &&
             start < timeToMinutes(session.endTime) && end > timeToMinutes(session.startTime)
@@ -271,33 +368,44 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
         }
 
         const isReschedule = editingSessionNumber !== null;
+        if (isReschedule) {
+            const originalSession = (program.sessions || []).find((session) => session.sessionNumber === editingSessionNumber);
+            if (originalSession && (selectedSessionHours !== sessionHoursBetween(originalSession.startTime, originalSession.endTime) || Number(selectedCourt.id) !== Number(originalSession.courtId))) {
+                setSessionError(t(lang, "Rescheduling keeps the same court and duration. Cancel and add a new session to change either.", "تغيير الموعد يحافظ على نفس الملعب والمدة. ألغِ الجلسة وأضف جلسة جديدة لتغيير أيٍّ منهما."));
+                return;
+            }
+        }
         const sessionNumber = isReschedule ? editingSessionNumber : Math.max(0, ...(program.sessions || []).map((session) => session.sessionNumber)) + 1;
-        const courtToBook = sessionDraft.court || program.court || availableCourts[0];
+        const courtToBook = selectedCourt.name;
+        const savedSession = { sessionNumber, courtId: selectedCourt.id, court: courtToBook, date: sessionDraft.date, startTime: sessionDraft.startTime, endTime: selectedSessionEnd === "24:00" ? "23:59:59" : selectedSessionEnd, status: "scheduled" };
 
         try {
             const pId = program.rawId || parseInt(String(program.id).replace('prog-', ''), 10);
             if (isReschedule) {
-                await updateCoachSession(pId, sessionNumber, { ...sessionDraft, court: courtToBook });
+                await updateCoachSession(pId, sessionNumber, { courtId: selectedCourt.id, court: courtToBook, date: sessionDraft.date, startTime: sessionDraft.startTime, endTime: savedSession.endTime });
             } else {
-                await addCoachSession(pId, { sessionNumber, ...sessionDraft, court: courtToBook });
+                const bookedSession = await addCoachSession(pId, { sessionNumber, courtId: selectedCourt.id, date: sessionDraft.date, startTime: sessionDraft.startTime, durationHours: selectedSessionHours });
+                if (typeof bookedSession?.walletBalance === "number") setWalletBalance(bookedSession.walletBalance);
+                else setWalletBalance((current) => Math.max(0, Number(current) - sessionCost));
             }
 
             setPrograms((prev) => prev.map((item) => item.id === program.id
                 ? { ...item, sessions: isReschedule
-                    ? (item.sessions || []).map((session) => session.sessionNumber === sessionNumber ? { ...session, ...sessionDraft, court: courtToBook } : session)
-                    : [...(item.sessions || []), { sessionNumber, ...sessionDraft, status: "scheduled", court: courtToBook }] }
+                    ? (item.sessions || []).map((session) => session.sessionNumber === sessionNumber ? { ...session, ...savedSession } : session)
+                    : [...(item.sessions || []), savedSession], court: item.sessions?.length ? item.court : courtToBook }
                 : item));
 
             setNotifications((prev) => [{
                 id: `n-${Date.now()}`,
-                message: `${isReschedule ? "Session updated" : "Session added"}: "${program.title}" on ${courtToBook}, ${fmtDate(sessionDraft.date, lang)} at ${sessionDraft.startTime}.`,
+                message: `${isReschedule ? "Session updated" : `Session added. ${fmtMoney(sessionCost)} was deducted from your wallet.`}: "${program.title}" on ${courtToBook}, ${fmtDate(sessionDraft.date, lang)} at ${sessionDraft.startTime}–${selectedSessionEnd}.`,
                 messageAr: `${isReschedule ? "تم تعديل الجلسة" : "تمت إضافة الجلسة"} «${program.title}» بالملعب (${courtToBook}) في ${fmtDate(sessionDraft.date, lang)} الساعة ${sessionDraft.startTime}.`,
-                type: "session",
+                type: "wallet",
                 sentAt: new Date().toISOString(),
                 read: false,
             }, ...prev]);
 
-            setSessionDraft({ date: "", startTime: "", endTime: "", court: "" });
+            setSessionDraft({ date: "", startTime: "", endTime: "", courtId: "", selectedSlots: [] });
+            setDailySlots([]);
             setSessionProgramId(null);
             setEditingSessionNumber(null);
         } catch (err) {
@@ -403,26 +511,6 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
         }
     };
 
-    const handleAdminApprove = async (id, title) => {
-        try {
-            const pId = parseInt(String(id).replace('prog-', ''), 10);
-            await approveCoachProgram(pId);
-            setPrograms((prev) => prev.map((p) => p.id === id ? { ...p, status: "upcoming" } : p));
-            setNotifications((prev) => [
-                {
-                    id: `n-${Date.now()}`,
-                    message: `Admin approved your program "${title}". It's now live!`,
-                    type: "program",
-                    sentAt: new Date().toISOString(),
-                    read: false,
-                },
-                ...prev,
-            ]);
-        } catch (err) {
-            console.error("Approve program error:", err);
-        }
-    };
-
     return (
         <div className="ch-section">
             <div className="ch-page-header">
@@ -438,7 +526,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
             {submitted && (
                 <div className="ch-alert ch-alert--info">
                     <span className="ch-alert-icon"><DashboardIcon name="check" /></span>
-                    {t(lang, "Program submitted! Waiting for admin approval. You'll be notified when it's approved.", "تم إرسال البرنامج للمراجعة. سيصلك إشعار عند اعتماده.")}
+                    {t(lang, "Program created and published. You can add sessions now.", "تم إنشاء البرنامج ونشره، ويمكنك إضافة الجلسات الآن.")}
                 </div>
             )}
 
@@ -461,13 +549,6 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                                 <div className="ch-form-group">
                                     <label>{t(lang, "Sport", "الرياضة")}</label>
                                     <div className="ch-input ch-input-readonly">{lang === "ar" ? SPORT_LABELS_AR[coachSport] || coachSport : coachSport}</div>
-                                </div>
-                                <div className="ch-form-group">
-                                    <label htmlFor="prog-court">{t(lang, "Court", "الملعب")}</label>
-                                    <select id="prog-court" className="ch-input ch-select"
-                                        value={form.court} onChange={(e) => setForm((p) => ({ ...p, court: e.target.value }))} required>
-                                        {availableCourts.map((c) => <option key={c} value={c}>{c}</option>)}
-                                    </select>
                                 </div>
                             </div>
 
@@ -518,7 +599,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                         <div className="ch-prog-header" onClick={() => setSelected(selected === p.id ? null : p.id)}>
                             <div className="ch-prog-left">
                                 <p className="ch-prog-title">{p.title}</p>
-                                <p className="ch-prog-meta">{p.sport} · {p.court}</p>
+                                <p className="ch-prog-meta">{p.sport} · {p.court || t(lang, "Court selected per session", "الملعب يُختار لكل جلسة")}</p>
                             </div>
                             <div className="ch-prog-right">
                                 <span className={`ch-badge ${STATUS_CSS[p.status] || ""}`}>{statusText(p.status, lang)}</span>
@@ -540,16 +621,6 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                         <div className="ch-enroll-track">
                             <div className="ch-enroll-fill" style={{ width: p.capacity ? `${Math.min(100, (p.enrolled / p.capacity) * 100)}%` : "0%" }} />
                         </div>
-
-                        {p.status === "pending" && (
-                            <div className="ch-pending-strip">
-                                <span>⏳ {t(lang, "Awaiting admin approval", "بانتظار موافقة المسؤول")}</span>
-                                <button className="ch-btn ch-btn--ghost ch-btn--xs"
-                                    onClick={() => handleAdminApprove(p.id, p.title)}>
-                                    {t(lang, "Simulate Admin Approve", "محاكاة موافقة المسؤول")}
-                                </button>
-                            </div>
-                        )}
 
                         {selected === p.id && (
                             <div className="ch-sessions-list">
@@ -575,7 +646,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                                                         {t(lang, `Take attendance ${markedCount}/${roster.length}`, `تسجيل الحضور ${markedCount}/${roster.length}`)}
                                                     </button>}
                                                     {s.status === "scheduled" && s.date >= localDateInput() && <>
-                                                        <button className="ch-btn ch-btn--ghost ch-btn--xs" onClick={() => { setSessionProgramId(p.id); setEditingSessionNumber(s.sessionNumber); setSessionDraft({ date: s.date, startTime: s.startTime, endTime: s.endTime, court: s.court || p.court || availableCourts[0] }); setSessionError(""); }}>{t(lang, "Reschedule", "تغيير الموعد")}</button>
+                                                        <button className="ch-btn ch-btn--ghost ch-btn--xs" onClick={() => { const count = sessionHoursBetween(s.startTime, s.endTime); setSessionProgramId(p.id); setEditingSessionNumber(s.sessionNumber); setSessionDraft({ date: s.date, startTime: s.startTime, endTime: s.endTime, courtId: String(s.courtId || ""), selectedSlots: hourStarts(s.startTime, count) }); setSessionError(""); }}>{t(lang, "Reschedule", "تغيير الموعد")}</button>
                                                         <button className="ch-btn ch-btn--danger ch-btn--xs" onClick={() => handleCancelSession(p, s)}>{t(lang, "Cancel session", "إلغاء الجلسة")}</button>
                                                     </>}
                                                 </div>
@@ -606,29 +677,60 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                                 }
                                 {p.status !== "cancelled" && p.status !== "completed" && (
                                     <div className="ch-sessions-actions">
-                                        {p.status !== "pending" && <button className="ch-btn ch-btn--primary ch-btn--sm" onClick={() => { setSessionProgramId(p.id); setEditingSessionNumber(null); setSessionDraft({ date: "", startTime: "", endTime: "", court: p.court || availableCourts[0] }); setSessionError(""); }}>
+                                        <button className="ch-btn ch-btn--primary ch-btn--sm" onClick={() => { const today = localDateInput(); const defaultDate = p.startDate && p.startDate > today ? p.startDate : today; const defaultCourt = sessionCourts.find((court) => court.status === "available") || sessionCourts[0]; setSessionProgramId(p.id); setEditingSessionNumber(null); setSessionDraft({ date: defaultDate, startTime: "", endTime: "", courtId: String(defaultCourt?.id || ""), selectedSlots: [] }); setSessionError(""); }}>
                                             <span className="ch-btn-icon"><DashboardIcon name="plus" /></span> {t(lang, "Add Session", "إضافة جلسة")}
-                                        </button>}
+                                        </button>
                                         <button className="ch-btn ch-btn--danger ch-btn--sm" onClick={() => handleCancel(p.id)}>
                                             {t(lang, "Cancel Program", "إلغاء البرنامج")}
                                         </button>
                                     </div>
                                 )}
                                 {sessionProgramId === p.id && <form className="ch-session-form" onSubmit={(e) => handleCreateSession(e, p)}>
-                                    <h4 className="ch-session-form-title">{editingSessionNumber !== null ? t(lang, "Reschedule session & select court", "تغيير موعد الجلسة والملعب") : t(lang, "Add a session & book court", "إضافة جلسة وحجز ملعب")}</h4>
-                                    <div className="ch-form-row">
-                                        <div className="ch-form-group">
-                                            <label htmlFor={`session-court-${p.id}`}>{t(lang, "Court to Book", "الملعب المطلوب حجزه")}</label>
-                                            <select id={`session-court-${p.id}`} className="ch-input ch-select" value={sessionDraft.court || p.court || availableCourts[0]} onChange={(e) => setSessionDraft((draft) => ({ ...draft, court: e.target.value }))} required>
-                                                {availableCourts.map((c) => <option key={c} value={c}>{c}</option>)}
+                                    <h4 className="ch-session-form-title">{editingSessionNumber !== null ? t(lang, "Reschedule session & select court", "تغيير موعد الجلسة والملعب") : t(lang, "Add a session & book court", "إضافة جلسة وحجز ملعب")}</h4>                                    <div className="ch-session-booking-grid">
+                                        <label className="ch-session-booking-field">
+                                            <span>{t(lang, "Sport", "\u0627\u0644\u0631\u064a\u0627\u0636\u0629")}</span>
+                                            <div className="ch-session-booking-value">{p.sport}</div>
+                                        </label>
+                                        <label className="ch-session-booking-field">
+                                            <span>{t(lang, "Session date", "\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u062c\u0644\u0633\u0629")}</span>
+                                            <input id={`session-date-${p.id}`} className="ch-input" type="date" min={localDateInput()} max={p.endDate} value={sessionDraft.date} onChange={(e) => setSessionDraft((draft) => ({ ...draft, date: e.target.value, startTime: "", endTime: "", selectedSlots: [] }))} required />
+                                            <div className="ch-session-date-options" aria-label={t(lang, "Quick date choices", "\u0627\u062e\u062a\u064a\u0627\u0631 \u062a\u0627\u0631\u064a\u062e \u0633\u0631\u064a\u0639")}>
+                                                {sessionDateChoices(p).map((date) => <button key={date} type="button" className={`ch-session-date-option${sessionDraft.date === date ? " is-selected" : ""}`} aria-pressed={sessionDraft.date === date} onClick={() => { setSessionDraft((draft) => ({ ...draft, date, startTime: "", endTime: "", selectedSlots: [] })); setSessionError(""); }}>
+                                                    <strong>{formatDateChoice(date, lang)}</strong>
+                                                    {date === localDateInput() && <small>{t(lang, "Today", "\u0627\u0644\u064a\u0648\u0645")}</small>}
+                                                </button>)}
+                                            </div>
+                                        </label>
+                                        <label className="ch-session-booking-field">
+                                            <span>{t(lang, "Court", "\u0627\u0644\u0645\u0644\u0639\u0628")}</span>
+                                            <select id={`session-court-${p.id}`} className="ch-input ch-select" value={sessionDraft.courtId} disabled={editingSessionNumber !== null} onChange={(e) => setSessionDraft((draft) => ({ ...draft, courtId: e.target.value, startTime: "", endTime: "", selectedSlots: [] }))} required>
+                                                <option value="">{t(lang, "Choose a court", "\u0627\u062e\u062a\u0631 \u0645\u0644\u0639\u0628\u064b\u0627")}</option>
+                                                {sessionCourts.map((court) => <option key={court.id} value={court.id}>{court.name} · {fmtMoney(court.pricePerHour)}/h</option>)}
                                             </select>
+                                        </label>
+                                        <div className="ch-session-duration-summary" aria-live="polite">
+                                            <span>{t(lang, "Booking duration", "\u0645\u062f\u0629 \u0627\u0644\u062d\u062c\u0632")}</span>
+                                            <strong>{selectedSessionHours} {selectedSessionHours === 1 ? t(lang, "hour", "\u0633\u0627\u0639\u0629") : t(lang, "hours", "\u0633\u0627\u0639\u0627\u062a")}</strong>
+                                            <small>{selectedSessionHours ? t(lang, "Tap a green hour to extend or shorten the selected range.", "\u0627\u0636\u063a\u0637 \u0639\u0644\u0649 \u0633\u0627\u0639\u0629 \u062e\u0636\u0631\u0627\u0621 \u0644\u062a\u0645\u062f\u064a\u062f \u0627\u0644\u0645\u062f\u0629 \u0623\u0648 \u062a\u0642\u0635\u064a\u0631\u0647\u0627.") : t(lang, "Tap a green hour to start selecting a session.", "\u0627\u0636\u063a\u0637 \u0639\u0644\u0649 \u0633\u0627\u0639\u0629 \u062e\u0636\u0631\u0627\u0621 \u0644\u0628\u062f\u0621 \u0627\u062e\u062a\u064a\u0627\u0631 \u0627\u0644\u062c\u0644\u0633\u0629.")}</small>
                                         </div>
-                                        <div className="ch-form-group"><label htmlFor={`session-date-${p.id}`}>{t(lang, "Session date", "تاريخ الجلسة")}</label><input id={`session-date-${p.id}`} className="ch-input" type="date" min={localDateInput()} max={p.endDate} value={sessionDraft.date} onChange={(e) => setSessionDraft((draft) => ({ ...draft, date: e.target.value }))} required /></div>
+                                        <label className="ch-session-booking-field">
+                                            <span>{t(lang, "Selected time", "\u0627\u0644\u0645\u0648\u0639\u062f \u0627\u0644\u0645\u062e\u062a\u0627\u0631")}</span>
+                                            <div className="ch-session-booking-value" dir="ltr" aria-live="polite">{selectedSessionHours ? `${formatHour(sessionDraft.startTime)} – ${selectedSessionEnd}` : t(lang, "Choose a time", "\u0627\u062e\u062a\u0631 \u0645\u0648\u0639\u062f\u064b\u0627")}</div>
+                                        </label>
                                     </div>
-                                    <div className="ch-form-row">
-                                        <div className="ch-form-group"><label htmlFor={`session-start-${p.id}`}>{t(lang, "Starts at", "وقت البداية")}</label><input id={`session-start-${p.id}`} className="ch-input" type="time" value={sessionDraft.startTime} onChange={(e) => setSessionDraft((draft) => ({ ...draft, startTime: e.target.value }))} required /></div>
-                                        <div className="ch-form-group"><label htmlFor={`session-end-${p.id}`}>{t(lang, "Ends at", "وقت النهاية")}</label><input id={`session-end-${p.id}`} className="ch-input" type="time" min={sessionDraft.startTime || undefined} value={sessionDraft.endTime} onChange={(e) => setSessionDraft((draft) => ({ ...draft, endTime: e.target.value }))} required /></div>
-                                    </div>
+                                    {loadingSessionData && <p className="ch-form-note">{t(lang, "Loading hourly availability…", "\u062c\u0627\u0631\u064d \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0645\u0648\u0627\u0639\u064a\u062f \u0628\u0627\u0644\u0633\u0627\u0639\u0629...")}</p>}
+                                    {!loadingSessionData && sessionDraft.date && sessionDraft.courtId && dailySlots.length > 0 && <div className="ch-session-slot-picker">
+                                        <div className="ch-session-slot-legend">{["available", "booked", "maintenance", "training", "match"].map((status) => <span key={status}><i className={`ch-slot-dot ch-slot-dot--${status}`} />{t(lang, ({ available: "Available", booked: "Booked", maintenance: "Maintenance", training: "Training", match: "Match" })[status], ({ available: "\u0645\u062a\u0627\u062d", booked: "\u0645\u062d\u062c\u0648\u0632", maintenance: "\u0635\u064a\u0627\u0646\u0629", training: "\u062a\u062f\u0631\u064a\u0628", match: "\u0645\u0628\u0627\u0631\u0627\u0629" })[status])}</span>)}</div>
+                                        <div className="ch-session-slot-grid">{dailySlots.map((slot) => {
+                                            const selected = sessionDraft.selectedSlots.includes(slot.start_time);
+                                            const slotStatus = ["available", "booked", "maintenance", "training", "match", "past"].includes(slot.status) ? slot.status : "unavailable";
+                                            const labels = { available: ["Available", "\u0645\u062a\u0627\u062d"], booked: ["Booked", "\u0645\u062d\u062c\u0648\u0632"], maintenance: ["Maintenance", "\u0635\u064a\u0627\u0646\u0629"], training: ["Training", "\u062a\u062f\u0631\u064a\u0628"], match: ["Match", "\u0645\u0628\u0627\u0631\u0627\u0629"], past: ["Past", "\u0627\u0646\u062a\u0647\u0649"], unavailable: ["Unavailable", "\u063a\u064a\u0631 \u0645\u062a\u0627\u062d"] };
+                                            const canSelect = slot.status === "available" || (editingSessionNumber !== null && selected && slot.status === "training");
+                                            return <button key={slot.slot_index} type="button" disabled={!canSelect} aria-pressed={selected} className={`ch-session-slot ch-session-slot--${slotStatus}${selected ? " is-selected" : ""}`} onClick={() => toggleSessionSlot(slot)}><strong>{formatHour(slot.start_time)} – {slot.end_time}</strong><span>{t(lang, labels[slotStatus][0], labels[slotStatus][1])}</span></button>;
+                                        })}</div>
+                                    </div>}
+                                    {sessionDraft.date && sessionDraft.courtId && !loadingSessionData && dailySlots.length === 0 && !sessionError && <p className="ch-form-note">{t(lang, "No hourly slots were returned for this date.", "\u0644\u0645 \u064a\u062a\u0645 \u0625\u0631\u062c\u0627\u0639 \u0645\u0648\u0627\u0639\u064a\u062f \u0644\u0647\u0630\u0627 \u0627\u0644\u062a\u0627\u0631\u064a\u062e.")}</p>}
+                                    {selectedSessionHours > 0 && <div className="ch-session-cost-summary"><span>{t(lang, "Court booking charge", "\u062a\u0643\u0644\u0641\u0629 \u062d\u062c\u0632 \u0627\u0644\u0645\u0644\u0639\u0628")}</span><strong>{fmtMoney(sessionCost)}</strong><span>{t(lang, "Wallet balance", "\u0631\u0635\u064a\u062f \u0627\u0644\u0645\u062d\u0641\u0638\u0629")}</span><strong>{fmtMoney(walletBalance)}</strong></div>}
                                     {sessionError && <div className="ch-alert ch-alert--error" role="alert">{sessionError}</div>}
                                     <div className="ch-modal-actions"><button type="button" className="ch-btn ch-btn--ghost" onClick={() => { setSessionProgramId(null); setEditingSessionNumber(null); setSessionError(""); }}>{t(lang, "Cancel", "إلغاء")}</button><button className="ch-btn ch-btn--primary" type="submit">{t(lang, editingSessionNumber !== null ? "Book & Save new time" : "Book Court & Save Session", editingSessionNumber !== null ? "حجز الملعب وحفظ الموعد" : "حجز الملعب وحفظ الجلسة")}</button></div>
                                 </form>}
@@ -787,9 +889,12 @@ function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
             setTopUpSuccess(t(lang, `${fmtMoney(val)} was added to your wallet.`, `تمت إضافة ${fmtMoney(val)} إلى محفظتك.`));
             topUpSuccessTimer.current = setTimeout(() => setTopUpSuccess(""), 10000);
         } catch (err) {
-            setTopUpError(err.code === "INVALID_AMOUNT"
-                ? t(lang, "Enter an amount greater than zero, with up to two decimal places.", "أدخل مبلغًا أكبر من صفر وبحد أقصى منزلتين عشريتين.")
-                : err.message || t(lang, "Wallet top-up failed.", "تعذر شحن المحفظة."));
+            const message = err.status === 404 && err.code === "NOT_FOUND"
+                ? t(lang, "The wallet top-up route is missing on the backend. Restart the backend server and try again.", "\u0645\u0633\u0627\u0631 \u0634\u062d\u0646 \u0627\u0644\u0645\u062d\u0641\u0638\u0629 \u063a\u064a\u0631 \u0645\u0648\u062c\u0648\u062f \u0641\u064a \u0627\u0644\u062e\u0627\u062f\u0645. \u0623\u0639\u062f \u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u062e\u0627\u062f\u0645 \u062b\u0645 \u062d\u0627\u0648\u0644 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649.")
+                : err.code === "INVALID_AMOUNT"
+                    ? t(lang, "Enter an amount greater than zero, with up to two decimal places.", "\u0623\u062f\u062e\u0644 \u0645\u0628\u0644\u063a\u064b\u0627 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631 \u0648\u0628\u062d\u062f \u0623\u0642\u0635\u0649 \u0645\u0646\u0632\u0644\u062a\u064a\u0646 \u0639\u0634\u0631\u064a\u062a\u064a\u0646.")
+                    : err.message || t(lang, "Wallet top-up failed.", "\u062a\u0639\u0630\u0631 \u0634\u062d\u0646 \u0627\u0644\u0645\u062d\u0641\u0638\u0629.");
+            setTopUpError(message);
         } finally {
             setSavingTopUp(false);
         }
@@ -844,8 +949,8 @@ function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
                     {topUpSuccess && <div className="ch-alert ch-alert--success" role="status"><span><DashboardIcon name="check" /></span> {topUpSuccess}</div>}
                     {topUpError && <div className="ch-alert ch-alert--error" role="alert"><span><DashboardIcon name="close" /></span> {topUpError}</div>}
                     <div className="ch-withdraw-row">
-                        <label className="ch-wallet-input-wrap"><span>{t(lang, "Amount (EGP)", "المبلغ (ج.م)")}</span><input className="ch-input" type="number" min="0.01" step="0.01" required placeholder="0.00" dir="ltr" value={topUpAmount} onChange={(e) => { setTopUpAmount(e.target.value); setTopUpError(""); setTopUpSuccess(""); }} /></label>
-                        <button className="ch-btn ch-btn--primary" type="submit" disabled={savingTopUp}>{savingTopUp ? t(lang, "Adding…", "جارٍ الإضافة…") : t(lang, "Add money", "إضافة أموال")}</button>
+                        <label className="ch-wallet-input-wrap"><span>{t(lang, "Amount (EGP)", "المبلغ (ج.م)")}</span><input className="ch-input" type="number" min="0.01" step="0.01" required disabled={savingTopUp} placeholder="0.00" dir="ltr" value={topUpAmount} onChange={(e) => { setTopUpAmount(e.target.value); setTopUpError(""); setTopUpSuccess(""); }} /></label>
+                        <button className="ch-btn ch-btn--primary" type="submit" disabled={savingTopUp}>{savingTopUp ? t(lang, "Adding…", "\u062c\u0627\u0631\u064d \u0627\u0644\u0625\u0636\u0627\u0641\u0629…") : t(lang, "Add money", "\u0625\u0636\u0627\u0641\u0629 \u0623\u0645\u0648\u0627\u0644")}</button>
                     </div>
                     <p className="ch-wallet-hint">{t(lang, "Money is added directly to your ClubHub wallet balance.", "تُضاف الأموال مباشرة إلى رصيد محفظتك في كلوب هب.")}</p>
                 </form>
@@ -862,6 +967,7 @@ function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
                     </div>
                     <p className="ch-wallet-hint">{t(lang, "Available to request:", "المتاح للسحب:")} <strong dir="ltr">{fmtMoney(balance)}</strong>.</p>
                 </form>
+
             </div>
 
             <h3 className="ch-card-title" style={{ marginTop: "28px" }}>{t(lang, "Wallet Activity", "حركة المحفظة")}</h3>
@@ -1108,7 +1214,7 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
     const renderSection = () => {
         switch (activeSection) {
             case "dashboard":     return <DashboardSection coach={{ ...profile, walletBalance }} programs={programs} lang={lang} totalEarnings={totalEarnings} onNavigate={setActiveSection} />;
-            case "programs":      return <ProgramsSection programs={programs} setPrograms={setPrograms} setNotifications={setNotifications} attendance={attendance} setAttendance={setAttendance} coachSport={coachSport} lang={lang} trainees={trainees} />;
+            case "programs":      return <ProgramsSection programs={programs} setPrograms={setPrograms} setNotifications={setNotifications} attendance={attendance} setAttendance={setAttendance} coachSport={coachSport} walletBalance={walletBalance} setWalletBalance={setWalletBalance} lang={lang} trainees={trainees} />;
             case "trainees":      return <TraineesSection trainees={trainees} lang={lang} />;
             case "ratings":       return <RatingsSection ratings={ratings} lang={lang} onRefresh={refreshCoachRatings} refreshing={ratingsRefreshing} error={ratingsError} />;
             case "profile":       return <ProfileSection profile={profile} setProfile={setProfile} coachName={displayName} lang={lang} />;
@@ -1158,6 +1264,11 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
 
             {/* ── Main content ── */}
             <main className="ch-main" ref={mainRef}>
+                <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+                    <button className="ch-btn ch-btn--ghost ch-btn--sm" onClick={() => window.location.reload()}>
+                        <DashboardIcon name="refresh" /> {t(lang, "Refresh", "تحديث")}
+                    </button>
+                </div>
                 {isLoading && (
                     <div className="ch-loading-bar" style={{ padding: "10px", textAlign: "center", color: "#64748b", fontSize: "14px" }}>
                         {t(lang, "Loading live data from ClubHub database…", "جاري تحميل البيانات الحية من قاعدة البيانات…")}

@@ -117,6 +117,27 @@ export async function adjustAdminWalletInDb({ adminId, amount, action, note }) {
     return result.recordset[0];
 }
 
+export async function findWalletUsersForAdminInDb(searchText = '') {
+    const pool = await getDbPool();
+    if (!pool) throw new Error('DATABASE_UNAVAILABLE');
+    const result = await pool.request()
+        .input('search_text', sql.NVarChar(100), searchText || null)
+        .execute('dbo.sp_admin_wallet_users');
+    return result.recordset;
+}
+
+export async function creditUserWalletAsAdminInDb({ adminId, targetUserId, amount, note }) {
+    const pool = await getDbPool();
+    if (!pool) throw new Error('DATABASE_UNAVAILABLE');
+    const result = await pool.request()
+        .input('admin_id', sql.Int, adminId)
+        .input('target_user_id', sql.Int, targetUserId)
+        .input('amount', sql.Decimal(10, 2), amount)
+        .input('note', sql.NVarChar(150), note || null)
+        .execute('dbo.sp_admin_credit_wallet');
+    return result.recordset[0];
+}
+
 export async function getAdminWalletHistoryFromDb(adminId) {
     const pool = await getDbPool();
     if (!pool) return [];

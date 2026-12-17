@@ -1166,6 +1166,7 @@ html.dark .adm-table-group-row td {
 .adm-wallet-adjust,.adm-wallet-history { display: grid; gap: 16px; margin-top: 18px; padding: 22px; border: 1px solid var(--border-card); border-radius: 16px; background: var(--bg-card); color: var(--text-primary); box-shadow: 0 8px 24px #18264a0a; }
 .adm-wallet-adjust h3,.adm-wallet-history h3 { margin: 0; color: var(--text-primary); font-size: 16px; }
 .adm-wallet-adjust-row { display: grid; grid-template-columns: minmax(130px,.7fr) minmax(150px,1fr) minmax(160px,1.3fr) auto; gap: 10px; align-items: center; }
+.adm-wallet-credit-form .adm-wallet-adjust-row { grid-template-columns: minmax(160px,1fr) minmax(200px,1.3fr) minmax(130px,.7fr) minmax(150px,.9fr) auto; }
 .adm-sports-add { display: flex; align-items: end; gap: 12px; padding: 20px; margin-bottom: 18px; border: 1px solid var(--border-card); border-radius: 16px; background: var(--bg-card); }
 .adm-sports-add .adm-form-group { flex: 1; margin: 0; }
 .adm-sport-admin-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(220px,1fr)); gap: 14px; }
@@ -1213,28 +1214,75 @@ html.dark .adm-table-group-row td {
 /* ── Slots grid ───────────────────────────────────────────────── */
 .adm-slots-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 8px;
-  margin-top: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 14px;
 }
 .adm-slot-pill {
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border-card);
-  background: var(--bg-page);
+  min-height: 70px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--border-default);
+  border-inline-start: 3px solid var(--border-default);
+  background: var(--bg-card);
   font-size: 12px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 7px;
 }
 .adm-slot-pill strong {
-  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  line-height: 1;
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
+.adm-slot-pill strong i { color: var(--text-secondary); font-style: normal; }
 .adm-slot-pill span {
   font-size: 11px;
   color: var(--text-secondary);
 }
+.adm-slot-pill--available { border-color: #bbf7d0; border-inline-start-color: #16a34a; background: #f0fdf4; }
+.adm-slot-pill--available strong, .adm-slot-pill--available > span { color: #15803d; }
+.adm-slot-pill--booked { border-color: #fecaca; border-inline-start-color: #dc2626; background: #fef2f2; }
+.adm-slot-pill--booked strong, .adm-slot-pill--booked > span { color: #b91c1c; }
+.adm-slot-pill--maintenance { border-color: #fde68a; border-inline-start-color: #d97706; background: #fffbeb; }
+.adm-slot-pill--maintenance strong, .adm-slot-pill--maintenance > span { color: #a16207; }
+.adm-slot-pill--training { border-color: #bfdbfe; border-inline-start-color: #2563eb; background: #eff6ff; }
+.adm-slot-pill--training strong, .adm-slot-pill--training > span { color: #1d4ed8; }
+.adm-slot-pill--match { border-color: #ddd6fe; border-inline-start-color: #7c3aed; background: #f5f3ff; }
+.adm-slot-pill--match strong, .adm-slot-pill--match > span { color: #6d28d9; }
+.adm-slot-pill--past { opacity: .58; }
+.adm-slot-pill--unavailable { border-inline-start-color: #64748b; }
+html.dark .adm-slot-pill--available { border-color: #245b37; border-inline-start-color: #4ade80; background: #14291c; }
+html.dark .adm-slot-pill--available strong, html.dark .adm-slot-pill--available > span { color: #86efac; }
+html.dark .adm-slot-pill--booked { border-color: #672b2b; border-inline-start-color: #f87171; background: #321a1a; }
+html.dark .adm-slot-pill--booked strong, html.dark .adm-slot-pill--booked > span { color: #fca5a5; }
+html.dark .adm-slot-pill--maintenance { border-color: #684311; border-inline-start-color: #fbbf24; background: #32240e; }
+html.dark .adm-slot-pill--maintenance strong, html.dark .adm-slot-pill--maintenance > span { color: #fcd34d; }
+html.dark .adm-slot-pill--training { border-color: #1e3a8a; border-inline-start-color: #60a5fa; background: #17243b; }
+html.dark .adm-slot-pill--training strong, html.dark .adm-slot-pill--training > span { color: #93c5fd; }
+html.dark .adm-slot-pill--match { border-color: #4c1d95; border-inline-start-color: #a78bfa; background: #26183b; }
+html.dark .adm-slot-pill--match strong, html.dark .adm-slot-pill--match > span { color: #c4b5fd; }
+.adm-slots-overview { display: grid; gap: 10px; margin-top: 12px; }
+.adm-slots-overview > p { margin: 0; color: var(--text-secondary); font-size: 12px; }
+.adm-slots-legend { display: flex; flex-wrap: wrap; gap: 7px 14px; }
+.adm-slot-legend-item { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 11px; }
+.adm-slot-legend-item i { width: 9px; height: 9px; border-radius: 50%; background: #64748b; }
+.adm-slot-legend-item--available i { background: #16a34a; }
+.adm-slot-legend-item--booked i { background: #dc2626; }
+.adm-slot-legend-item--maintenance i { background: #d97706; }
+.adm-slot-legend-item--training i { background: #2563eb; }
+.adm-slot-legend-item--match i { background: #7c3aed; }
+.adm-slot-legend-item--past i { background: #94a3b8; }
+.adm-slots-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.adm-slots-counts strong { color: #15803d; font-size: 12px; }
+.adm-slots-counts span { color: var(--text-secondary); font-size: 11px; }
+html.dark .adm-slots-counts strong { color: #86efac; }
+@media (max-width: 620px) { .adm-slots-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 440px) { .adm-slots-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .adm-reports-stack {
   display: grid;

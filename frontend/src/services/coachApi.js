@@ -67,6 +67,16 @@ export async function fetchCoachCourts(date = '', startTime = '', endTime = '') 
     return data.courts || [];
 }
 
+export async function fetchCoachCourtSlots(courtId, date) {
+    const params = new URLSearchParams({ date });
+    const res = await fetch(`${API_BASE_URL}/coach/courts/${courtId}/slots?${params}`, {
+        method: 'GET',
+        headers: getAuthHeaders(),
+    });
+    const data = await handleResponse(res);
+    return { court: data.court, slots: data.slots || [] };
+}
+
 // 3. Training Programs & Sessions
 export async function fetchCoachPrograms() {
     const res = await fetch(`${API_BASE_URL}/coach/programs`, {
@@ -117,14 +127,6 @@ export async function cancelCoachSession(programId, sessionNumber) {
 
 export async function cancelCoachProgram(programId) {
     const res = await fetch(`${API_BASE_URL}/coach/programs/${programId}/cancel`, {
-        method: 'PATCH',
-        headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
-}
-
-export async function approveCoachProgram(programId) {
-    const res = await fetch(`${API_BASE_URL}/coach/programs/${programId}/approve`, {
         method: 'PATCH',
         headers: getAuthHeaders(),
     });

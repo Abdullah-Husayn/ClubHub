@@ -4,13 +4,13 @@ import {
     getCoachProfile,
     updateCoachProfile,
     getCoachCourts,
+    getCoachCourtSlots,
     getCoachPrograms,
     createCoachProgram,
     addCoachSession,
     updateCoachSession,
     cancelCoachSession,
     cancelCoachProgram,
-    approveCoachProgram,
     getCoachTrainees,
     getCoachRatings,
     getCoachWallet,
@@ -34,6 +34,7 @@ router.put('/profile', updateCoachProfile);
 
 // 2. Courts & Availability
 router.get('/courts', getCoachCourts);
+router.get('/courts/:courtId/slots', getCoachCourtSlots);
 
 // 3. Programs & Sessions
 router.get('/programs', getCoachPrograms);
@@ -42,7 +43,6 @@ router.post('/programs/:programId/sessions', addCoachSession);
 router.put('/programs/:programId/sessions/:sessionNumber', updateCoachSession);
 router.patch('/programs/:programId/sessions/:sessionNumber/cancel', cancelCoachSession);
 router.patch('/programs/:programId/cancel', cancelCoachProgram);
-router.patch('/programs/:programId/approve', approveCoachProgram);
 
 // 4. Trainees & Ratings
 router.get('/trainees', getCoachTrainees);

@@ -13,6 +13,7 @@
     "deploy-tournament-db": "node ../database/scripts/deploy_tournament_db.js",
     "deploy-maintenance-db": "node ../database/scripts/deploy_maintenance_db.js",
     "deploy-admin-db": "node ../database/scripts/deploy_admin_db.js",
+    "deploy-coach-wallet-db": "node ../database/scripts/deploy_coach_wallet_db.js",
     "deploy-all-db": "npm run setup-db && npm run deploy-feature-db && npm run deploy-admin-db && npm run deploy-maintenance-db && npm run deploy-tournament-db",
     "deploy:coach-rating-procedure": "node scripts/deploy_coach_rating_procedure.js",
     "deploy:coach-wallet-topup-procedure": "node scripts/deploy_coach_wallet_topup_procedure.js",

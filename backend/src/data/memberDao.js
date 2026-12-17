@@ -1,6 +1,7 @@
 import { getDbPool, sql } from '../config/db.js';
 import { bookCourtInDb, cancelBookingInDb } from './bookingDao.js';
 import { subscribeMembershipInDb } from './membershipDao.js';
+import { getCourtSlotsFromDb } from './courtSlotDao.js';
 
 /**
  * ============================================================================
@@ -315,94 +316,28 @@ export async function getMemberDashboardFromDb(memberId) {
 }
 
 /**
- * 2. Get available start times for a court on a specific date & duration
+ * 2. Get hourly court statuses and duration-valid booking starts
  */
-export async function getMemberAvailableSlotsFromDb({ courtId, playDate, durationHours = 1 }) {
-    const pool = await getDbPool();
-    if (!pool) throw new Error('Database connection not available.');
-
-    const durationMins = durationHours * 60;
-
-    // Query existing busy blocks (bookings, maintenance, training sessions, matches, active holds)
-    const [bookingsRes, maintRes, sessionRes, matchesRes] = await Promise.all([
-        pool.request()
-            .input('court_id', sql.Int, courtId)
-            .input('play_date', sql.Date, playDate)
-            .query(`
-                SELECT CONVERT(VARCHAR(5), start_time, 108) AS start_time, CONVERT(VARCHAR(5), end_time, 108) AS end_time
-                FROM dbo.[booking]
-                WHERE court_id = @court_id AND play_date = @play_date AND status = 'confirmed'
-            `),
-        pool.request()
-            .input('court_id', sql.Int, courtId)
-            .input('play_date', sql.Date, playDate)
-            .query(`
-                SELECT
-                    DATEDIFF(MINUTE, CAST(@play_date AS DATETIME2),
-                        CASE WHEN start_date < CAST(@play_date AS DATETIME2)
-                             THEN CAST(@play_date AS DATETIME2) ELSE start_date END) AS start_minute,
-                    DATEDIFF(MINUTE, CAST(@play_date AS DATETIME2),
-                        CASE WHEN end_date > DATEADD(DAY, 1, CAST(@play_date AS DATETIME2))
-                             THEN DATEADD(DAY, 1, CAST(@play_date AS DATETIME2)) ELSE end_date END) AS end_minute
-                FROM dbo.[court_maintenance]
-                WHERE court_id = @court_id
-                  AND status IN ('scheduled', 'in_progress')
-                  AND CAST(start_date AS DATE) <= @play_date
-                  AND CAST(end_date AS DATE) >= @play_date
-            `),
-        pool.request()
-            .input('court_id', sql.Int, courtId)
-            .input('play_date', sql.Date, playDate)
-            .query(`
-                SELECT CONVERT(VARCHAR(5), start_time, 108) AS start_time, CONVERT(VARCHAR(5), end_time, 108) AS end_time
-                FROM dbo.[training_session]
-                WHERE court_id = @court_id AND session_date = @play_date AND status = 'scheduled'
-            `),
-        pool.request()
-            .input('court_id', sql.Int, courtId)
-            .input('play_date', sql.Date, playDate)
-            .query(`
-                SELECT CONVERT(VARCHAR(5), start_time, 108) AS start_time, CONVERT(VARCHAR(5), end_time, 108) AS end_time
-                FROM dbo.[match]
-                WHERE court_id = @court_id AND match_date = @play_date AND status IN ('scheduled', 'in_progress')
-            `),
-    ]);
-
-    const toMins = (hhmm) => {
-        const [h, m] = hhmm.split(':').map(Number);
-        return h * 60 + m;
-    };
-
-    const busyIntervals = [];
-    for (const r of [...bookingsRes.recordset, ...sessionRes.recordset, ...matchesRes.recordset]) {
-        const s = toMins(r.start_time);
-        const e = r.end_time === '23:59' ? 1440 : toMins(r.end_time);
-        busyIntervals.push([s, e]);
-    }
-
-    for (const m of maintRes.recordset) {
-        busyIntervals.push([m.start_minute, m.end_minute]);
-    }
-
-    const now = new Date();
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const nowMins = now.getHours() * 60 + now.getMinutes();
-
-    const availableSlots = [];
-    for (let hour = 8; hour <= 24 - durationHours; hour++) {
-        const startMins = hour * 60;
-        const endMins = startMins + durationMins;
-
-        if (playDate === todayStr && startMins <= nowMins) continue;
-        if (playDate < todayStr) continue;
-
-        const overlaps = busyIntervals.some(([bs, be]) => startMins < be && endMins > bs);
-        if (!overlaps) {
-            availableSlots.push(`${String(hour).padStart(2, '0')}:00`);
-        }
-    }
-
-    return availableSlots;
+export async function getMemberAvailableSlotsFromDb({ courtId, playDate, durationHours = 1, memberId }) {
+    const dailySlots = await getCourtSlotsFromDb({
+        courtId,
+        playDate,
+        currentUserId: memberId,
+    });
+    const requiredHours = Number(durationHours);
+    const availableStarts = dailySlots
+        .filter((slot, index) => {
+            if (slot.status !== 'available') return false;
+            const durationWindow = dailySlots.slice(index, index + requiredHours);
+            return durationWindow.length === requiredHours &&
+                durationWindow.every((next, offset) =>
+                    next.status === 'available' &&
+                    next.slot_index === slot.slot_index + offset &&
+                    (offset === 0 || durationWindow[offset - 1].end_time === next.start_time),
+                );
+        })
+        .map((slot) => slot.start_time);
+    return { availableStarts, dailySlots };
 }
 
 /**

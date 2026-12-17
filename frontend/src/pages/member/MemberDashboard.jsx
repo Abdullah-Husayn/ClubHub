@@ -306,18 +306,23 @@ const formatTime = (time) => {
     });
 };
 
-const timePickerParts = (time) => {
-    const hour24 = Number(time.split(":")[0]);
-    return {
-        hour: String(hour24 % 12 || 12).padStart(2, "0"),
-        period: hour24 < 12 ? "AM" : "PM",
-    };
+const formatSlotHour = (time) => {
+    const hour = Number(String(time || "").slice(0, 2));
+    return String(hour).padStart(2, "0");
+};
+const formatBookingEndHour = (startTime, duration) => {
+    const endHour = Math.min(24, Number(String(startTime || "").slice(0, 2)) + Number(duration || 1));
+    return String(endHour).padStart(2, "0");
 };
 
-const timeFromPickerParts = (hour, period) => {
-    const hour12 = Number(hour) % 12;
-    const hour24 = hour12 + (period === "PM" ? 12 : 0);
-    return `${String(hour24).padStart(2, "0")}:00`;
+const slotStatusCopy = {
+    available: ["Available", "متاح"],
+    booked: ["Booked", "محجوز"],
+    maintenance: ["Maintenance", "صيانة"],
+    training: ["Training", "تدريب"],
+    match: ["Match", "مباراة"],
+    past: ["Past", "مضى"],
+    unavailable: ["Unavailable", "غير متاح"],
 };
 
 const timeForMinutes = (minutes) =>
@@ -560,7 +565,9 @@ export default function MemberDashboard({
     const [memberData, setMemberData] = useState(emptyMemberState);
     const [initialLoading, setInitialLoading] = useState(true);
     const [availableSlots, setAvailableSlots] = useState([]);
+    const [dailySlots, setDailySlots] = useState([]);
     const [loadingSlots, setLoadingSlots] = useState(false);
+    const [slotError, setSlotError] = useState("");
     const [busyAction, setBusyAction] = useState(false);
     const [showAllTransactions, setShowAllTransactions] = useState(false);
     const [showUpcomingBookings, setShowUpcomingBookings] = useState(true);
@@ -568,10 +575,7 @@ export default function MemberDashboard({
     const [sportFilter, setSportFilter] = useState("All sports");
     const [selectedCourtId, setSelectedCourtId] = useState("");
     const [selectedTime, setSelectedTime] = useState("");
-    const [timeMenuOpen, setTimeMenuOpen] = useState(false);
-    const [pickerHour, setPickerHour] = useState("12");
-    const [pickerPeriod, setPickerPeriod] = useState("AM");
-    const [durationHours, setDurationHours] = useState("1");
+    const [durationHours, setDurationHours] = useState("0");
     const [bookingDate, setBookingDate] = useState(localDateValue);
     const [topUpAmount, setTopUpAmount] = useState("");
     const [ratingValues, setRatingValues] = useState({});
@@ -687,20 +691,30 @@ export default function MemberDashboard({
     useEffect(() => {
         if (!selectedCourtId || !bookingDate) {
             setAvailableSlots([]);
+            setDailySlots([]);
+            setSlotError("");
             return;
         }
         let cancelled = false;
         setLoadingSlots(true);
+        setSlotError("");
         fetchMemberCourtSlots({
             courtId: selectedCourtId,
             date: bookingDate,
-            duration: Number(durationHours) || 1,
+            duration: 1,
         })
-            .then((slots) => {
-                if (!cancelled) setAvailableSlots(slots);
+            .then(({ slots, dailySlots: daySlots }) => {
+                if (!cancelled) {
+                    setAvailableSlots(slots);
+                    setDailySlots(daySlots);
+                }
             })
             .catch(() => {
-                if (!cancelled) setAvailableSlots([]);
+                if (!cancelled) {
+                    setAvailableSlots([]);
+                    setDailySlots([]);
+                    setSlotError(say("Could not load availability. Please try again.", "تعذر تحميل المواعيد. حاول مرة أخرى."));
+                }
             })
             .finally(() => {
                 if (!cancelled) setLoadingSlots(false);
@@ -708,7 +722,7 @@ export default function MemberDashboard({
         return () => {
             cancelled = true;
         };
-    }, [selectedCourtId, bookingDate, durationHours, memberData.upcomingBookings.length]);
+    }, [selectedCourtId, bookingDate, memberData.upcomingBookings.length, lang]);
 
     const cancelBooking = async (booking) => {
         if (booking.status !== "confirmed" || busyAction) return;
@@ -746,25 +760,74 @@ export default function MemberDashboard({
             sportFilter === "All sports" || court.sportName === sportFilter,
     );
     const durationSlots = selectedCourt ? availableSlots : [];
-    const availablePickerHours = [
-        ...new Set(durationSlots.map((slot) => timePickerParts(slot).hour)),
-    ].sort((first, second) => Number(first) - Number(second));
-    const displayedSelectedTime = durationSlots.includes(selectedTime)
+    const selectedHourCount = selectedTime ? Number(durationHours) : 0;
+    const selectedSlotIndex = dailySlots.findIndex((slot) => slot.start_time === selectedTime);
+    const displayedSelectedTime = selectedHourCount > 0 && durationSlots.includes(selectedTime)
         ? selectedTime
+        : "";
+    const selectedEndTime = displayedSelectedTime
+        ? formatBookingEndHour(displayedSelectedTime, selectedHourCount)
         : "";
     const discountPercent =
         activeMembership && activeMembership.expiresOn >= localDateValue()
             ? activeMembership.discountPercent
             : 0;
     const bookingBasePrice =
-        (selectedCourt?.pricePerHour || 0) * Number(durationHours);
+        (selectedCourt?.pricePerHour || 0) * selectedHourCount;
     const bookingFinalPrice = bookingBasePrice * (1 - discountPercent / 100);
+
+    const toggleHourlySlot = (slot) => {
+        if (slot.status !== "available" || !durationSlots.includes(slot.start_time)) return;
+        const clickedIndex = dailySlots.findIndex((item) => item.slot_index === slot.slot_index);
+        if (clickedIndex < 0) return;
+
+        if (!displayedSelectedTime || selectedSlotIndex < 0) {
+            setSelectedTime(slot.start_time);
+            setDurationHours("1");
+            return;
+        }
+
+        const selectedLastIndex = selectedSlotIndex + selectedHourCount - 1;
+        if (clickedIndex >= selectedSlotIndex && clickedIndex <= selectedLastIndex) {
+            if (selectedHourCount === 1) {
+                setSelectedTime("");
+                setDurationHours("0");
+            } else if (clickedIndex === selectedSlotIndex) {
+                setSelectedTime(dailySlots[selectedSlotIndex + 1].start_time);
+                setDurationHours(String(selectedHourCount - 1));
+            } else if (clickedIndex === selectedLastIndex) {
+                setDurationHours(String(selectedHourCount - 1));
+            } else {
+                setSelectedTime(slot.start_time);
+                setDurationHours("1");
+            }
+            return;
+        }
+
+        const nextStartIndex = clickedIndex === selectedSlotIndex - 1
+            ? clickedIndex
+            : selectedSlotIndex;
+        const nextEndIndex = clickedIndex === selectedLastIndex + 1
+            ? clickedIndex
+            : selectedLastIndex;
+        if (clickedIndex === selectedSlotIndex - 1 || clickedIndex === selectedLastIndex + 1) {
+            const nextRange = dailySlots.slice(nextStartIndex, nextEndIndex + 1);
+            if (nextRange.every((item) => item.status === "available")) {
+                setSelectedTime(nextRange[0].start_time);
+                setDurationHours(String(nextRange.length));
+                return;
+            }
+        }
+
+        setSelectedTime(slot.start_time);
+        setDurationHours("1");
+    };
 
     const handleBooking = async (event) => {
         event.preventDefault();
-        if (!selectedCourt || !selectedTime)
+        if (!selectedCourt || !displayedSelectedTime || selectedHourCount < 1)
             return showFeedback("error", t.selectRequired);
-        if (!durationSlots.includes(selectedTime))
+        if (!durationSlots.includes(displayedSelectedTime))
             return showFeedback("error", t.bookingConflict);
         if (data.walletBalance < bookingFinalPrice)
             return showFeedback("error", t.insufficientFunds);
@@ -772,8 +835,8 @@ export default function MemberDashboard({
 
         const targetCourt = selectedCourt;
         const targetDate = bookingDate;
-        const targetTime = selectedTime;
-        const targetDuration = Number(durationHours);
+        const targetTime = displayedSelectedTime;
+        const targetDuration = selectedHourCount;
         const targetPrice = bookingFinalPrice;
 
         const accepted = await confirm({
@@ -792,6 +855,7 @@ export default function MemberDashboard({
                 duration: targetDuration * 60,
             });
             setSelectedTime("");
+            setDurationHours("0");
             await refreshDashboard();
             showFeedback("success", t.bookingSuccess);
         } catch (err) {
@@ -1106,6 +1170,7 @@ export default function MemberDashboard({
                                     setSportFilter(event.target.value);
                                     setSelectedCourtId("");
                                     setSelectedTime("");
+                                    setDurationHours("0");
                                 }}
                             >
                                 <option value="All sports">
@@ -1131,6 +1196,7 @@ export default function MemberDashboard({
                                 onChange={(event) => {
                                     setBookingDate(event.target.value);
                                     setSelectedTime("");
+                                    setDurationHours("0");
                                 }}
                                 required
                             />
@@ -1142,6 +1208,7 @@ export default function MemberDashboard({
                                 onChange={(event) => {
                                     setSelectedCourtId(event.target.value);
                                     setSelectedTime("");
+                                    setDurationHours("0");
                                 }}
                                 required
                             >
@@ -1153,140 +1220,62 @@ export default function MemberDashboard({
                                 ))}
                             </select>
                         </label>
-                        <label>
-                            {t.duration}
-                            <select
-                                value={durationHours}
-                                onChange={(event) => {
-                                    setDurationHours(event.target.value);
-                                    setSelectedTime("");
-                                }}
-                                disabled={!selectedCourt}
-                            >
-                                {[1, 2, 3, 4].map((hours) => (
-                                    <option key={hours} value={hours}>
-                                        {hours} {t.hours}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
+                        <div className="member-duration-summary" aria-live="polite">
+                            <span>{t.duration}</span>
+                            <strong>{selectedHourCount} {selectedHourCount === 1 ? say("hour", "ساعة") : t.hours}</strong>
+                            <small>{selectedHourCount > 0
+                                ? say("Selected hours are consecutive. Tap a green hour to extend or shorten the range.", "الساعات المختارة متتالية. اضغط ساعة خضراء لتمديد الفترة أو تقصيرها.")
+                                : say("Tap a green hour to start selecting your booking time.", "اضغط على ساعة خضراء لبدء اختيار موعد الحجز.")}</small>
+                        </div>
                         <label>
                             {t.time}
-                            <div
-                                className="member-time-picker"
-                                onBlur={(event) => {
-                                    if (
-                                        !event.currentTarget.contains(
-                                            event.relatedTarget,
-                                        )
-                                    )
-                                        setTimeMenuOpen(false);
-                                }}
-                            >
-                                <button
-                                    type="button"
-                                    className="member-time-picker-trigger"
-                                    aria-haspopup="listbox"
-                                    aria-expanded={timeMenuOpen}
-                                    aria-label={t.time}
-                                    disabled={!selectedCourt}
-                                    onClick={() => {
-                                        if (!timeMenuOpen) {
-                                            const initialTime = durationSlots.includes(
-                                                selectedTime,
-                                            )
-                                                ? selectedTime
-                                                : durationSlots[0] || "";
-                                            setSelectedTime(initialTime);
-                                            if (initialTime) {
-                                                const parts = timePickerParts(initialTime);
-                                                setPickerHour(parts.hour);
-                                                setPickerPeriod(parts.period);
-                                            } else {
-                                                setPickerHour("");
-                                                setPickerPeriod("");
-                                            }
-                                        }
-                                        setTimeMenuOpen((open) => !open);
-                                    }}
-                                    onKeyDown={(event) => {
-                                        if (event.key === "Escape")
-                                            setTimeMenuOpen(false);
-                                    }}
-                                >
-                                    <span>
-                                        {displayedSelectedTime
-                                            ? formatTime(displayedSelectedTime)
-                                            : t.chooseTime}
-                                    </span>
-                                    <span aria-hidden="true">⌄</span>
-                                </button>
-                                {timeMenuOpen && selectedCourt && (
-                                    <div
-                                        className="member-time-picker-options"
-                                        role="group"
-                                        aria-label={t.time}
-                                    >
-                                        <div className="member-time-picker-column member-time-picker-column--hours" role="listbox" aria-label={t.time}>
-                                            {availablePickerHours.map((hour) => (
-                                                    <button
-                                                        type="button"
-                                                        role="option"
-                                                        aria-selected={pickerHour === hour}
-                                                        className="member-time-picker-option"
-                                                        key={hour}
-                                                        onClick={() => {
-                                                            setPickerHour(hour);
-                                                            const candidate = timeFromPickerParts(hour, pickerPeriod);
-                                                            if (durationSlots.includes(candidate)) setSelectedTime(candidate);
-                                                            else {
-                                                                const otherPeriod = pickerPeriod === "AM" ? "PM" : "AM";
-                                                                const otherCandidate = timeFromPickerParts(hour, otherPeriod);
-                                                                setPickerPeriod(otherPeriod);
-                                                                setSelectedTime(otherCandidate);
-                                                            }
-                                                        }}
-                                                    >
-                                                        {hour}
-                                                    </button>
-                                                ))}
-                                        </div>
-                                        <div className="member-time-picker-column member-time-picker-column--period" role="listbox" aria-label="AM or PM">
-                                            {["AM", "PM"]
-                                                .filter((period) =>
-                                                    durationSlots.includes(
-                                                        timeFromPickerParts(pickerHour, period),
-                                                    ),
-                                                )
-                                                .map((period) => {
-                                                    const candidate = timeFromPickerParts(pickerHour, period);
-                                                    return (
-                                                    <button
-                                                        type="button"
-                                                        role="option"
-                                                        aria-selected={pickerPeriod === period}
-                                                        className="member-time-picker-option"
-                                                        key={period}
-                                                        disabled={!durationSlots.includes(candidate)}
-                                                        onClick={() => {
-                                                            setPickerPeriod(period);
-                                                            setSelectedTime(candidate);
-                                                        }}
-                                                    >
-                                                        {period}
-                                                    </button>
-                                                    );
-                                                })}
-                                        </div>
-                                        {durationSlots.length === 0 && (
-                                            <p className="member-empty">
-                                                {t.bookingConflict}
-                                            </p>
-                                        )}
-                                    </div>
-                                )}
+                            <div className="member-selected-time" aria-live="polite">
+                                {displayedSelectedTime
+                                    ? formatSlotHour(displayedSelectedTime) + " – " + selectedEndTime
+                                    : t.chooseTime}
                             </div>
                         </label>
+                        {loadingSlots && <p className="member-slot-feedback">{say("Loading hourly availability...", "جارٍ تحميل المواعيد بالساعة...")}</p>}
+                        {slotError && <p className="member-slot-feedback member-slot-feedback--error" role="alert">{slotError}</p>}
+                        {selectedCourt && !loadingSlots && !slotError && dailySlots.length > 0 && (
+                            <div className="member-hourly-availability">
+                                <div className="member-hourly-legend" aria-label={say("Slot status", "حالة الموعد")}>
+                                    {["available", "booked", "maintenance", "training", "match"].map((status) => (
+                                        <span key={status} className={"member-hourly-legend-item member-hourly-legend-item--" + status}>
+                                            <i aria-hidden="true" />
+                                            {slotStatusCopy[status][lang === "ar" ? 1 : 0]}
+                                        </span>
+                                    ))}
+                                </div>
+                                <div className="member-hourly-grid" role="group" aria-label={t.time}>
+                                    {dailySlots.map((slot) => {
+                                        const canBook = slot.status === "available" && durationSlots.includes(slot.start_time);
+                                        const knownStatus = Object.hasOwn(slotStatusCopy, slot.status) ? slot.status : "unavailable";
+                                        const isSelected = selectedSlotIndex >= 0 &&
+                                            slot.slot_index >= dailySlots[selectedSlotIndex].slot_index &&
+                                            slot.slot_index < dailySlots[selectedSlotIndex].slot_index + selectedHourCount;
+                                        const statusKey = knownStatus;
+                                        const statusText = slotStatusCopy[knownStatus][lang === "ar" ? 1 : 0];
+                                        return (
+                                            <button
+                                                key={slot.slot_index}
+                                                type="button"
+                                                className={"member-hour-slot member-hour-slot--" + statusKey + (isSelected ? " is-selected" : "")}
+                                                disabled={!canBook}
+                                                aria-pressed={isSelected}
+                                                onClick={() => toggleHourlySlot(slot)}
+                                            >
+                                                <strong>{formatSlotHour(slot.start_time)} – {formatSlotHour(slot.end_time)}</strong>
+                                                <span>{statusText}</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
+                        {selectedCourt && !loadingSlots && !slotError && dailySlots.length === 0 && (
+                            <p className="member-slot-feedback">{say("No hourly slots were returned for this date.", "لم يتم إرجاع مواعيد لهذا التاريخ.")}</p>
+                        )}
                         {filteredCourts.length === 0 && (
                             <p className="member-empty">{t.noCourts}</p>
                         )}
@@ -1294,8 +1283,8 @@ export default function MemberDashboard({
                             <div className="member-price-summary">
                                 <div>
                                     <span>
-                                        {t.hourlyPrice} - {durationHours}{" "}
-                                        {t.hours}
+                                        {t.hourlyPrice} - {selectedHourCount}{" "}
+                                        {selectedHourCount === 1 ? say("hour", "ساعة") : t.hours}
                                     </span>
                                     <strong>
                                         {money(selectedCourt.pricePerHour)}
@@ -1322,7 +1311,7 @@ export default function MemberDashboard({
                                 )}
                                 <div className="member-final-price">
                                     <span>
-                                        {t.finalPrice} ({durationHours}h)
+                                        {t.finalPrice} ({selectedHourCount}h)
                                     </span>
                                     <strong>{money(bookingFinalPrice)}</strong>
                                 </div>
@@ -2116,6 +2105,11 @@ export default function MemberDashboard({
                     </div>
                 </header>
                 <main className="member-main">
+                    <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
+                        <button type="button" className="member-header-control" onClick={() => window.location.reload()}>
+                            <DashboardIcon name="refresh" /> {say("Refresh", "تحديث")}
+                        </button>
+                    </div>
                     <FeedbackMessage
                         feedback={feedback}
                         onClose={() => setFeedback(null)}

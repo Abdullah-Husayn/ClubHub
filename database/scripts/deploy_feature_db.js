@@ -75,6 +75,8 @@ async function run() {
         await executeSqlFile(pool, 'procedures/sp_manage_active_court_maintenance.sql');
         await executeSqlFile(pool, 'procedures/sp_enroll_training_program.sql');
         await executeSqlFile(pool, 'procedures/sp_get_court_slots.sql');
+        await executeSqlFile(pool, 'procedures/sp_add_coach_training_session.sql');
+        await executeSqlFile(pool, 'procedures/sp_coach_wallet_topup.sql');
         await executeSqlFile(pool, 'procedures/sp_book_court.sql');
         await executeSqlFile(pool, 'procedures/sp_referee_ops.sql');
         await executeSqlFile(pool, 'procedures/sp_manage_sports.sql');

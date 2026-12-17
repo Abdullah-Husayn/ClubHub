@@ -39,6 +39,8 @@ import {
     adjustAdminWallet,
     editAdminWalletTransaction,
     deleteAdminWalletTransaction,
+    fetchAdminWalletUsers,
+    creditUserWallet,
     fetchAdminNotifications,
     markAdminNotificationsRead,
     createMembershipPlan,
@@ -115,6 +117,27 @@ const fmtTime = (val) => {
         if (match) return match[1];
     }
     return s.slice(0, 5);
+};
+
+const fmtHour = (value) => {
+    const time = fmtTime(value);
+    return time === "24:00" ? "24" : time.slice(0, 2);
+};
+
+const COURT_SLOT_STATUSES = {
+    available: ["Available", "متاح"],
+    booked: ["Booked", "محجوز"],
+    maintenance: ["Maintenance", "صيانة"],
+    training: ["Training", "تدريب"],
+    match: ["Match", "مباراة"],
+    past: ["Past", "انتهى الوقت"],
+    unavailable: ["Unavailable", "غير متاح"],
+};
+
+const getCourtSlotStatus = (status, lang) => {
+    const key = Object.hasOwn(COURT_SLOT_STATUSES, status) ? status : "unavailable";
+    const [en, ar] = COURT_SLOT_STATUSES[key];
+    return { key, label: t(lang, en, ar) };
 };
 
 const localDateInput = (date = new Date()) => {
@@ -1014,19 +1037,35 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
                             <p className="adm-empty">{t(lang, "No slots returned for this date.", "لا توجد مواعيد متاحة لهذا التاريخ.")}</p>
                         )}
                         {!slotsModal.loading && slotsModal.slots.length > 0 && (
-                            <div className="adm-slots-grid">
-                                {slotsModal.slots.map((slot, idx) => {
-                                    const start = fmtTime(slot.start_time || slot.startTime);
-                                    const end = fmtTime(slot.end_time || slot.endTime);
-                                    const slotStatus = slot.status || (slot.available ? "available" : "booked");
-                                    return (
-                                        <div key={`${start}-${idx}`} className="adm-slot-pill">
-                                            <strong>{start} – {end}</strong>
-                                            <span>{slotStatus}</span>
-                                        </div>
-                                    );
-                                })}
-                            </div>
+                            <>
+                                <div className="adm-slots-overview">
+                                    <p>{t(lang, "Each tile is one full hour. Times use the 24-hour clock.", "كل مربع يمثل ساعة كاملة. الوقت بنظام 24 ساعة.")}</p>
+                                    <div className="adm-slots-legend" aria-label={t(lang, "Slot status legend", "دليل حالة المواعيد")}>
+                                        {Object.entries(COURT_SLOT_STATUSES).map(([status, [en, ar]]) => (
+                                            <span key={status} className={"adm-slot-legend-item adm-slot-legend-item--" + status}>
+                                                <i aria-hidden="true" />{t(lang, en, ar)}
+                                            </span>
+                                        ))}
+                                    </div>
+                                    <div className="adm-slots-counts" aria-live="polite">
+                                        <strong>{slotsModal.slots.filter((slot) => slot.status === "available").length} {t(lang, "available", "متاح")}</strong>
+                                        <span>{slotsModal.slots.length} {t(lang, "hourly slots", "موعد بالساعة")}</span>
+                                    </div>
+                                </div>
+                                <div className="adm-slots-grid">
+                                    {slotsModal.slots.map((slot) => {
+                                        const startValue = slot.start_time || slot.startTime;
+                                        const endValue = slot.end_time || slot.endTime;
+                                        const status = getCourtSlotStatus(slot.status || (slot.available ? "available" : "booked"), lang);
+                                        return (
+                                            <div key={slot.slot_index || startValue} className={"adm-slot-pill adm-slot-pill--" + status.key}>
+                                                <strong><span>{fmtHour(startValue)}</span><i aria-hidden="true">–</i><span>{fmtHour(endValue)}</span></strong>
+                                                <span>{status.label}</span>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </>
                         )}
                     </div>
                 </Modal>
@@ -1375,24 +1414,74 @@ function AdminWalletSection({ lang }) {
     const [action, setAction] = useState("add");
     const [note, setNote] = useState("");
     const [saving, setSaving] = useState(false);
+    const [refreshing, setRefreshing] = useState(false);
     const [editingTransaction, setEditingTransaction] = useState(null);
     const [editAmount, setEditAmount] = useState("");
     const [editNote, setEditNote] = useState("");
     const [editError, setEditError] = useState("");
     const [historyError, setHistoryError] = useState("");
     const [busyTransactionId, setBusyTransactionId] = useState(null);
+    const [walletUsers, setWalletUsers] = useState([]);
+    const [walletUserSearch, setWalletUserSearch] = useState("");
+    const [targetUserId, setTargetUserId] = useState("");
+    const [creditAmount, setCreditAmount] = useState("");
+    const [creditNote, setCreditNote] = useState("");
+    const [creditError, setCreditError] = useState("");
+    const [creditSuccess, setCreditSuccess] = useState("");
+    const [creditLoading, setCreditLoading] = useState(false);
+    const [creditSaving, setCreditSaving] = useState(false);
     const refresh = useCallback(async () => {
-        const [balance, rows] = await Promise.all([fetchAdminWallet(), fetchAdminWalletHistory()]);
-        setWallet({ loading: false, error: "", balance: Number(balance.walletBalance || 0) });
-        setHistory(rows);
+        setRefreshing(true);
+        try {
+            const [balance, rows] = await Promise.all([fetchAdminWallet(), fetchAdminWalletHistory()]);
+            setWallet({ loading: false, error: "", balance: Number(balance.walletBalance || 0) });
+            setHistory(rows);
+            setHistoryError("");
+        } catch (error) {
+            setWallet((current) => ({ ...current, loading: false, error: error.message }));
+            setHistoryError(error.message);
+            throw error;
+        } finally {
+            setRefreshing(false);
+        }
     }, []);
     useEffect(() => { refresh().catch((error) => setWallet({ loading: false, error: error.message, balance: 0 })); }, [refresh]);
+    useEffect(() => {
+        let active = true;
+        const timer = window.setTimeout(() => {
+            setCreditLoading(true);
+            fetchAdminWalletUsers(walletUserSearch).then((users) => {
+                if (!active) return;
+                setWalletUsers(users);
+                setTargetUserId((current) => users.some((user) => String(user.user_id) === current) ? current : "");
+            }).catch((error) => { if (active) setCreditError(error.message); })
+                .finally(() => { if (active) setCreditLoading(false); });
+        }, 200);
+        return () => { active = false; window.clearTimeout(timer); };
+    }, [walletUserSearch]);
     const submit = async (event) => {
         event.preventDefault();
         setSaving(true);
         try { await adjustAdminWallet({ amount: Number(amount), action, note }); setAmount(""); setNote(""); await refresh(); }
         catch (error) { setWallet((current) => ({ ...current, error: error.message })); }
         finally { setSaving(false); }
+    };
+    const submitCredit = async (event) => {
+        event.preventDefault();
+        setCreditError("");
+        setCreditSuccess("");
+        if (!targetUserId) { setCreditError(t(lang, "Choose a member or coach first.", "اختر عضوًا أو مدربًا أولًا.")); return; }
+        setCreditSaving(true);
+        try {
+            await creditUserWallet({ userId: Number(targetUserId), amount: Number(creditAmount), note: creditNote });
+            const creditedUser = walletUsers.find((user) => String(user.user_id) === targetUserId);
+            setCreditSuccess(t(lang, `Added ${fmtMoney(creditAmount)} to ${creditedUser?.full_name || "the selected wallet"}.`, `تمت إضافة ${fmtMoney(creditAmount)} إلى محفظة ${creditedUser?.full_name || "المستخدم المحدد"}.`));
+            setCreditAmount("");
+            setCreditNote("");
+            setWalletUsers(await fetchAdminWalletUsers(walletUserSearch));
+            await refresh();
+        } catch (error) { setCreditError(error.message || t(lang, "Could not add money to the selected wallet.", "تعذرت إضافة الرصيد إلى المحفظة المحددة.")); }
+        finally { setCreditSaving(false); }
     };
     const startEdit = (row) => {
         setEditingTransaction(row);
@@ -1420,9 +1509,24 @@ function AdminWalletSection({ lang }) {
         catch (error) { setHistoryError(error.message); }
         finally { setBusyTransactionId(null); }
     };
-    return <div className="adm-section"><div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Wallet", "???????")}</h2></div></div>
+    return <div className="adm-section"><div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Wallet", "???????")}</h2></div><button className="adm-btn adm-btn--ghost" type="button" onClick={() => void refresh()} disabled={refreshing}>{refreshing ? t(lang, "Refreshing…", "جارٍ التحديث…") : t(lang, "Refresh", "تحديث")}</button></div>
         <section className="adm-card adm-wallet-balance"><span>{t(lang, "Available balance", "?????? ??????")}</span><strong>{wallet.loading ? "…" : fmtMoney(wallet.balance)}</strong>{wallet.error && <p className="adm-field-error">{wallet.error}</p>}</section>
-        <form className="adm-card adm-wallet-adjust" onSubmit={submit}><h3>{t(lang, "Manage balance", "????? ??????")}</h3><div className="adm-wallet-adjust-row"><select className="adm-input adm-select" value={action} onChange={(event) => setAction(event.target.value)}><option value="add">{t(lang, "Add money", "????? ?????")}</option><option value="remove">{t(lang, "Remove money", "??? ?????")}</option></select><input className="adm-input" type="number" min="0.01" step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={t(lang, "Amount (EGP)", "?????? (????)")} /><input className="adm-input" value={note} maxLength={150} onChange={(event) => setNote(event.target.value)} placeholder={t(lang, "Note", "??????")} /><button className="adm-btn adm-btn--primary" disabled={saving}>{t(lang, "Save", "???")}</button></div></form>
+        <form className="adm-card adm-wallet-adjust" onSubmit={submit}><h3>{t(lang, "Manage balance", "????? ??????")}</h3><div className="adm-wallet-adjust-row"><select className="adm-input adm-select" value={action} onChange={(event) => setAction(event.target.value)}><option value="add">{t(lang, "Add money", "????? ?????")}</option><option value="remove">{t(lang, "Remove money", "??? ?????")}</option></select><input className="adm-input" type="number" min="0.01" step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={t(lang, "Amount (EGP)", "?????? (????)")} /><input className="adm-input" value={note} maxLength={150} onChange={(event) => setNote(event.target.value)} placeholder={t(lang, "Note", "??????")} /><button className="adm-btn adm-btn--primary" disabled={saving}>{t(lang, "Save", "???")}</button></div></form>        <form className="adm-card adm-wallet-adjust adm-wallet-credit-form" onSubmit={submitCredit}>
+            <h3>{t(lang, "Add money to a member or coach", "\u0625\u0636\u0627\u0641\u0629 \u0631\u0635\u064a\u062f \u0644\u0639\u0636\u0648 \u0623\u0648 \u0645\u062f\u0631\u0628")}</h3>
+            <div className="adm-wallet-adjust-row">
+                <input className="adm-input" value={walletUserSearch} onChange={(event) => setWalletUserSearch(event.target.value)} placeholder={t(lang, "Search by name, username, or email", "\u0627\u0628\u062d\u062b \u0628\u0627\u0644\u0627\u0633\u0645 \u0623\u0648 \u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645 \u0623\u0648 \u0627\u0644\u0628\u0631\u064a\u062f")} />
+                <select className="adm-input adm-select" value={targetUserId} onChange={(event) => setTargetUserId(event.target.value)} required>
+                    <option value="">{creditLoading ? t(lang, "Loading users…", "\u062c\u0627\u0631\u064d \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0645\u0633\u062a\u062e\u062f\u0645\u064a\u0646…") : t(lang, "Choose member or coach", "\u0627\u062e\u062a\u0631 \u0639\u0636\u0648\u064b\u0627 \u0623\u0648 \u0645\u062f\u0631\u0628\u064b\u0627")}</option>
+                    {walletUsers.map((user) => <option key={user.user_id} value={user.user_id}>{user.full_name} · {user.role} · {fmtMoney(user.wallet_balance)}</option>)}
+                </select>
+                <input className="adm-input" type="number" min="0.01" max="99999999.99" step="0.01" required value={creditAmount} onChange={(event) => setCreditAmount(event.target.value)} placeholder={t(lang, "Amount (EGP)", "\u0627\u0644\u0645\u0628\u0644\u063a (\u062c.\u0645)")} />
+                <input className="adm-input" maxLength={150} value={creditNote} onChange={(event) => setCreditNote(event.target.value)} placeholder={t(lang, "Note (optional)", "\u0645\u0644\u0627\u062d\u0638\u0629 (\u0627\u062e\u062a\u064a\u0627\u0631\u064a)")} />
+                <button className="adm-btn adm-btn--primary" disabled={creditSaving || creditLoading}>{creditSaving ? t(lang, "Adding…", "\u062c\u0627\u0631\u064d \u0627\u0644\u0625\u0636\u0627\u0641\u0629…") : t(lang, "Add funds", "\u0625\u0636\u0627\u0641\u0629 \u0627\u0644\u0631\u0635\u064a\u062f")}</button>
+            </div>
+            {creditError && <p className="adm-field-error" role="alert">{creditError}</p>}
+            {creditSuccess && <p className="adm-form-note" role="status">{creditSuccess}</p>}
+            <p className="adm-form-note">{t(lang, "The selected user receives a wallet transaction and notification.", "\u0633\u062a\u064f\u0633\u062c\u0644 \u062d\u0631\u0643\u0629 \u0645\u062d\u0641\u0638\u0629 \u0648\u0633\u064a\u0635\u0644 \u0625\u0634\u0639\u0627\u0631 \u0644\u0644\u0645\u0633\u062a\u062e\u062f\u0645.")}</p>
+        </form>
         <section className="adm-card adm-wallet-history"><h3>{t(lang, "Wallet history", "??? ???????")}</h3>{historyError && <p className="adm-field-error" role="alert">{historyError}</p>}{history.length ? <div className="adm-table-wrap"><table className="adm-table"><thead><tr><th>{t(lang, "Activity", "???????")}</th><th>{t(lang, "Details", "????????")}</th><th>{t(lang, "Amount", "??????")}</th><th>{t(lang, "Date", "???????")}</th><th>{t(lang, "Actions", "????????")}</th></tr></thead><tbody>{history.map((row) => { const editable = ["topup", "withdrawal"].includes(String(row.type).toLowerCase()); return <tr key={row.transaction_id}><td>{row.type === "topup" ? t(lang, "Added", "?????") : row.type === "withdrawal" ? t(lang, "Removed", "???") : row.type}</td><td>{walletTransactionText(row.type, row.description, lang)}</td><td>{fmtMoney(row.amount)}</td><td>{fmtDateTime(row.created_at, lang)}</td><td>{editable ? <div className="adm-wallet-row-actions"><button type="button" className="adm-btn" onClick={() => startEdit(row)}>{t(lang, "Edit", "????")}</button><button type="button" className="adm-btn adm-btn--danger" disabled={busyTransactionId === row.transaction_id} onClick={() => removeTransaction(row)}>{busyTransactionId === row.transaction_id ? "…" : t(lang, "Delete", "???")}</button></div> : "—"}</td></tr>; })}</tbody></table></div> : <p className="adm-empty">{t(lang, "No wallet activity yet.", "?? ???? ????? ???.")}</p>}</section>
         {editingTransaction && <Modal title={t(lang, "Edit wallet entry", "????? ????? ?????") } onClose={() => !saving && setEditingTransaction(null)} closeDisabled={saving}><form className="adm-form" onSubmit={saveEdit}><label className="adm-form-group">{t(lang, "Amount (EGP)", "?????? (????)")}<input className="adm-input" type="number" min="0.01" max="99999999.99" step="0.01" required value={editAmount} onChange={(event) => setEditAmount(event.target.value)} /></label><label className="adm-form-group">{t(lang, "Note", "??????")}<input className="adm-input" maxLength={150} value={editNote} onChange={(event) => setEditNote(event.target.value)} /></label>{editError && <p className="adm-field-error" role="alert">{editError}</p>}<button className="adm-btn adm-btn--primary" type="submit" disabled={saving}>{saving ? t(lang, "Saving…", "??????…") : t(lang, "Save changes", "??? ????????")}</button></form></Modal>}
     </div>;
@@ -1700,6 +1804,11 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
             {/* Main Content */}
             <main className="adm-main">
                 <div style={{ maxWidth: "1060px", margin: "0 auto", padding: "18px 28px 0" }}>
+                    <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+                        <button type="button" className="adm-btn adm-btn--light" onClick={() => window.location.reload()}>
+                            <DashboardIcon name="refresh" /> {t(lang, "Refresh", "تحديث")}
+                        </button>
+                    </div>
                     {loading && (
                         <div className="adm-loading-banner">
                             {t(lang, "Loading live admin data from ClubHub backend…", "جاري تحميل بيانات الإدارة الحية من الخادم…")}
