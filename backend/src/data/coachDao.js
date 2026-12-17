@@ -440,7 +440,7 @@ export async function getCoachCourtSlotsFromDb(coachId, courtId, date) {
 /**
  * 6. Create a Training Program
  */
-export async function createTrainingProgramInDb(coachId, { title, sportId, price, capacity, startDate, endDate, status = 'pending' }) {
+export async function createTrainingProgramInDb(coachId, { title, sportId, price, capacity, startDate, endDate }) {
     const pool = await getDbPool();
     if (!pool) return null;
 
@@ -461,7 +461,7 @@ export async function createTrainingProgramInDb(coachId, { title, sportId, price
         .input('capacity', sql.Int, capacity)
         .input('start_date', sql.Date, startDate)
         .input('end_date', sql.Date, endDate)
-        .input('status', sql.VarChar(20), status)
+        .input('status', sql.VarChar(20), 'upcoming')
         .query(`
             INSERT INTO dbo.training_program (coach_id, sport_id, title, price, capacity, start_date, end_date, status)
             VALUES (@coach_id, @sport_id, @title, @price, @capacity, @start_date, @end_date, @status);
@@ -472,7 +472,7 @@ export async function createTrainingProgramInDb(coachId, { title, sportId, price
 
     // Add notification for coach
     await pool.request()
-        .input('msg', sql.NVarChar(500), `Your program "${title.trim()}" has been submitted for admin approval.`)
+        .input('msg', sql.NVarChar(500), `Your program "${title.trim()}" is live and ready for sessions.`)
         .input('type', sql.VarChar(50), 'program')
         .input('user_id', sql.Int, coachId)
         .query(`
@@ -492,7 +492,7 @@ export async function createTrainingProgramInDb(coachId, { title, sportId, price
         enrolled: 0,
         startDate,
         endDate,
-        status,
+        status: 'upcoming',
         court: '',
         sessions: [],
     };
@@ -620,24 +620,6 @@ export async function cancelTrainingProgramInDb(coachId, programId) {
             UPDATE dbo.training_program
             SET status = 'cancelled', cancelled_at = SYSUTCDATETIME()
             WHERE program_id = @program_id AND coach_id = @coach_id;
-        `);
-
-    return { success: true };
-}
-
-/**
- * 9. Approve a Training Program (Admin simulation / Quick approve)
- */
-export async function approveTrainingProgramInDb(programId) {
-    const pool = await getDbPool();
-    if (!pool) return null;
-
-    await pool.request()
-        .input('program_id', sql.Int, programId)
-        .query(`
-            UPDATE dbo.training_program
-            SET status = 'upcoming'
-            WHERE program_id = @program_id;
         `);
 
     return { success: true };

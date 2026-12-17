@@ -7,7 +7,6 @@ import {
     updateProgramSessionInDb,
     cancelProgramSessionInDb,
     cancelTrainingProgramInDb,
-    approveTrainingProgramInDb,
     getCoachTraineesFromDb,
     getCoachRatingsFromDb,
     getCoachWalletDataFromDb,
@@ -100,7 +99,7 @@ export async function getCoachPrograms(req, res) {
 export async function createCoachProgram(req, res) {
     try {
         const coachId = req.user.userId || req.user.user_id;
-        const { title, price, capacity, startDate, endDate, sport, status } = req.body;
+        const { title, price, capacity, startDate, endDate, sport } = req.body;
 
         if (!title || !startDate || !endDate) {
             return res.status(400).json({ success: false, code: 'INVALID_INPUT', message: 'Title, start date, and end date are required.' });
@@ -112,7 +111,7 @@ export async function createCoachProgram(req, res) {
             capacity: Number(capacity) || 10,
             startDate,
             endDate,
-            status: status || 'pending',
+            status: 'upcoming',
         });
 
         res.status(201).json({ success: true, program: newProg });
@@ -205,18 +204,6 @@ export async function cancelCoachProgram(req, res) {
         res.status(200).json({ success: true, message: 'Program cancelled.' });
     } catch (err) {
         console.error('cancelCoachProgram error:', err);
-        res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
-    }
-}
-
-// PATCH /api/coach/programs/:programId/approve
-export async function approveCoachProgram(req, res) {
-    try {
-        const programId = parseInt(req.params.programId.replace('prog-', ''), 10);
-        await approveTrainingProgramInDb(programId);
-        res.status(200).json({ success: true, message: 'Program approved.' });
-    } catch (err) {
-        console.error('approveCoachProgram error:', err);
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
     }
 }

@@ -133,14 +133,6 @@ export async function cancelCoachProgram(programId) {
     return handleResponse(res);
 }
 
-export async function approveCoachProgram(programId) {
-    const res = await fetch(`${API_BASE_URL}/coach/programs/${programId}/approve`, {
-        method: 'PATCH',
-        headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
-}
-
 // 4. Trainees & Ratings
 export async function fetchCoachTrainees() {
     const res = await fetch(`${API_BASE_URL}/coach/trainees`, {

@@ -1414,6 +1414,7 @@ function AdminWalletSection({ lang }) {
     const [action, setAction] = useState("add");
     const [note, setNote] = useState("");
     const [saving, setSaving] = useState(false);
+    const [refreshing, setRefreshing] = useState(false);
     const [editingTransaction, setEditingTransaction] = useState(null);
     const [editAmount, setEditAmount] = useState("");
     const [editNote, setEditNote] = useState("");
@@ -1430,9 +1431,19 @@ function AdminWalletSection({ lang }) {
     const [creditLoading, setCreditLoading] = useState(false);
     const [creditSaving, setCreditSaving] = useState(false);
     const refresh = useCallback(async () => {
-        const [balance, rows] = await Promise.all([fetchAdminWallet(), fetchAdminWalletHistory()]);
-        setWallet({ loading: false, error: "", balance: Number(balance.walletBalance || 0) });
-        setHistory(rows);
+        setRefreshing(true);
+        try {
+            const [balance, rows] = await Promise.all([fetchAdminWallet(), fetchAdminWalletHistory()]);
+            setWallet({ loading: false, error: "", balance: Number(balance.walletBalance || 0) });
+            setHistory(rows);
+            setHistoryError("");
+        } catch (error) {
+            setWallet((current) => ({ ...current, loading: false, error: error.message }));
+            setHistoryError(error.message);
+            throw error;
+        } finally {
+            setRefreshing(false);
+        }
     }, []);
     useEffect(() => { refresh().catch((error) => setWallet({ loading: false, error: error.message, balance: 0 })); }, [refresh]);
     useEffect(() => {
@@ -1468,6 +1479,7 @@ function AdminWalletSection({ lang }) {
             setCreditAmount("");
             setCreditNote("");
             setWalletUsers(await fetchAdminWalletUsers(walletUserSearch));
+            await refresh();
         } catch (error) { setCreditError(error.message || t(lang, "Could not add money to the selected wallet.", "تعذرت إضافة الرصيد إلى المحفظة المحددة.")); }
         finally { setCreditSaving(false); }
     };
@@ -1497,7 +1509,7 @@ function AdminWalletSection({ lang }) {
         catch (error) { setHistoryError(error.message); }
         finally { setBusyTransactionId(null); }
     };
-    return <div className="adm-section"><div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Wallet", "???????")}</h2></div></div>
+    return <div className="adm-section"><div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Wallet", "???????")}</h2></div><button className="adm-btn adm-btn--ghost" type="button" onClick={() => void refresh()} disabled={refreshing}>{refreshing ? t(lang, "Refreshing…", "جارٍ التحديث…") : t(lang, "Refresh", "تحديث")}</button></div>
         <section className="adm-card adm-wallet-balance"><span>{t(lang, "Available balance", "?????? ??????")}</span><strong>{wallet.loading ? "…" : fmtMoney(wallet.balance)}</strong>{wallet.error && <p className="adm-field-error">{wallet.error}</p>}</section>
         <form className="adm-card adm-wallet-adjust" onSubmit={submit}><h3>{t(lang, "Manage balance", "????? ??????")}</h3><div className="adm-wallet-adjust-row"><select className="adm-input adm-select" value={action} onChange={(event) => setAction(event.target.value)}><option value="add">{t(lang, "Add money", "????? ?????")}</option><option value="remove">{t(lang, "Remove money", "??? ?????")}</option></select><input className="adm-input" type="number" min="0.01" step="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} placeholder={t(lang, "Amount (EGP)", "?????? (????)")} /><input className="adm-input" value={note} maxLength={150} onChange={(event) => setNote(event.target.value)} placeholder={t(lang, "Note", "??????")} /><button className="adm-btn adm-btn--primary" disabled={saving}>{t(lang, "Save", "???")}</button></div></form>        <form className="adm-card adm-wallet-adjust adm-wallet-credit-form" onSubmit={submitCredit}>
             <h3>{t(lang, "Add money to a member or coach", "\u0625\u0636\u0627\u0641\u0629 \u0631\u0635\u064a\u062f \u0644\u0639\u0636\u0648 \u0623\u0648 \u0645\u062f\u0631\u0628")}</h3>
@@ -1792,6 +1804,11 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
             {/* Main Content */}
             <main className="adm-main">
                 <div style={{ maxWidth: "1060px", margin: "0 auto", padding: "18px 28px 0" }}>
+                    <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+                        <button type="button" className="adm-btn adm-btn--light" onClick={() => window.location.reload()}>
+                            <DashboardIcon name="refresh" /> {t(lang, "Refresh", "تحديث")}
+                        </button>
+                    </div>
                     {loading && (
                         <div className="adm-loading-banner">
                             {t(lang, "Loading live admin data from ClubHub backend…", "جاري تحميل بيانات الإدارة الحية من الخادم…")}

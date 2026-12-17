@@ -792,10 +792,6 @@ html.dark .badge--amber  { background: #422006; color: #fcd34d; }
 .ch-wallet-withdraw .ch-input:focus { border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--ring-focus); }
 .ch-wallet-withdraw .ch-btn--primary { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-primary-text); }
 .ch-wallet-withdraw .ch-btn--primary:hover { background: #166534; border-color: #166534; }
-.ch-wallet-topup { display:grid; grid-template-columns:minmax(180px,1fr) auto; align-items:end; gap:10px; padding:16px 24px 20px; border:1px solid var(--border-card); border-top:0; background:var(--bg-page); }
-.ch-wallet-topup .ch-input { background:var(--bg-input); color:var(--text-primary); border-color:var(--border-default); }
-.ch-wallet-topup .ch-wallet-hint { grid-column:1 / -1; margin:0; font-size:12px; }
-.ch-wallet-topup .ch-btn--primary { min-height:42px; }
 .ch-wallet-hint { margin: 0; color: var(--text-secondary); font-size: 13px; text-align: start; }
 .ch-wallet-demo { padding: 10px 12px; background: var(--bg-card); border: 1px solid var(--border-card); border-radius: 8px; }
 .ch-wallet-max { border: 1px solid var(--border-default); font-style: normal; white-space: nowrap; min-height: 42px; }
@@ -804,8 +800,6 @@ html.dark .badge--amber  { background: #422006; color: #fcd34d; }
 @media (max-width: 480px) {
   .ch-withdraw-row { grid-template-columns: 1fr; }
   .ch-withdraw-row .ch-btn, .ch-wallet-input-wrap { width: 100%; }
-  .ch-wallet-topup { grid-template-columns:1fr; padding:16px; }
-  .ch-wallet-topup .ch-wallet-hint { grid-column:auto; }
 }
 
 /* ── Inputs ───────────────────────────────────────────────────── */

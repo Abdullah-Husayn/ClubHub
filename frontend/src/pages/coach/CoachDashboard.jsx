@@ -10,7 +10,6 @@ import {
     updateCoachSession,
     cancelCoachSession,
     cancelCoachProgram,
-    approveCoachProgram,
     fetchCoachTrainees,
     fetchCoachRatings,
     fetchCoachWallet,
@@ -273,7 +272,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                 startDate: form.startDate,
                 endDate: form.endDate,
                 sport: coachSport,
-                status: "pending",
+                status: "upcoming",
             });
 
             setPrograms((prev) => [newProg, ...prev]);
@@ -281,7 +280,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
             setNotifications((prev) => [
                 {
                     id: `n-${Date.now()}`,
-                    message: `Your program "${form.title.trim()}" has been submitted for admin approval.`,
+                    message: `Your program "${form.title.trim()}" is live and ready for sessions.`,
                     type: "program",
                     sentAt: new Date().toISOString(),
                     read: false,
@@ -512,26 +511,6 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
         }
     };
 
-    const handleAdminApprove = async (id, title) => {
-        try {
-            const pId = parseInt(String(id).replace('prog-', ''), 10);
-            await approveCoachProgram(pId);
-            setPrograms((prev) => prev.map((p) => p.id === id ? { ...p, status: "upcoming" } : p));
-            setNotifications((prev) => [
-                {
-                    id: `n-${Date.now()}`,
-                    message: `Admin approved your program "${title}". It's now live!`,
-                    type: "program",
-                    sentAt: new Date().toISOString(),
-                    read: false,
-                },
-                ...prev,
-            ]);
-        } catch (err) {
-            console.error("Approve program error:", err);
-        }
-    };
-
     return (
         <div className="ch-section">
             <div className="ch-page-header">
@@ -547,7 +526,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
             {submitted && (
                 <div className="ch-alert ch-alert--info">
                     <span className="ch-alert-icon"><DashboardIcon name="check" /></span>
-                    {t(lang, "Program submitted! Waiting for admin approval. You'll be notified when it's approved.", "تم إرسال البرنامج للمراجعة. سيصلك إشعار عند اعتماده.")}
+                    {t(lang, "Program created and published. You can add sessions now.", "تم إنشاء البرنامج ونشره، ويمكنك إضافة الجلسات الآن.")}
                 </div>
             )}
 
@@ -643,16 +622,6 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                             <div className="ch-enroll-fill" style={{ width: p.capacity ? `${Math.min(100, (p.enrolled / p.capacity) * 100)}%` : "0%" }} />
                         </div>
 
-                        {p.status === "pending" && (
-                            <div className="ch-pending-strip">
-                                <span>⏳ {t(lang, "Awaiting admin approval", "بانتظار موافقة المسؤول")}</span>
-                                <button className="ch-btn ch-btn--ghost ch-btn--xs"
-                                    onClick={() => handleAdminApprove(p.id, p.title)}>
-                                    {t(lang, "Simulate Admin Approve", "محاكاة موافقة المسؤول")}
-                                </button>
-                            </div>
-                        )}
-
                         {selected === p.id && (
                             <div className="ch-sessions-list">
                                 <p className="ch-sessions-heading">{t(lang, "Sessions", "الجلسات")}</p>
@@ -708,9 +677,9 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                                 }
                                 {p.status !== "cancelled" && p.status !== "completed" && (
                                     <div className="ch-sessions-actions">
-                                        {p.status !== "pending" && <button className="ch-btn ch-btn--primary ch-btn--sm" onClick={() => { const today = localDateInput(); const defaultDate = p.startDate && p.startDate > today ? p.startDate : today; const defaultCourt = sessionCourts.find((court) => court.status === "available") || sessionCourts[0]; setSessionProgramId(p.id); setEditingSessionNumber(null); setSessionDraft({ date: defaultDate, startTime: "", endTime: "", courtId: String(defaultCourt?.id || ""), selectedSlots: [] }); setSessionError(""); }}>
+                                        <button className="ch-btn ch-btn--primary ch-btn--sm" onClick={() => { const today = localDateInput(); const defaultDate = p.startDate && p.startDate > today ? p.startDate : today; const defaultCourt = sessionCourts.find((court) => court.status === "available") || sessionCourts[0]; setSessionProgramId(p.id); setEditingSessionNumber(null); setSessionDraft({ date: defaultDate, startTime: "", endTime: "", courtId: String(defaultCourt?.id || ""), selectedSlots: [] }); setSessionError(""); }}>
                                             <span className="ch-btn-icon"><DashboardIcon name="plus" /></span> {t(lang, "Add Session", "إضافة جلسة")}
-                                        </button>}
+                                        </button>
                                         <button className="ch-btn ch-btn--danger ch-btn--sm" onClick={() => handleCancel(p.id)}>
                                             {t(lang, "Cancel Program", "إلغاء البرنامج")}
                                         </button>
@@ -908,7 +877,6 @@ function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
             setTopUpSuccess("");
             return;
         }
-        if (!window.confirm(t(lang, `Confirm adding ${fmtMoney(val)} to your wallet?`, "Confirm adding this amount to your wallet?"))) return;
         setSavingTopUp(true);
         setTopUpError("");
         clearTimeout(topUpSuccessTimer.current);
@@ -921,9 +889,12 @@ function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
             setTopUpSuccess(t(lang, `${fmtMoney(val)} was added to your wallet.`, `تمت إضافة ${fmtMoney(val)} إلى محفظتك.`));
             topUpSuccessTimer.current = setTimeout(() => setTopUpSuccess(""), 10000);
         } catch (err) {
-            setTopUpError(err.code === "INVALID_AMOUNT"
-                ? t(lang, "Enter an amount greater than zero, with up to two decimal places.", "أدخل مبلغًا أكبر من صفر وبحد أقصى منزلتين عشريتين.")
-                : err.message || t(lang, "Wallet top-up failed.", "تعذر شحن المحفظة."));
+            const message = err.status === 404 && err.code === "NOT_FOUND"
+                ? t(lang, "The wallet top-up route is missing on the backend. Restart the backend server and try again.", "\u0645\u0633\u0627\u0631 \u0634\u062d\u0646 \u0627\u0644\u0645\u062d\u0641\u0638\u0629 \u063a\u064a\u0631 \u0645\u0648\u062c\u0648\u062f \u0641\u064a \u0627\u0644\u062e\u0627\u062f\u0645. \u0623\u0639\u062f \u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u062e\u0627\u062f\u0645 \u062b\u0645 \u062d\u0627\u0648\u0644 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649.")
+                : err.code === "INVALID_AMOUNT"
+                    ? t(lang, "Enter an amount greater than zero, with up to two decimal places.", "\u0623\u062f\u062e\u0644 \u0645\u0628\u0644\u063a\u064b\u0627 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631 \u0648\u0628\u062d\u062f \u0623\u0642\u0635\u0649 \u0645\u0646\u0632\u0644\u062a\u064a\u0646 \u0639\u0634\u0631\u064a\u062a\u064a\u0646.")
+                    : err.message || t(lang, "Wallet top-up failed.", "\u062a\u0639\u0630\u0631 \u0634\u062d\u0646 \u0627\u0644\u0645\u062d\u0641\u0638\u0629.");
+            setTopUpError(message);
         } finally {
             setSavingTopUp(false);
         }
@@ -978,8 +949,8 @@ function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
                     {topUpSuccess && <div className="ch-alert ch-alert--success" role="status"><span><DashboardIcon name="check" /></span> {topUpSuccess}</div>}
                     {topUpError && <div className="ch-alert ch-alert--error" role="alert"><span><DashboardIcon name="close" /></span> {topUpError}</div>}
                     <div className="ch-withdraw-row">
-                        <label className="ch-wallet-input-wrap"><span>{t(lang, "Amount (EGP)", "المبلغ (ج.م)")}</span><input className="ch-input" type="number" min="0.01" step="0.01" required placeholder="0.00" dir="ltr" value={topUpAmount} onChange={(e) => { setTopUpAmount(e.target.value); setTopUpError(""); setTopUpSuccess(""); }} /></label>
-                        <button className="ch-btn ch-btn--primary" type="submit" disabled={savingTopUp}>{savingTopUp ? t(lang, "Adding…", "جارٍ الإضافة…") : t(lang, "Add money", "إضافة أموال")}</button>
+                        <label className="ch-wallet-input-wrap"><span>{t(lang, "Amount (EGP)", "المبلغ (ج.م)")}</span><input className="ch-input" type="number" min="0.01" step="0.01" required disabled={savingTopUp} placeholder="0.00" dir="ltr" value={topUpAmount} onChange={(e) => { setTopUpAmount(e.target.value); setTopUpError(""); setTopUpSuccess(""); }} /></label>
+                        <button className="ch-btn ch-btn--primary" type="submit" disabled={savingTopUp}>{savingTopUp ? t(lang, "Adding…", "\u062c\u0627\u0631\u064d \u0627\u0644\u0625\u0636\u0627\u0641\u0629…") : t(lang, "Add money", "\u0625\u0636\u0627\u0641\u0629 \u0623\u0645\u0648\u0627\u0644")}</button>
                     </div>
                     <p className="ch-wallet-hint">{t(lang, "Money is added directly to your ClubHub wallet balance.", "تُضاف الأموال مباشرة إلى رصيد محفظتك في كلوب هب.")}</p>
                 </form>
@@ -1293,6 +1264,11 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
 
             {/* ── Main content ── */}
             <main className="ch-main" ref={mainRef}>
+                <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+                    <button className="ch-btn ch-btn--ghost ch-btn--sm" onClick={() => window.location.reload()}>
+                        <DashboardIcon name="refresh" /> {t(lang, "Refresh", "تحديث")}
+                    </button>
+                </div>
                 {isLoading && (
                     <div className="ch-loading-bar" style={{ padding: "10px", textAlign: "center", color: "#64748b", fontSize: "14px" }}>
                         {t(lang, "Loading live data from ClubHub database…", "جاري تحميل البيانات الحية من قاعدة البيانات…")}

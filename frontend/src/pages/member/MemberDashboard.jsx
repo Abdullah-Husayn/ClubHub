@@ -2105,6 +2105,11 @@ export default function MemberDashboard({
                     </div>
                 </header>
                 <main className="member-main">
+                    <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
+                        <button type="button" className="member-header-control" onClick={() => window.location.reload()}>
+                            <DashboardIcon name="refresh" /> {say("Refresh", "تحديث")}
+                        </button>
+                    </div>
                     <FeedbackMessage
                         feedback={feedback}
                         onClose={() => setFeedback(null)}
