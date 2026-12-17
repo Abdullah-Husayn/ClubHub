@@ -73,7 +73,9 @@ export async function getCoachCourtSlots(req, res) {
         return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose a valid court and session date.' });
     }
     try {
-        const { court, slots } = await getCoachCourtSlotsFromDb(coachId, courtId, date);
+        const excludeProgramId = Number(req.query.excludeProgramId) || null;
+        const excludeSessionNumber = Number(req.query.excludeSessionNumber) || null;
+        const { court, slots } = await getCoachCourtSlotsFromDb(coachId, courtId, date, excludeProgramId, excludeSessionNumber);
         return res.status(200).json({ success: true, court, slots });
     } catch (err) {
         if (err.code === 'COURT_NOT_AVAILABLE_FOR_COACH') return res.status(403).json({ success: false, code: err.code, message: err.message });
@@ -160,20 +162,24 @@ export async function updateCoachSession(req, res) {
         const coachId = req.user.userId || req.user.user_id;
         const programId = parseInt(req.params.programId.replace('prog-', ''), 10);
         const sessionNumber = parseInt(req.params.sessionNumber, 10);
-        const { courtId, court, date, startTime, endTime } = req.body;
+        const { courtId, date, startTime, durationHours } = req.body;
+        if (!Number.isInteger(Number(courtId)) || Number(courtId) <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) || !/^\d{2}:00$/.test(String(startTime || '')) || !Number.isInteger(Number(durationHours))) {
+            return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose a valid court, date, start hour, and duration.' });
+        }
 
         const updated = await updateProgramSessionInDb(coachId, programId, sessionNumber, {
             courtId,
-            courtName: court,
             date,
             startTime,
-            endTime,
+            durationHours: Number(durationHours),
         });
-        res.status(200).json({ success: true, session: updated });
+        res.status(200).json({ success: true, session: updated, amountRefunded: 0, walletBalance: updated.walletBalance });
     } catch (err) {
         console.error('updateCoachSession error:', err);
-        if (['COURT_UNDER_MAINTENANCE', 'COURT_ALREADY_BOOKED', 'COURT_SESSION_OVERLAP', 'COURT_MATCH_OVERLAP', 'COURT_CLOSED'].includes(err.code)) {
-            return res.status(409).json({ success: false, code: err.code, message: err.message });
+        const codes = { 51001: 'PROGRAM_NOT_FOUND', 51002: 'COURT_NOT_FOUND', 51003: 'COURT_NOT_AVAILABLE', 51004: 'COURT_UNDER_MAINTENANCE', 51005: 'COURT_ALREADY_BOOKED', 51006: 'COURT_SESSION_OVERLAP', 51007: 'COURT_MATCH_OVERLAP', 51009: 'INVALID_SESSION_TIME', 51010: 'COURT_NOT_AVAILABLE_FOR_COACH', 51011: 'SESSION_NOT_RESCHEDULABLE' };
+        const code = err.code || codes[err.number];
+        if (code && code !== 'SERVER_ERROR') {
+            return res.status(409).json({ success: false, code, message: err.message || 'This session cannot be moved to that court and time.' });
         }
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
     }
@@ -186,10 +192,13 @@ export async function cancelCoachSession(req, res) {
         const programId = parseInt(req.params.programId.replace('prog-', ''), 10);
         const sessionNumber = parseInt(req.params.sessionNumber, 10);
 
-        await cancelProgramSessionInDb(coachId, programId, sessionNumber);
-        res.status(200).json({ success: true, message: 'Session cancelled.' });
+        const result = await cancelProgramSessionInDb(coachId, programId, sessionNumber);
+        res.status(200).json({ ...result, message: 'Session cancelled.' });
     } catch (err) {
         console.error('cancelCoachSession error:', err);
+        if (err.number === 51011 || err.number === 51012) {
+            return res.status(409).json({ success: false, code: err.number === 51012 ? 'SESSION_ALREADY_STARTED' : 'SESSION_NOT_CANCELLABLE', message: err.number === 51012 ? 'A session cannot be cancelled after it has started.' : 'This session is no longer cancellable.' });
+        }
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
     }
 }
@@ -200,10 +209,11 @@ export async function cancelCoachProgram(req, res) {
         const coachId = req.user.userId || req.user.user_id;
         const programId = parseInt(req.params.programId.replace('prog-', ''), 10);
 
-        await cancelTrainingProgramInDb(coachId, programId);
-        res.status(200).json({ success: true, message: 'Program cancelled.' });
+        const result = await cancelTrainingProgramInDb(coachId, programId);
+        res.status(200).json({ ...result, message: 'Program cancelled.' });
     } catch (err) {
         console.error('cancelCoachProgram error:', err);
+        if (err.number === 51001) return res.status(404).json({ success: false, code: 'PROGRAM_NOT_FOUND', message: 'Training program was not found or is already cancelled.' });
         res.status(500).json({ success: false, code: 'SERVER_ERROR', message: err.message });
     }
 }

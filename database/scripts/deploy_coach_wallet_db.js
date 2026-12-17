@@ -7,7 +7,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const sqlFiles = [
     '../schema/011_wallet_transactions.sql',
     '../schema/021_wallet_transaction_english_only.sql',
+    '../schema/022_training_session_paid_amount.sql',
     'sp_add_coach_training_session.sql',
+    'sp_reschedule_coach_training_session.sql',
+    'sp_cancel_coach_training_session.sql',
+    'sp_cancel_coach_training_program.sql',
     'sp_coach_wallet_topup.sql',
     'sp_admin_credit_wallet.sql',
 ];

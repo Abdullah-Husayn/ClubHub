@@ -86,7 +86,7 @@ export async function getMemberDashboardFromDb(memberId) {
 
     // Fetch independent dashboard data concurrently so page load waits for
     // the slowest query instead of a long chain of serial database calls.
-    const [subRes, plansRes, courtsRes, bookingsRes, programsRes, enrolledRes, coachesRes, ratingsRes, txRes, notifRes] = await Promise.all([
+    const [subRes, plansRes, courtsRes, bookingsRes, programsRes, enrolledRes, enrolledSessionsRes, coachesRes, ratingsRes, txRes, notifRes] = await Promise.all([
         pool.request().input('member_id', sql.Int, memberId).query(`
             SELECT TOP 1
                 mm.subscription_id,
@@ -146,6 +146,20 @@ export async function getMemberDashboardFromDb(memberId) {
         `),
         pool.request().input('member_id', sql.Int, memberId).query(`
             SELECT program_id FROM dbo.[program_enrollment] WHERE member_id = @member_id
+        `),
+        pool.request().input('member_id', sql.Int, memberId).query(`
+            SELECT ts.program_id, ts.session_number,
+                   CONVERT(VARCHAR(10), ts.session_date, 23) AS session_date,
+                   CONVERT(VARCHAR(5), ts.start_time, 108) AS start_time,
+                   CASE WHEN CONVERT(VARCHAR(8), ts.end_time, 108) LIKE '23:59:59%' THEN '24:00'
+                        ELSE CONVERT(VARCHAR(5), ts.end_time, 108) END AS end_time,
+                   ts.status, c.name AS court_name
+            FROM dbo.program_enrollment pe
+            JOIN dbo.training_session ts ON ts.program_id = pe.program_id
+            JOIN dbo.court c ON c.court_id = ts.court_id
+            WHERE pe.member_id = @member_id AND ts.status = 'scheduled'
+              AND CAST(CONCAT(ts.session_date, ' ', CONVERT(VARCHAR(8), ts.start_time, 108)) AS DATETIME2) > SYSDATETIME()
+            ORDER BY ts.session_date, ts.start_time
         `),
         pool.request().query(`
             SELECT c.user_id AS coach_id,
@@ -249,10 +263,20 @@ export async function getMemberDashboardFromDb(memberId) {
         coachId: p.coach_id,
         coachName: p.coach_name,
         sportName: p.sport_name,
-        nextSession: p.next_session || `${p.start_date}T17:00:00`,
+        nextSession: p.next_session || null,
         price: parseFloat(p.price),
         capacity: p.capacity,
         enrolled: p.enrolled_count || 0,
+        sessions: enrolledSessionsRes.recordset
+            .filter((session) => session.program_id === p.program_id)
+            .map((session) => ({
+                sessionNumber: session.session_number,
+                date: session.session_date,
+                startTime: session.start_time,
+                endTime: session.end_time,
+                court: session.court_name,
+                status: session.status,
+            })),
     }));
 
     const enrolledPrograms = enrolledRes.recordset.map((r) => r.program_id);

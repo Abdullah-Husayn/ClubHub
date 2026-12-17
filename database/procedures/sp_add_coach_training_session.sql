@@ -94,10 +94,10 @@ BEGIN
         IF @current_balance < @amount THROW 51008, 'INSUFFICIENT_WALLET_BALANCE', 1;
 
         INSERT INTO dbo.training_session
-            (program_id, session_number, court_id, session_date, start_time, end_time, status)
+            (program_id, session_number, court_id, session_date, start_time, end_time, amount_paid, status)
         VALUES
             (@program_id, @session_number, @court_id, @session_date,
-             @start_time_value, @end_time, 'scheduled');
+             @start_time_value, @end_time, @amount, 'scheduled');
 
         UPDATE dbo.[user]
         SET wallet_balance = wallet_balance - @amount

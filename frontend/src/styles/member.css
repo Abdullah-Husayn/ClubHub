@@ -181,3 +181,4 @@ html.dark .member-status-badge--completed{color:#4ade80}
 .member-hour-slot.is-selected span{color:#86efac}
 @media(max-width:760px){.member-hourly-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){.member-hourly-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.member-program-sessions{display:grid;gap:8px;margin:14px 0;padding-top:12px;border-top:1px solid var(--member-line)}.member-program-sessions>strong{font-size:12px;color:var(--member-ink)}.member-program-sessions>small{font-size:11px;color:var(--member-muted)}.member-program-session{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:12px;color:var(--member-ink)}.member-program-session small{color:var(--member-muted)}

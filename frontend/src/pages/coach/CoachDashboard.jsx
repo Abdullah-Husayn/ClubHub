@@ -79,16 +79,6 @@ const addHours = (time, count) => {
     if (minutes >= 1440) return "24:00";
     return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:00`;
 };
-const hourStarts = (time, count) => Array.from({ length: count }, (_, index) => {
-    const minutes = timeToMinutes(time) + index * 60;
-    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:00`;
-});
-const sessionHoursBetween = (startTime, endTime) => {
-    const end = String(endTime).startsWith("23:59:59") || String(endTime) === "24:00"
-        ? 1440
-        : timeToMinutes(endTime);
-    return Math.max(1, Math.round((end - timeToMinutes(startTime)) / 60));
-};
 const dateAtTime = (date, time) => {
     const result = parseLocalDate(date);
     if (time) {
@@ -192,7 +182,7 @@ function DashboardSection({ coach, programs, lang, totalEarnings, onNavigate }) 
 }
 
 /* ─── Section: Programs ───────────────────────────────────────── */
-function ProgramsSection({ programs, setPrograms, setNotifications, attendance, setAttendance, coachSport, walletBalance, setWalletBalance, lang, trainees }) {
+function ProgramsSection({ programs, setPrograms, setNotifications, attendance, setAttendance, coachSport, walletBalance, setWalletBalance, setWalletActivity, lang, trainees }) {
     const [selected, setSelected]   = useState(null);
     const [showForm, setShowForm]   = useState(false);
     const [submitted, setSubmitted] = useState(false);
@@ -234,7 +224,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
         }
         let live = true;
         setLoadingSessionData(true);
-        fetchCoachCourtSlots(courtId, date).then(({ slots }) => {
+        fetchCoachCourtSlots(courtId, date, sessionProgramId, editingSessionNumber).then(({ slots }) => {
             if (live) {
                 setDailySlots(slots);
                 setSessionError("");
@@ -246,7 +236,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
             }
         }).finally(() => { if (live) setLoadingSessionData(false); });
         return () => { live = false; };
-    }, [sessionProgramId, sessionDraft.courtId, sessionDraft.date, lang]);
+    }, [sessionProgramId, editingSessionNumber, sessionDraft.courtId, sessionDraft.date, lang]);
 
     const resetForm = () => {
         setForm({ title: "", price: "", capacity: "", startDate: "", endDate: "", sport: coachSport });
@@ -303,8 +293,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
     const sessionCost = Number(selectedCourt?.pricePerHour || 0) * selectedSessionHours;
 
     const toggleSessionSlot = (slot) => {
-        const selectedCurrentSessionSlot = editingSessionNumber !== null && sessionDraft.selectedSlots.includes(slot.start_time) && slot.status === "training";
-        if (slot.status !== "available" && !selectedCurrentSessionSlot) return;
+        if (slot.status !== "available") return;
         const index = dailySlots.findIndex((item) => item.slot_index === slot.slot_index);
         if (index < 0) return;
         const selectedIndices = sessionDraft.selectedSlots
@@ -368,13 +357,6 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
         }
 
         const isReschedule = editingSessionNumber !== null;
-        if (isReschedule) {
-            const originalSession = (program.sessions || []).find((session) => session.sessionNumber === editingSessionNumber);
-            if (originalSession && (selectedSessionHours !== sessionHoursBetween(originalSession.startTime, originalSession.endTime) || Number(selectedCourt.id) !== Number(originalSession.courtId))) {
-                setSessionError(t(lang, "Rescheduling keeps the same court and duration. Cancel and add a new session to change either.", "تغيير الموعد يحافظ على نفس الملعب والمدة. ألغِ الجلسة وأضف جلسة جديدة لتغيير أيٍّ منهما."));
-                return;
-            }
-        }
         const sessionNumber = isReschedule ? editingSessionNumber : Math.max(0, ...(program.sessions || []).map((session) => session.sessionNumber)) + 1;
         const courtToBook = selectedCourt.name;
         const savedSession = { sessionNumber, courtId: selectedCourt.id, court: courtToBook, date: sessionDraft.date, startTime: sessionDraft.startTime, endTime: selectedSessionEnd === "24:00" ? "23:59:59" : selectedSessionEnd, status: "scheduled" };
@@ -382,7 +364,8 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
         try {
             const pId = program.rawId || parseInt(String(program.id).replace('prog-', ''), 10);
             if (isReschedule) {
-                await updateCoachSession(pId, sessionNumber, { courtId: selectedCourt.id, court: courtToBook, date: sessionDraft.date, startTime: sessionDraft.startTime, endTime: savedSession.endTime });
+                const updatedSession = await updateCoachSession(pId, sessionNumber, { courtId: selectedCourt.id, date: sessionDraft.date, startTime: sessionDraft.startTime, durationHours: selectedSessionHours });
+                Object.assign(savedSession, updatedSession);
             } else {
                 const bookedSession = await addCoachSession(pId, { sessionNumber, courtId: selectedCourt.id, date: sessionDraft.date, startTime: sessionDraft.startTime, durationHours: selectedSessionHours });
                 if (typeof bookedSession?.walletBalance === "number") setWalletBalance(bookedSession.walletBalance);
@@ -426,12 +409,29 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
     const handleCancelSession = async (program, session) => {
         try {
             const pId = program.rawId || parseInt(String(program.id).replace('prog-', ''), 10);
-            await cancelCoachSession(pId, session.sessionNumber);
-            setPrograms((prev) => prev.map((item) => item.id === program.id
-                ? { ...item, sessions: (item.sessions || []).map((entry) => entry.sessionNumber === session.sessionNumber ? { ...entry, status: "cancelled" } : entry) }
-                : item));
+            const result = await cancelCoachSession(pId, session.sessionNumber);
+            const [latestPrograms, latestWallet, latestNotifications] = await Promise.all([fetchCoachPrograms(), fetchCoachWallet(), fetchCoachNotifications()]);
+            setPrograms(latestPrograms);
+            setWalletBalance(Number(latestWallet.balance || result.walletBalance || 0));
+            setWalletActivity(latestWallet.activity || []);
+            setNotifications(latestNotifications);
         } catch (err) {
-            console.error("Cancel session error:", err);
+            setSessionError(err.message || t(lang, "Could not cancel this session.", "تعذر إلغاء الجلسة."));
+        }
+    };
+
+    const handleCancelProgram = async (program) => {
+        try {
+            const pId = program.rawId || parseInt(String(program.id).replace('prog-', ''), 10);
+            const result = await cancelCoachProgram(pId);
+            const [latestPrograms, latestWallet, latestNotifications] = await Promise.all([fetchCoachPrograms(), fetchCoachWallet(), fetchCoachNotifications()]);
+            setPrograms(latestPrograms);
+            setWalletBalance(Number(latestWallet.balance || result.walletBalance || 0));
+            setWalletActivity(latestWallet.activity || []);
+            setNotifications(latestNotifications);
+            setSelected(null);
+        } catch (err) {
+            setSessionError(err.message || t(lang, "Could not cancel this program.", "تعذر إلغاء البرنامج."));
         }
     };
 
@@ -498,17 +498,6 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
             read: false,
         }, ...prev]);
         setAttendanceError("");
-    };
-
-    const handleCancel = async (id) => {
-        try {
-            const pId = parseInt(String(id).replace('prog-', ''), 10);
-            await cancelCoachProgram(pId);
-            setPrograms((prev) => prev.map((p) => p.id === id ? { ...p, status: "cancelled" } : p));
-            setSelected(null);
-        } catch (err) {
-            console.error("Cancel program error:", err);
-        }
     };
 
     return (
@@ -645,8 +634,8 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                                                     {canMarkAttendance && <button className="ch-btn ch-btn--ghost ch-btn--xs" disabled={!sessionStarted} title={!sessionStarted ? t(lang, "Available at session start time", "يتاح عند بداية موعد الجلسة") : undefined} onClick={() => { setAttendanceError(""); setAttendanceSessionNumber(attendanceSessionNumber === attendanceKey ? null : attendanceKey); }}>
                                                         {t(lang, `Take attendance ${markedCount}/${roster.length}`, `تسجيل الحضور ${markedCount}/${roster.length}`)}
                                                     </button>}
-                                                    {s.status === "scheduled" && s.date >= localDateInput() && <>
-                                                        <button className="ch-btn ch-btn--ghost ch-btn--xs" onClick={() => { const count = sessionHoursBetween(s.startTime, s.endTime); setSessionProgramId(p.id); setEditingSessionNumber(s.sessionNumber); setSessionDraft({ date: s.date, startTime: s.startTime, endTime: s.endTime, courtId: String(s.courtId || ""), selectedSlots: hourStarts(s.startTime, count) }); setSessionError(""); }}>{t(lang, "Reschedule", "تغيير الموعد")}</button>
+                                                    {s.status === "scheduled" && !sessionStarted && <>
+                                                        <button className="ch-btn ch-btn--ghost ch-btn--xs" onClick={() => { setSessionProgramId(p.id); setEditingSessionNumber(s.sessionNumber); setSessionDraft({ date: s.date, startTime: "", endTime: "", courtId: "", selectedSlots: [] }); setSessionError(""); }}>{t(lang, "Reschedule", "تغيير الموعد")}</button>
                                                         <button className="ch-btn ch-btn--danger ch-btn--xs" onClick={() => handleCancelSession(p, s)}>{t(lang, "Cancel session", "إلغاء الجلسة")}</button>
                                                     </>}
                                                 </div>
@@ -680,17 +669,14 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                                         <button className="ch-btn ch-btn--primary ch-btn--sm" onClick={() => { const today = localDateInput(); const defaultDate = p.startDate && p.startDate > today ? p.startDate : today; const defaultCourt = sessionCourts.find((court) => court.status === "available") || sessionCourts[0]; setSessionProgramId(p.id); setEditingSessionNumber(null); setSessionDraft({ date: defaultDate, startTime: "", endTime: "", courtId: String(defaultCourt?.id || ""), selectedSlots: [] }); setSessionError(""); }}>
                                             <span className="ch-btn-icon"><DashboardIcon name="plus" /></span> {t(lang, "Add Session", "إضافة جلسة")}
                                         </button>
-                                        <button className="ch-btn ch-btn--danger ch-btn--sm" onClick={() => handleCancel(p.id)}>
+                                        <button className="ch-btn ch-btn--danger ch-btn--sm" onClick={() => handleCancelProgram(p)}>
                                             {t(lang, "Cancel Program", "إلغاء البرنامج")}
                                         </button>
                                     </div>
                                 )}
+                                {sessionError && sessionProgramId !== p.id && <div className="ch-alert ch-alert--error" role="alert">{sessionError}</div>}
                                 {sessionProgramId === p.id && <form className="ch-session-form" onSubmit={(e) => handleCreateSession(e, p)}>
                                     <h4 className="ch-session-form-title">{editingSessionNumber !== null ? t(lang, "Reschedule session & select court", "تغيير موعد الجلسة والملعب") : t(lang, "Add a session & book court", "إضافة جلسة وحجز ملعب")}</h4>                                    <div className="ch-session-booking-grid">
-                                        <label className="ch-session-booking-field">
-                                            <span>{t(lang, "Sport", "\u0627\u0644\u0631\u064a\u0627\u0636\u0629")}</span>
-                                            <div className="ch-session-booking-value">{p.sport}</div>
-                                        </label>
                                         <label className="ch-session-booking-field">
                                             <span>{t(lang, "Session date", "\u062a\u0627\u0631\u064a\u062e \u0627\u0644\u062c\u0644\u0633\u0629")}</span>
                                             <input id={`session-date-${p.id}`} className="ch-input" type="date" min={localDateInput()} max={p.endDate} value={sessionDraft.date} onChange={(e) => setSessionDraft((draft) => ({ ...draft, date: e.target.value, startTime: "", endTime: "", selectedSlots: [] }))} required />
@@ -703,7 +689,7 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                                         </label>
                                         <label className="ch-session-booking-field">
                                             <span>{t(lang, "Court", "\u0627\u0644\u0645\u0644\u0639\u0628")}</span>
-                                            <select id={`session-court-${p.id}`} className="ch-input ch-select" value={sessionDraft.courtId} disabled={editingSessionNumber !== null} onChange={(e) => setSessionDraft((draft) => ({ ...draft, courtId: e.target.value, startTime: "", endTime: "", selectedSlots: [] }))} required>
+                                            <select id={`session-court-${p.id}`} className="ch-input ch-select" value={sessionDraft.courtId} onChange={(e) => setSessionDraft((draft) => ({ ...draft, courtId: e.target.value, startTime: "", endTime: "", selectedSlots: [] }))} required>
                                                 <option value="">{t(lang, "Choose a court", "\u0627\u062e\u062a\u0631 \u0645\u0644\u0639\u0628\u064b\u0627")}</option>
                                                 {sessionCourts.map((court) => <option key={court.id} value={court.id}>{court.name} · {fmtMoney(court.pricePerHour)}/h</option>)}
                                             </select>
@@ -725,14 +711,14 @@ function ProgramsSection({ programs, setPrograms, setNotifications, attendance, 
                                             const selected = sessionDraft.selectedSlots.includes(slot.start_time);
                                             const slotStatus = ["available", "booked", "maintenance", "training", "match", "past"].includes(slot.status) ? slot.status : "unavailable";
                                             const labels = { available: ["Available", "\u0645\u062a\u0627\u062d"], booked: ["Booked", "\u0645\u062d\u062c\u0648\u0632"], maintenance: ["Maintenance", "\u0635\u064a\u0627\u0646\u0629"], training: ["Training", "\u062a\u062f\u0631\u064a\u0628"], match: ["Match", "\u0645\u0628\u0627\u0631\u0627\u0629"], past: ["Past", "\u0627\u0646\u062a\u0647\u0649"], unavailable: ["Unavailable", "\u063a\u064a\u0631 \u0645\u062a\u0627\u062d"] };
-                                            const canSelect = slot.status === "available" || (editingSessionNumber !== null && selected && slot.status === "training");
+                                            const canSelect = slot.status === "available";
                                             return <button key={slot.slot_index} type="button" disabled={!canSelect} aria-pressed={selected} className={`ch-session-slot ch-session-slot--${slotStatus}${selected ? " is-selected" : ""}`} onClick={() => toggleSessionSlot(slot)}><strong>{formatHour(slot.start_time)} – {slot.end_time}</strong><span>{t(lang, labels[slotStatus][0], labels[slotStatus][1])}</span></button>;
                                         })}</div>
                                     </div>}
                                     {sessionDraft.date && sessionDraft.courtId && !loadingSessionData && dailySlots.length === 0 && !sessionError && <p className="ch-form-note">{t(lang, "No hourly slots were returned for this date.", "\u0644\u0645 \u064a\u062a\u0645 \u0625\u0631\u062c\u0627\u0639 \u0645\u0648\u0627\u0639\u064a\u062f \u0644\u0647\u0630\u0627 \u0627\u0644\u062a\u0627\u0631\u064a\u062e.")}</p>}
-                                    {selectedSessionHours > 0 && <div className="ch-session-cost-summary"><span>{t(lang, "Court booking charge", "\u062a\u0643\u0644\u0641\u0629 \u062d\u062c\u0632 \u0627\u0644\u0645\u0644\u0639\u0628")}</span><strong>{fmtMoney(sessionCost)}</strong><span>{t(lang, "Wallet balance", "\u0631\u0635\u064a\u062f \u0627\u0644\u0645\u062d\u0641\u0638\u0629")}</span><strong>{fmtMoney(walletBalance)}</strong></div>}
+                                    {selectedSessionHours > 0 && <div className="ch-session-cost-summary"><span>{t(lang, editingSessionNumber !== null ? "Rescheduling charge" : "Court booking charge", editingSessionNumber !== null ? "رسوم إعادة الجدولة" : "تكلفة حجز الملعب")}</span><strong>{editingSessionNumber !== null ? t(lang, "No additional charge", "بدون رسوم إضافية") : fmtMoney(sessionCost)}</strong><span>{t(lang, "Wallet balance", "رصيد المحفظة")}</span><strong>{fmtMoney(walletBalance)}</strong></div>}
                                     {sessionError && <div className="ch-alert ch-alert--error" role="alert">{sessionError}</div>}
-                                    <div className="ch-modal-actions"><button type="button" className="ch-btn ch-btn--ghost" onClick={() => { setSessionProgramId(null); setEditingSessionNumber(null); setSessionError(""); }}>{t(lang, "Cancel", "إلغاء")}</button><button className="ch-btn ch-btn--primary" type="submit">{t(lang, editingSessionNumber !== null ? "Book & Save new time" : "Book Court & Save Session", editingSessionNumber !== null ? "حجز الملعب وحفظ الموعد" : "حجز الملعب وحفظ الجلسة")}</button></div>
+                                    <div className="ch-modal-actions"><button type="button" className="ch-btn ch-btn--ghost" onClick={() => { setSessionProgramId(null); setEditingSessionNumber(null); setSessionError(""); }}>{t(lang, "Cancel", "إلغاء")}</button><button className="ch-btn ch-btn--primary" type="submit">{t(lang, editingSessionNumber !== null ? "Save reschedule" : "Book Court & Save Session", editingSessionNumber !== null ? "حفظ الموعد الجديد" : "حجز الملعب وحفظ الجلسة")}</button></div>
                                 </form>}
                             </div>
                         )}
@@ -974,16 +960,15 @@ function WalletSection({ balance, setBalance, activity, setActivity, lang }) {
             <div className="ch-table-wrap">
                 <table className="ch-table">
                     <thead>
-                        <tr><th>{t(lang, "Activity", "العملية")}</th><th>{t(lang, "Details", "التفاصيل")}</th><th>{t(lang, "Amount", "المبلغ")}</th><th>{t(lang, "Date", "التاريخ")}</th><th>{t(lang, "Status", "الحالة")}</th></tr>
+                        <tr><th>{t(lang, "Activity", "العملية")}</th><th>{t(lang, "Details", "التفاصيل")}</th><th>{t(lang, "Amount", "المبلغ")}</th><th>{t(lang, "Date", "التاريخ")}</th></tr>
                     </thead>
                     <tbody>
-                        {sortedActivity.length === 0 ? <tr><td className="ch-td-muted" colSpan="5">{t(lang, "No wallet activity yet.", "لا توجد عمليات في المحفظة حتى الآن.")}</td></tr> : sortedActivity.map((item) => (
+                        {sortedActivity.length === 0 ? <tr><td className="ch-td-muted" colSpan="4">{t(lang, "No wallet activity yet.", "لا توجد عمليات في المحفظة حتى الآن.")}</td></tr> : sortedActivity.map((item) => (
                             <tr key={item.id}>
-                                <td><span className={`ch-activity-type ${item.type === "earning" || item.type === "topup" ? "ch-activity-type--credit" : "ch-activity-type--debit"}`}>{item.type === "earning" ? t(lang, "Earning", "إيداع أرباح") : item.type === "topup" ? t(lang, "Top-up", "شحن") : t(lang, "Withdrawal", "سحب")}</span></td>
+                                <td><span className={`ch-activity-type ${item.type === "earning" || item.type === "topup" || item.type === "booking_refund" ? "ch-activity-type--credit" : "ch-activity-type--debit"}`}>{item.type === "earning" ? t(lang, "Earning", "إيداع أرباح") : item.type === "topup" ? t(lang, "Top-up", "شحن") : item.type === "booking_refund" ? t(lang, "Refund", "استرداد") : t(lang, "Withdrawal", "سحب")}</span></td>
                                 <td>{walletTransactionText(item.type, item.description, lang)}</td>
-                                <td><span className={`ch-td-money ${item.type === "earning" || item.type === "topup" ? "ch-amount-credit" : "ch-amount-debit"}`} dir="ltr">{item.type === "earning" || item.type === "topup" ? "+" : "−"}{fmtMoney(item.amount)}</span></td>
+                                <td><span className={`ch-td-money ${item.type === "earning" || item.type === "topup" || item.type === "booking_refund" ? "ch-amount-credit" : "ch-amount-debit"}`} dir="ltr">{item.type === "earning" || item.type === "topup" || item.type === "booking_refund" ? "+" : "−"}{fmtMoney(item.amount)}</span></td>
                                 <td className="ch-td-muted">{fmtDate(item.date, lang)}</td>
-                                <td><span className={`ch-badge ${STATUS_CSS[item.status] || "badge--gray"}`}>{item.type === "withdrawal" && item.status === "pending" ? t(lang, "Pending", "قيد المراجعة") : statusText(item.status, lang)}</span></td>
                             </tr>
                         ))}
                     </tbody>
@@ -1108,6 +1093,8 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
     const [notifications, setNotifications] = useState([]);
     const [attendance, setAttendance] = useState({});
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [refreshingDashboard, setRefreshingDashboard] = useState(false);
+    const [sectionRefreshKey, setSectionRefreshKey] = useState(0);
     const mainRef = useRef(null);
 
     // Load Live Database Data on Mount
@@ -1188,6 +1175,27 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
         }
     };
 
+    const refreshDashboard = async () => {
+        setRefreshingDashboard(true);
+        try {
+            const [prof, progs, traineeList, latestRatings, wallet, latestNotifications] = await Promise.allSettled([
+                fetchCoachProfile(), fetchCoachPrograms(), fetchCoachTrainees(), fetchCoachRatings(), fetchCoachWallet(), fetchCoachNotifications(),
+            ]);
+            if (prof.status === "fulfilled" && prof.value) setProfile(prof.value);
+            if (progs.status === "fulfilled" && Array.isArray(progs.value)) setPrograms(progs.value);
+            if (traineeList.status === "fulfilled" && Array.isArray(traineeList.value)) setTrainees(traineeList.value);
+            if (latestRatings.status === "fulfilled" && Array.isArray(latestRatings.value)) setRatings(latestRatings.value);
+            if (wallet.status === "fulfilled" && wallet.value) {
+                setWalletBalance(Number(wallet.value.balance || 0));
+                setWalletActivity(wallet.value.activity || []);
+            }
+            if (latestNotifications.status === "fulfilled" && Array.isArray(latestNotifications.value)) setNotifications(latestNotifications.value);
+            setSectionRefreshKey((key) => key + 1);
+        } finally {
+            setRefreshingDashboard(false);
+        }
+    };
+
     const totalEarnings = (walletActivity || []).filter((item) => item.type === "earning" && item.status === "completed").reduce((sum, item) => sum + item.amount, 0);
     const unreadCount = (notifications || []).filter((n) => !n.read).length;
     const isRtl = lang === "ar";
@@ -1214,7 +1222,7 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
     const renderSection = () => {
         switch (activeSection) {
             case "dashboard":     return <DashboardSection coach={{ ...profile, walletBalance }} programs={programs} lang={lang} totalEarnings={totalEarnings} onNavigate={setActiveSection} />;
-            case "programs":      return <ProgramsSection programs={programs} setPrograms={setPrograms} setNotifications={setNotifications} attendance={attendance} setAttendance={setAttendance} coachSport={coachSport} walletBalance={walletBalance} setWalletBalance={setWalletBalance} lang={lang} trainees={trainees} />;
+            case "programs":      return <ProgramsSection programs={programs} setPrograms={setPrograms} setNotifications={setNotifications} attendance={attendance} setAttendance={setAttendance} coachSport={coachSport} walletBalance={walletBalance} setWalletBalance={setWalletBalance} setWalletActivity={setWalletActivity} lang={lang} trainees={trainees} />;
             case "trainees":      return <TraineesSection trainees={trainees} lang={lang} />;
             case "ratings":       return <RatingsSection ratings={ratings} lang={lang} onRefresh={refreshCoachRatings} refreshing={ratingsRefreshing} error={ratingsError} />;
             case "profile":       return <ProfileSection profile={profile} setProfile={setProfile} coachName={displayName} lang={lang} />;
@@ -1265,8 +1273,8 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
             {/* ── Main content ── */}
             <main className="ch-main" ref={mainRef}>
                 <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
-                    <button className="ch-btn ch-btn--ghost ch-btn--sm" onClick={() => window.location.reload()}>
-                        <DashboardIcon name="refresh" /> {t(lang, "Refresh", "تحديث")}
+                    <button className="ch-btn ch-btn--ghost ch-btn--sm" onClick={refreshDashboard} disabled={refreshingDashboard}>
+                        <DashboardIcon name="refresh" /> {refreshingDashboard ? t(lang, "Refreshing…", "جارٍ التحديث…") : t(lang, "Refresh", "تحديث")}
                     </button>
                 </div>
                 {isLoading && (
@@ -1274,7 +1282,7 @@ export default function CoachDashboard({ user, onLogout, lang, onToggleLang, dar
                         {t(lang, "Loading live data from ClubHub database…", "جاري تحميل البيانات الحية من قاعدة البيانات…")}
                     </div>
                 )}
-                {renderSection()}
+                <div key={sectionRefreshKey}>{renderSection()}</div>
             </main>
         </div>
     );

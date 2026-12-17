@@ -564,6 +564,8 @@ export default function MemberDashboard({
     const [menuOpen, setMenuOpen] = useState(false);
     const [memberData, setMemberData] = useState(emptyMemberState);
     const [initialLoading, setInitialLoading] = useState(true);
+    const [refreshingDashboard, setRefreshingDashboard] = useState(false);
+    const [sectionRefreshKey, setSectionRefreshKey] = useState(0);
     const [availableSlots, setAvailableSlots] = useState([]);
     const [dailySlots, setDailySlots] = useState([]);
     const [loadingSlots, setLoadingSlots] = useState(false);
@@ -654,6 +656,16 @@ export default function MemberDashboard({
         }
     }, []);
 
+    const refreshCurrentPage = async () => {
+        setRefreshingDashboard(true);
+        try {
+            await refreshDashboard();
+            setSectionRefreshKey((key) => key + 1);
+        } finally {
+            setRefreshingDashboard(false);
+        }
+    };
+
     useEffect(() => {
         let active = true;
         refreshDashboard().finally(() => {
@@ -722,7 +734,7 @@ export default function MemberDashboard({
         return () => {
             cancelled = true;
         };
-    }, [selectedCourtId, bookingDate, memberData.upcomingBookings.length, lang]);
+    }, [selectedCourtId, bookingDate, memberData.upcomingBookings.length, lang, sectionRefreshKey]);
 
     const cancelBooking = async (booking) => {
         if (booking.status !== "confirmed" || busyAction) return;
@@ -1036,16 +1048,11 @@ export default function MemberDashboard({
 
     const renderProgramCard = (program, isEnrolled = false) => {
         const isFull = program.enrolled >= program.capacity;
-        const sessionDate = new Date(program.nextSession).toLocaleString(
+        const upcomingSessions = (program.sessions || []).filter((session) => session.status === "scheduled");
+        const sessionDate = program.nextSession ? new Date(program.nextSession).toLocaleString(
             lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB",
-            {
-                weekday: "short",
-                day: "numeric",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-            },
-        );
+            { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" },
+        ) : null;
         return (
             <article
                 className={`member-program-card ${isEnrolled ? "member-program-card--enrolled" : ""}`}
@@ -1058,15 +1065,16 @@ export default function MemberDashboard({
                 <p>
                     {say("Coach", "المدرب")} · {program.coachName}
                 </p>
-                <div className="member-program-next">
+                {!isEnrolled && sessionDate && <div className="member-program-next">
                     <small>
                         {isEnrolled
                             ? t.nextSessionLabel
                             : say("Next session", "الجلسة القادمة")}
                     </small>
                     <span>{sessionDate}</span>
-                </div>
+                </div>}
                 {isEnrolled ? (
+                    <>
                     <div className="member-enrolled-status">
                         <span className="member-enrolled-check">✓</span>
                         <strong>{t.enrolled}</strong>
@@ -1074,6 +1082,16 @@ export default function MemberDashboard({
                             {money(program.price)} · {say("Paid", "مدفوع")}
                         </span>
                     </div>
+                    <div className="member-program-sessions">
+                        <strong>{say("Upcoming sessions", "الجلسات القادمة")}</strong>
+                        {upcomingSessions.length ? upcomingSessions.map((session) => (
+                            <div className="member-program-session" key={`${program.id}-${session.sessionNumber}`}>
+                                <span>{dateLabel(session.date, lang)} · {session.startTime}–{session.endTime}</span>
+                                <small>{session.court}</small>
+                            </div>
+                        )) : <small>{say("No sessions scheduled yet.", "لم يتم تحديد جلسات بعد.")}</small>}
+                    </div>
+                    </>
                 ) : (
                     <div className="member-program-action">
                         <div>
@@ -2106,8 +2124,8 @@ export default function MemberDashboard({
                 </header>
                 <main className="member-main">
                     <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
-                        <button type="button" className="member-header-control" onClick={() => window.location.reload()}>
-                            <DashboardIcon name="refresh" /> {say("Refresh", "تحديث")}
+                        <button type="button" className="member-header-control" onClick={refreshCurrentPage} disabled={refreshingDashboard}>
+                            <DashboardIcon name="refresh" /> {refreshingDashboard ? say("Refreshing…", "جارٍ التحديث…") : say("Refresh", "تحديث")}
                         </button>
                     </div>
                     <FeedbackMessage
@@ -2142,7 +2160,7 @@ export default function MemberDashboard({
                             </div>
                         </div>
                     ) : (
-                        renderContent()
+                        <div key={sectionRefreshKey}>{renderContent()}</div>
                     )}
                 </main>
             </div>

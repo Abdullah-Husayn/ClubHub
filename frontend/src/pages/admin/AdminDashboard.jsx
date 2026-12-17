@@ -1542,6 +1542,8 @@ function AdminNotificationsSection({ notifications, onRead, lang }) {
 export default function AdminDashboard({ user, onLogout, lang, onToggleLang, darkMode, onToggleDark, onUserUpdated }) {
     const [activeSection, setActiveSection] = useState("overview");
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [refreshingDashboard, setRefreshingDashboard] = useState(false);
+    const [sectionRefreshKey, setSectionRefreshKey] = useState(0);
 
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState("");
@@ -1658,6 +1660,24 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
     const handleReadNotifications = async (notificationId) => {
         await markAdminNotificationsRead(notificationId);
         setNotifications((current) => current.map((item) => notificationId == null || item.notification_id === notificationId ? { ...item, is_read: true } : item));
+    };
+
+    const refreshDashboard = async () => {
+        setRefreshingDashboard(true);
+        const [profRes, coachesRes, courtsRes, sportsRes, plansRes, notificationsRes] = await Promise.allSettled([
+            fetchAdminProfile(), fetchPendingCoaches(), fetchCourts(), fetchSports(), fetchMembershipPlans(), fetchAdminNotifications(),
+        ]);
+        if (profRes.status === "fulfilled" && profRes.value) setProfile(profRes.value);
+        if (coachesRes.status === "fulfilled") setPendingCoaches(coachesRes.value);
+        if (courtsRes.status === "fulfilled") setCourts(courtsRes.value);
+        if (sportsRes.status === "fulfilled") setSports(sportsRes.value);
+        if (plansRes.status === "fulfilled") setPlans(plansRes.value);
+        if (notificationsRes.status === "fulfilled") setNotifications(notificationsRes.value);
+        if ([profRes, coachesRes, courtsRes, sportsRes, plansRes, notificationsRes].every((item) => item.status === "rejected")) {
+            showFeedback("error", t(lang, "Could not refresh admin data. Check the backend connection.", "تعذر تحديث بيانات الإدارة. تحقق من اتصال الخادم."));
+        }
+        setSectionRefreshKey((key) => key + 1);
+        setRefreshingDashboard(false);
     };
 
     const isRtl = lang === "ar";
@@ -1805,8 +1825,8 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
             <main className="adm-main">
                 <div style={{ maxWidth: "1060px", margin: "0 auto", padding: "18px 28px 0" }}>
                     <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
-                        <button type="button" className="adm-btn adm-btn--light" onClick={() => window.location.reload()}>
-                            <DashboardIcon name="refresh" /> {t(lang, "Refresh", "تحديث")}
+                        <button type="button" className="adm-btn adm-btn--light" onClick={refreshDashboard} disabled={refreshingDashboard}>
+                            <DashboardIcon name="refresh" /> {refreshingDashboard ? t(lang, "Refreshing…", "جارٍ التحديث…") : t(lang, "Refresh", "تحديث")}
                         </button>
                     </div>
                     {loading && (
@@ -1817,7 +1837,7 @@ export default function AdminDashboard({ user, onLogout, lang, onToggleLang, dar
                     {loadError && <AlertBanner feedback={{ type: "error", text: loadError }} />}
                     <AlertBanner feedback={feedback} onDismiss={() => setFeedback(null)} />
                 </div>
-                {renderSection()}
+                <div key={sectionRefreshKey}>{renderSection()}</div>
             </main>
         </div>
     );

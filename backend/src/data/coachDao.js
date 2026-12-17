@@ -425,7 +425,7 @@ export async function getAvailableCourtsForCoachFromDb(coachId, { date, startTim
     return result;
 }
 
-export async function getCoachCourtSlotsFromDb(coachId, courtId, date) {
+export async function getCoachCourtSlotsFromDb(coachId, courtId, date, excludeProgramId = null, excludeSessionNumber = null) {
     const courts = await getAvailableCourtsForCoachFromDb(coachId, {});
     const court = courts.find((item) => Number(item.id) === Number(courtId));
     if (!court) {
@@ -434,6 +434,30 @@ export async function getCoachCourtSlotsFromDb(coachId, courtId, date) {
         throw err;
     }
     const slots = await getCourtSlotsFromDb({ courtId: Number(courtId), playDate: date, currentUserId: coachId });
+    if (excludeProgramId && excludeSessionNumber) {
+        const pool = await getDbPool();
+        const currentResult = await pool.request()
+            .input('coach_id', sql.Int, coachId)
+            .input('program_id', sql.Int, excludeProgramId)
+            .input('session_number', sql.Int, excludeSessionNumber)
+            .input('session_date', sql.Date, date)
+            .query(`SELECT ts.court_id, CONVERT(VARCHAR(5), ts.start_time, 108) AS start_time,
+                           CONVERT(VARCHAR(5), ts.end_time, 108) AS end_time
+                    FROM dbo.training_session ts
+                    JOIN dbo.training_program tp ON tp.program_id = ts.program_id
+                    WHERE tp.coach_id = @coach_id AND ts.program_id = @program_id
+                      AND ts.session_number = @session_number AND ts.status = 'scheduled'
+                      AND ts.session_date = @session_date`);
+        const currentSession = currentResult.recordset[0];
+        if (currentSession && Number(currentSession.court_id) === Number(courtId)) {
+            const firstHour = Number(currentSession.start_time.slice(0, 2));
+            const lastHour = currentSession.end_time === '23:59' ? 24 : Number(currentSession.end_time.slice(0, 2));
+            for (const slot of slots) {
+                const hour = Number(String(slot.start_time).slice(0, 2));
+                if (hour >= firstHour && hour < lastHour && slot.status === 'training') slot.status = 'available';
+            }
+        }
+    }
     return { court, slots };
 }
 
@@ -532,59 +556,30 @@ export async function addProgramSessionInDb(coachId, programId, { sessionNumber,
 /**
  * 8. Reschedule a Session (Checks Court Availability)
  */
-export async function updateProgramSessionInDb(coachId, programId, sessionNumber, { courtId, courtName, date, startTime, endTime }) {
+export async function updateProgramSessionInDb(coachId, programId, sessionNumber, { courtId, date, startTime, durationHours }) {
     const pool = await getDbPool();
     if (!pool) return null;
-
-    // Get existing session court
-    const sessRes = await pool.request()
+    const result = await pool.request()
+        .input('coach_id', sql.Int, coachId)
         .input('program_id', sql.Int, programId)
         .input('session_number', sql.Int, sessionNumber)
-        .query(`SELECT court_id FROM dbo.training_session WHERE program_id = @program_id AND session_number = @session_number`);
-
-    let targetCourtId = courtId;
-    if (!targetCourtId && courtName) {
-        const cRes = await pool.request().input('name', sql.NVarChar(100), courtName).query(`SELECT court_id, name FROM dbo.court WHERE name = @name`);
-        targetCourtId = cRes.recordset[0]?.court_id;
-    }
-    if (!targetCourtId) {
-        targetCourtId = sessRes.recordset[0]?.court_id || 4;
-    }
-
-    // STRICT COURT AVAILABILITY CHECK
-    await checkCourtAvailabilityInDb({
-        courtId: targetCourtId,
-        sessionDate: date,
-        startTime,
-        endTime,
-        excludeProgramId: programId,
-        excludeSessionNumber: sessionNumber,
-    });
-
-    await pool.request()
-        .input('program_id', sql.Int, programId)
-        .input('session_number', sql.Int, sessionNumber)
-        .input('court_id', sql.Int, targetCourtId)
+        .input('court_id', sql.Int, courtId)
         .input('session_date', sql.Date, date)
-        .input('start_time', sql.VarChar(10), startTime)
-        .input('end_time', sql.VarChar(10), endTime)
-        .query(`
-            UPDATE dbo.training_session
-            SET 
-                court_id = @court_id,
-                session_date = @session_date,
-                start_time = @start_time,
-                end_time = @end_time,
-                status = 'scheduled'
-            WHERE program_id = @program_id AND session_number = @session_number;
-        `);
-
-        const courtNameRes = await pool.request()
-        .input('court_id', sql.Int, targetCourtId)
-        .query(`SELECT name FROM dbo.court WHERE court_id = @court_id`);
-    const resolvedCourtName = courtNameRes.recordset[0]?.name || courtName || 'Court A';
-
-    return { sessionNumber, courtId: targetCourtId, court: resolvedCourtName, date, startTime, endTime, status: 'scheduled' };
+        .input('start_time', sql.VarChar(5), startTime)
+        .input('duration_hours', sql.Int, durationHours)
+        .execute('dbo.sp_reschedule_coach_training_session');
+    const row = result.recordset[0];
+    return {
+        sessionNumber: row.session_number,
+        courtId: row.court_id,
+        court: row.court_name,
+        date,
+        startTime: row.start_time,
+        endTime: row.end_time,
+        amountPaid: Number(row.amount_paid),
+        walletBalance: Number(row.wallet_balance),
+        status: 'scheduled',
+    };
 }
 
 /**
@@ -593,17 +588,12 @@ export async function updateProgramSessionInDb(coachId, programId, sessionNumber
 export async function cancelProgramSessionInDb(coachId, programId, sessionNumber) {
     const pool = await getDbPool();
     if (!pool) return null;
-
-    await pool.request()
+    const result = await pool.request()
+        .input('coach_id', sql.Int, coachId)
         .input('program_id', sql.Int, programId)
         .input('session_number', sql.Int, sessionNumber)
-        .query(`
-            UPDATE dbo.training_session
-            SET status = 'cancelled'
-            WHERE program_id = @program_id AND session_number = @session_number;
-        `);
-
-    return { success: true };
+        .execute('dbo.sp_cancel_coach_training_session');
+    return { success: true, amountRefunded: Number(result.recordset[0]?.amount_refunded || 0), walletBalance: Number(result.recordset[0]?.wallet_balance || 0) };
 }
 
 /**
@@ -612,17 +602,11 @@ export async function cancelProgramSessionInDb(coachId, programId, sessionNumber
 export async function cancelTrainingProgramInDb(coachId, programId) {
     const pool = await getDbPool();
     if (!pool) return null;
-
-    await pool.request()
+    const result = await pool.request()
         .input('program_id', sql.Int, programId)
         .input('coach_id', sql.Int, coachId)
-        .query(`
-            UPDATE dbo.training_program
-            SET status = 'cancelled', cancelled_at = SYSUTCDATETIME()
-            WHERE program_id = @program_id AND coach_id = @coach_id;
-        `);
-
-    return { success: true };
+        .execute('dbo.sp_cancel_coach_training_program');
+    return { success: true, amountRefunded: Number(result.recordset[0]?.amount_refunded || 0), walletBalance: Number(result.recordset[0]?.wallet_balance || 0) };
 }
 
 /**
@@ -731,7 +715,7 @@ export async function getCoachWalletDataFromDb(coachId) {
         amount: parseFloat(tx.amount),
         date: tx.tx_date,
         status: tx.status,
-        type: tx.type === 'earning' ? 'earning' : tx.type === 'booking_fee' ? 'booking_fee' : tx.type === 'topup' ? 'topup' : 'withdrawal',
+        type: tx.type === 'earning' ? 'earning' : tx.type === 'booking_fee' ? 'booking_fee' : tx.type === 'booking_refund' ? 'booking_refund' : tx.type === 'topup' ? 'topup' : 'withdrawal',
         description: tx.description || 'Transaction',
     }));
 

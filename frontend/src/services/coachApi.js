@@ -67,8 +67,10 @@ export async function fetchCoachCourts(date = '', startTime = '', endTime = '') 
     return data.courts || [];
 }
 
-export async function fetchCoachCourtSlots(courtId, date) {
+export async function fetchCoachCourtSlots(courtId, date, excludeProgramId, excludeSessionNumber) {
     const params = new URLSearchParams({ date });
+    if (excludeProgramId) params.set('excludeProgramId', String(excludeProgramId));
+    if (excludeSessionNumber) params.set('excludeSessionNumber', String(excludeSessionNumber));
     const res = await fetch(`${API_BASE_URL}/coach/courts/${courtId}/slots?${params}`, {
         method: 'GET',
         headers: getAuthHeaders(),
