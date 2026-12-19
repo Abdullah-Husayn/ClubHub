@@ -6,7 +6,8 @@
 CREATE OR ALTER PROCEDURE dbo.sp_admin_get_tournament_data AS
 BEGIN
   SET NOCOUNT ON;
-  SELECT t.tournament_id,t.name,t.sport_id,s.name AS sport_name,t.start_date,t.start_time,t.end_date,
+  SELECT t.tournament_id,t.name,t.sport_id,s.name AS sport_name,t.start_date,
+    CONVERT(VARCHAR(5),t.start_time,108) AS start_time,t.end_date,
     t.entry_fee,t.max_teams,t.team_size,t.prize,t.winner_team_id,
     COALESCE(w.name,t.winner_team_name_snapshot) AS winner_team_name,
     CASE WHEN t.status='cancelled' THEN 'cancelled'

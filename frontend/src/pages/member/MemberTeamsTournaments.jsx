@@ -26,6 +26,12 @@ const fmtDate = (value, lang) => {
     );
 };
 
+const timeHHmm = (value, fallback = "00:00") => {
+    if (!value) return fallback;
+    const text = String(value);
+    return text.match(/T(\d{2}:\d{2})/)?.[1] || text.slice(0, 5);
+};
+
 const isAcceptingTeams = (tournament) => {
     if (!tournament || tournament.status === "cancelled" ||
         tournament.winner_team_id || tournament.winner_team_name) return false;
@@ -33,7 +39,7 @@ const isAcceptingTeams = (tournament) => {
     const now = Object.fromEntries(parts.map((part) => [part.type, part.value]));
     const localNow = `${now.year}-${now.month}-${now.day}T${now.hour}:${now.minute}`;
     const startDate = String(tournament.start_date || "").slice(0, 10);
-    const startTime = String(tournament.start_time || "00:00").slice(0, 5);
+    const startTime = timeHHmm(tournament.start_time);
     return Boolean(startDate) && `${startDate}T${startTime}` > localNow;
 };
 

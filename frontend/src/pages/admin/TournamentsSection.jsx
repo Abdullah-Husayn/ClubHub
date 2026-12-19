@@ -14,6 +14,11 @@ import {
 
 const t = (lang, en, ar) => (lang === "ar" ? ar : en);
 const localDateISO = (value = new Date()) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+const timeHHmm = (value, fallback = "18:00") => {
+    if (!value) return fallback;
+    const text = String(value);
+    return text.match(/T(\d{2}:\d{2})/)?.[1] || text.slice(0, 5);
+};
 const blankTournament = { name: "", sportId: "", startDate: "", startTime: "18:00", endDate: "", entryFee: "", maxTeams: "8", teamSize: "5", prize: "" };
 const blankMatch = { tournamentId: "", team1Id: "", team2Id: "", courtId: "", refereeId: "", round: "", matchDate: "", startTime: "18:00", endTime: "19:00" };
 let tournamentSectionCache = null;
@@ -126,7 +131,7 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
     };
     const editTournament = (item) => {
         setEditingId(item.tournament_id);
-        setForm({ name: item.name, sportId: String(item.sport_id), startDate: String(item.start_date).slice(0, 10), startTime: String(item.start_time || "18:00").slice(0, 5), endDate: String(item.end_date).slice(0, 10), entryFee: String(item.entry_fee), maxTeams: String(item.max_teams), teamSize: String(item.team_size || 5), prize: String(item.prize) });
+        setForm({ name: item.name, sportId: String(item.sport_id), startDate: String(item.start_date).slice(0, 10), startTime: timeHHmm(item.start_time), endDate: String(item.end_date).slice(0, 10), entryFee: String(item.entry_fee), maxTeams: String(item.max_teams), teamSize: String(item.team_size || 5), prize: String(item.prize) });
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
     const confirmTournamentCancellation = async () => {
@@ -171,7 +176,7 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
                     return <article className="adm-plan-card" key={tour.tournament_id}>
                         <div className="adm-card-head"><h3 className="adm-card-title">{tour.name}</h3><span className="adm-badge adm-badge--blue">{tour.status}</span></div>
                         <p className="adm-card-sub">{tour.sport_name} · {t(lang, "Single elimination", "خروج المغلوب")}</p>
-                        <p>{String(tour.start_date).slice(0, 10)} · {String(tour.start_time || "18:00").slice(0, 5)} – {String(tour.end_date).slice(0, 10)}</p>
+                        <p>{String(tour.start_date).slice(0, 10)} · {timeHHmm(tour.start_time)} – {String(tour.end_date).slice(0, 10)}</p>
                         <p>{t(lang, "Registered teams", "الفرق المسجلة")}: {count}/{tour.max_teams} · {t(lang, "Members per team", "الأعضاء لكل فريق")}: {tour.team_size} · {t(lang, "Entry", "الاشتراك")}: EGP {Number(tour.entry_fee).toFixed(2)} · {t(lang, "Prize", "الجائزة")}: EGP {Number(tour.prize).toFixed(2)}</p>
 
                         <div className="adm-tournament-team-list">

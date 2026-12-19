@@ -37,7 +37,7 @@ BEGIN
         t.sport_id,
         s.name AS sport_name,
         t.start_date,
-        t.start_time,
+        CONVERT(VARCHAR(5),t.start_time,108) AS start_time,
         t.end_date,
         t.entry_fee,
         t.max_teams,
