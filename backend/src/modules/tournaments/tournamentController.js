@@ -13,12 +13,12 @@ import {
     listTeamJoinRequests as listTeamJoinRequestsInDb,
     listTournaments,
     lookupMembersForTeam as lookupMembersForTeamInDb,
-    recordMatchResult as recordMatchResultInDb,
     requestJoinTournamentTeam as requestJoinTournamentTeamInDb,
     removeTeamMember as removeTeamMemberInDb,
+    simulateTournamentMatch as simulateTournamentMatchInDb,
 } from '../../data/tournamentDao.js';
 
-const statuses = new Set(['draft', 'open', 'full', 'in_progress', 'completed', 'cancelled']);
+const statuses = new Set(['open', 'full', 'in_progress', 'completed', 'cancelled']);
 const ALLOWED_CAPACITIES = new Set([2, 4, 8, 16]);
 const positiveId = value => /^\d+$/.test(String(value)) && Number(value) > 0;
 
@@ -137,41 +137,28 @@ export async function updateTournamentStatus(req, res) {
     }
 }
 
-export async function recordMatchResult(req, res) {
+export async function simulateMatch(req, res) {
     const { matchId } = req.params;
-    const {
-        team1Score,
-        team2Score,
-        tieBreakType = null,
-        tieBreakTeam1Score = null,
-        tieBreakTeam2Score = null,
-        tieBreakNote = null,
-        finalize = true,
-        correctionNote = null,
-    } = req.body || {};
-    if (!positiveId(matchId) || !Number.isInteger(Number(team1Score)) || !Number.isInteger(Number(team2Score))) {
-        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Provide valid matchId, team1Score, and team2Score.' });
+    const { courtId, refereeId, team1Score, team2Score } = req.body || {};
+    if (!positiveId(matchId) || !positiveId(courtId) || !positiveId(refereeId) || !Number.isInteger(Number(team1Score)) || !Number.isInteger(Number(team2Score))) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Provide valid matchId, courtId, refereeId, team1Score, and team2Score.' });
     }
     if (Number(team1Score) === Number(team2Score)) {
         return res.status(400).json({ code: 'TIED_SCORE_NOT_ALLOWED', message: 'Ties are not allowed. Every match must have a winner.' });
     }
     try {
-        const match = await recordMatchResultInDb({
+        const match = await simulateTournamentMatchInDb({
             adminUserId: req.user.userId,
             matchId: Number(matchId),
+            courtId: Number(courtId),
+            refereeId: Number(refereeId),
             team1Score: Number(team1Score),
             team2Score: Number(team2Score),
-            tieBreakType,
-            tieBreakTeam1Score: tieBreakTeam1Score !== null && tieBreakTeam1Score !== '' ? Number(tieBreakTeam1Score) : null,
-            tieBreakTeam2Score: tieBreakTeam2Score !== null && tieBreakTeam2Score !== '' ? Number(tieBreakTeam2Score) : null,
-            tieBreakNote,
-            finalize: Boolean(finalize),
-            correctionNote,
         });
         return res.json({ match });
     } catch (error) {
-        console.error('Match result update failed:', error.message);
-        return res.status(error.status || 400).json({ code: error.code || 'MATCH_RESULT_FAILED', message: error.message || 'Could not update match result.' });
+        console.error('Match simulation failed:', error.message);
+        return res.status(error.status || 400).json({ code: error.code || 'MATCH_SIMULATE_FAILED', message: error.message || 'Could not simulate match.' });
     }
 }
 

@@ -24,7 +24,6 @@ const STATUS_FILTERS = [
 ];
 
 const STATUS_LABELS = {
-    draft: "Draft",
     open: "Open for Registration",
     full: "Full / Registration Closed",
     in_progress: "In Progress",

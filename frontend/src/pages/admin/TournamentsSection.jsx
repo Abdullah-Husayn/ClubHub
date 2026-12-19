@@ -4,9 +4,7 @@ import {
     createReferee,
     createTournament,
     fetchTournamentsData,
-    publishTournament,
-    recordMatchResult,
-    startTournamentMatch,
+    simulateTournamentMatch,
     updateTournament,
 } from "../../services/adminApi";
 import TournamentBracket from "../../components/TournamentBracket";
@@ -15,7 +13,6 @@ import "../../styles/tournamentBracket.css";
 const CAPACITIES = [2, 4, 8, 16];
 
 const STATUS_LABELS = {
-    draft: "Draft",
     open: "Open for Registration",
     full: "Full / Registration Closed",
     in_progress: "In Progress",
@@ -39,7 +36,7 @@ function fmtMoney(value) {
 }
 
 function StatusBadge({ status }) {
-    const safeClass = STATUS_LABELS[status] ? status : "draft";
+    const safeClass = STATUS_LABELS[status] ? status : "open";
     return (
         <span className={`ch-tr-status-badge ${safeClass}`}>
             {STATUS_LABELS[status] || status || "Unknown"}
@@ -52,16 +49,14 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
-    const [workspace, setWorkspace] = useState({ tournaments: [], teams: [], matches: [], referees: [], audit: [] });
+    const [workspace, setWorkspace] = useState({ tournaments: [], teams: [], matches: [], referees: [] });
     const [selectedTournamentId, setSelectedTournamentId] = useState(null);
     const [editingTournamentId, setEditingTournamentId] = useState(null);
     const [showForm, setShowForm] = useState(false);
     const [form, setForm] = useState(() => emptyTournamentForm(sports[0]?.sport_id));
 
     const [selectedMatchId, setSelectedMatchId] = useState(null);
-    const [selectedRefereeId, setSelectedRefereeId] = useState("");
-    const [selectedCourtId, setSelectedCourtId] = useState("");
-    const [scoreForm, setScoreForm] = useState({ team1Score: "", team2Score: "" });
+    const [simForm, setSimForm] = useState({ courtId: "", refereeId: "", team1Score: "", team2Score: "" });
     const [refForm, setRefForm] = useState({ firstName: "", lastName: "", phone: "", salary: "0", sportId: "" });
 
     // In-app confirmation modal
@@ -117,11 +112,6 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
         [workspace.matches, selectedTournamentId]
     );
 
-    const tournamentAudit = useMemo(
-        () => workspace.audit.filter((a) => !selectedTournamentId || Number(a.tournament_id) === Number(selectedTournamentId)),
-        [workspace.audit, selectedTournamentId]
-    );
-
     const selectedMatch = useMemo(
         () => tournamentMatches.find((m) => Number(m.match_id) === Number(selectedMatchId)) || null,
         [tournamentMatches, selectedMatchId]
@@ -130,7 +120,7 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
     const compatibleCourts = useMemo(() => {
         if (!selectedTournament) return [];
         return courts.filter(
-            (c) => Number(c.sport_id) === Number(selectedTournament.sport_id) && c.status !== "closed"
+            (c) => Number(c.sport_id) === Number(selectedTournament.sport_id) && c.status === "available"
         );
     }, [courts, selectedTournament]);
 
@@ -143,17 +133,13 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
 
     function handleSelectMatch(match) {
         setSelectedMatchId(match.match_id);
-        setSelectedCourtId(
-            match.court_id
+        setSimForm({
+            courtId: match.court_id
                 ? String(match.court_id)
-                : (compatibleCourts[0]?.court_id ? String(compatibleCourts[0].court_id) : "")
-        );
-        setSelectedRefereeId(
-            match.referee_id
+                : (compatibleCourts[0]?.court_id ? String(compatibleCourts[0].court_id) : ""),
+            refereeId: match.referee_id
                 ? String(match.referee_id)
-                : (compatibleReferees[0]?.referee_id ? String(compatibleReferees[0].referee_id) : "")
-        );
-        setScoreForm({
+                : (compatibleReferees[0]?.referee_id ? String(compatibleReferees[0].referee_id) : ""),
             team1Score: match.team1_score !== null && match.team1_score !== undefined ? String(match.team1_score) : "",
             team2Score: match.team2_score !== null && match.team2_score !== undefined ? String(match.team2_score) : "",
         });
@@ -211,15 +197,12 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
         setBusy(true);
         try {
             if (editingTournamentId) {
-                const payload = selectedTournament?.status === "draft"
-                    ? form
-                    : { name: form.name };
-                await updateTournament(editingTournamentId, payload);
+                await updateTournament(editingTournamentId, { name: form.name });
                 showFeedback?.("success", "Tournament updated.");
             } else {
                 const res = await createTournament(form);
                 if (res.tournament?.tournament_id) setSelectedTournamentId(res.tournament.tournament_id);
-                showFeedback?.("success", "Draft tournament created.");
+                showFeedback?.("success", "Tournament created and open for registration.");
             }
             setShowForm(false);
             setEditingTournamentId(null);
@@ -229,28 +212,6 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
         } finally {
             setBusy(false);
         }
-    }
-
-    function requestPublish(t) {
-        setConfirmModal({
-            title: "Publish Tournament",
-            message: `Publish "${t.name}" and reserve ${fmtMoney(t.prize)} from your admin wallet for the winner prize?`,
-            confirmLabel: "Publish",
-            confirmVariant: "primary",
-            onConfirm: async () => {
-                setConfirmModal(null);
-                setBusy(true);
-                try {
-                    await publishTournament(t.tournament_id);
-                    showFeedback?.("success", `"${t.name}" is now open for registration and the prize has been reserved.`);
-                    await load();
-                } catch (error) {
-                    showFeedback?.("error", error.message);
-                } finally {
-                    setBusy(false);
-                }
-            },
-        });
     }
 
     function requestCancel(t) {
@@ -276,35 +237,23 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
         });
     }
 
-    async function handleStartMatch() {
+    async function handleSimulateMatch(e) {
+        e.preventDefault();
         if (!selectedMatch) return;
-        const courtId = selectedCourtId || (compatibleCourts[0]?.court_id ? String(compatibleCourts[0].court_id) : "");
-        const refId = selectedRefereeId || (compatibleReferees[0]?.referee_id ? String(compatibleReferees[0].referee_id) : "");
-        if (!courtId) {
-            showFeedback?.("error", "Select an available court for this sport before starting the match.");
-            return;
-        }
-        if (!refId) {
-            showFeedback?.("error", "Select an available referee for this sport before starting the match.");
-            return;
-        }
-        setBusy(true);
-        try {
-            await startTournamentMatch(selectedMatch.match_id, refId, courtId);
-            showFeedback?.("success", "Match started.");
-            await load();
-        } catch (error) {
-            showFeedback?.("error", error.message);
-        } finally {
-            setBusy(false);
-        }
-    }
+        const courtId = simForm.courtId || (compatibleCourts[0]?.court_id ? String(compatibleCourts[0].court_id) : "");
+        const refereeId = simForm.refereeId || (compatibleReferees[0]?.referee_id ? String(compatibleReferees[0].referee_id) : "");
+        const s1 = Number(simForm.team1Score);
+        const s2 = Number(simForm.team2Score);
 
-    async function handleRecordScore() {
-        if (!selectedMatch) return;
-        const s1 = Number(scoreForm.team1Score);
-        const s2 = Number(scoreForm.team2Score);
-        if (scoreForm.team1Score === "" || scoreForm.team2Score === "" || !Number.isInteger(s1) || !Number.isInteger(s2) || s1 < 0 || s2 < 0) {
+        if (!courtId) {
+            showFeedback?.("error", "Select an available court for this match.");
+            return;
+        }
+        if (!refereeId) {
+            showFeedback?.("error", "Select an available referee for this match.");
+            return;
+        }
+        if (simForm.team1Score === "" || simForm.team2Score === "" || !Number.isInteger(s1) || !Number.isInteger(s2) || s1 < 0 || s2 < 0) {
             showFeedback?.("error", "Enter non-negative whole-number scores for both teams.");
             return;
         }
@@ -315,12 +264,13 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
 
         setBusy(true);
         try {
-            await recordMatchResult(selectedMatch.match_id, {
+            await simulateTournamentMatch(selectedMatch.match_id, {
+                courtId,
+                refereeId,
                 team1Score: s1,
                 team2Score: s2,
-                finalize: true,
             });
-            showFeedback?.("success", "Match result submitted and locked.");
+            showFeedback?.("success", "Match simulated and winner advanced.");
             await load();
         } catch (error) {
             showFeedback?.("error", error.message);
@@ -360,7 +310,7 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                 <div>
                     <h2 className="ch-tr-title">Single-Elimination Tournaments</h2>
                     <p className="ch-tr-muted" style={{ margin: "0.25rem 0 0", fontSize: "0.88rem" }}>
-                        Manage brackets, prize reservations, match results, and audit logs.
+                        Create tournaments, manage brackets, and simulate matches.
                     </p>
                 </div>
                 <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
@@ -368,7 +318,6 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                         {refreshing ? "Refreshing..." : "Refresh"}
                     </button>
                     <button type="button" className={`ch-tr-btn ${tab === "tournaments" ? "ch-tr-btn--primary" : ""}`} onClick={() => setTab("tournaments")}>Tournaments</button>
-                    <button type="button" className={`ch-tr-btn ${tab === "audit" ? "ch-tr-btn--primary" : ""}`} onClick={() => setTab("audit")}>Audit Trail</button>
                     <button type="button" className={`ch-tr-btn ${tab === "referees" ? "ch-tr-btn--primary" : ""}`} onClick={() => setTab("referees")}>Referees</button>
                     <button type="button" className="ch-tr-btn ch-tr-btn--primary" onClick={openCreateForm}>+ New Tournament</button>
                 </div>
@@ -377,7 +326,7 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
             {showForm && (
                 <form className="ch-tr-panel" onSubmit={handleSaveTournament}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.9rem" }}>
-                        <h3 className="ch-tr-title">{editingTournamentId ? "Edit Tournament" : "Create Draft Tournament"}</h3>
+                        <h3 className="ch-tr-title">{editingTournamentId ? "Edit Tournament" : "Create Tournament"}</h3>
                         <button type="button" className="ch-tr-btn" onClick={() => { setShowForm(false); setEditingTournamentId(null); }}>Close</button>
                     </div>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "0.85rem" }}>
@@ -390,7 +339,7 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                             <select
                                 className="ch-tr-input"
                                 value={form.sportId}
-                                disabled={Boolean(editingTournamentId && selectedTournament?.status !== "draft")}
+                                disabled={Boolean(editingTournamentId)}
                                 onChange={(e) => setForm({ ...form, sportId: e.target.value })}
                                 required
                             >
@@ -402,15 +351,15 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                         </label>
                         <label className="ch-tr-label">
                             Entry Fee per Team
-                            <input type="number" min="0" step="0.01" className="ch-tr-input" disabled={Boolean(editingTournamentId && selectedTournament?.status !== "draft")} value={form.entryFee} onChange={(e) => setForm({ ...form, entryFee: e.target.value })} required />
+                            <input type="number" min="0" step="0.01" className="ch-tr-input" disabled={Boolean(editingTournamentId)} value={form.entryFee} onChange={(e) => setForm({ ...form, entryFee: e.target.value })} required />
                         </label>
                         <label className="ch-tr-label">
                             Winner Prize
-                            <input type="number" min="0" step="0.01" className="ch-tr-input" disabled={Boolean(editingTournamentId && selectedTournament?.status !== "draft")} value={form.prize} onChange={(e) => setForm({ ...form, prize: e.target.value })} required />
+                            <input type="number" min="0" step="0.01" className="ch-tr-input" disabled={Boolean(editingTournamentId)} value={form.prize} onChange={(e) => setForm({ ...form, prize: e.target.value })} required />
                         </label>
                         <label className="ch-tr-label">
                             Number of Teams
-                            <select className="ch-tr-input" disabled={Boolean(editingTournamentId && selectedTournament?.status !== "draft")} value={form.maxTeams} onChange={(e) => setForm({ ...form, maxTeams: e.target.value })}>
+                            <select className="ch-tr-input" disabled={Boolean(editingTournamentId)} value={form.maxTeams} onChange={(e) => setForm({ ...form, maxTeams: e.target.value })}>
                                 {CAPACITIES.map((cap) => (
                                     <option key={cap} value={cap}>{cap} teams</option>
                                 ))}
@@ -418,12 +367,12 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                         </label>
                         <label className="ch-tr-label">
                             Members per Team
-                            <input type="number" min="1" max="11" step="1" className="ch-tr-input" disabled={Boolean(editingTournamentId && selectedTournament?.status !== "draft")} value={form.teamSize} onChange={(e) => setForm({ ...form, teamSize: e.target.value })} required />
+                            <input type="number" min="1" max="11" step="1" className="ch-tr-input" disabled={Boolean(editingTournamentId)} value={form.teamSize} onChange={(e) => setForm({ ...form, teamSize: e.target.value })} required />
                         </label>
                     </div>
                     <div style={{ marginTop: "0.95rem", display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
                         <button type="button" className="ch-tr-btn" onClick={() => { setShowForm(false); setEditingTournamentId(null); }}>Cancel</button>
-                        <button type="submit" className="ch-tr-btn ch-tr-btn--primary" disabled={busy}>{editingTournamentId ? "Save Changes" : "Create Draft"}</button>
+                        <button type="submit" className="ch-tr-btn ch-tr-btn--primary" disabled={busy}>{editingTournamentId ? "Save Changes" : "Create Tournament"}</button>
                     </div>
                 </form>
             )}
@@ -490,11 +439,6 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                                         </p>
                                     </div>
                                     <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                                        {selectedTournament.status === "draft" && (
-                                            <button type="button" className="ch-tr-btn ch-tr-btn--primary" disabled={busy} onClick={() => requestPublish(selectedTournament)}>
-                                                Publish and Reserve Prize
-                                            </button>
-                                        )}
                                         {!["completed", "cancelled"].includes(selectedTournament.status) && (
                                             <>
                                                 <button type="button" className="ch-tr-btn" disabled={busy} onClick={() => openEditForm(selectedTournament)}>
@@ -512,7 +456,7 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                             <div className="ch-tr-panel">
                                 <h3 className="ch-tr-title" style={{ marginBottom: "0.35rem" }}>Bracket and Matches</h3>
                                 <p className="ch-tr-muted" style={{ margin: "0 0 0.5rem", fontSize: "0.82rem" }}>
-                                    Click any bracket match to start it or record its final score.
+                                    Click any bracket match to simulate it and advance the winner.
                                 </p>
                                 <TournamentBracket
                                     matches={tournamentMatches}
@@ -534,20 +478,31 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
 
                                     {(!selectedMatch.team1_id || !selectedMatch.team2_id) ? (
                                         <p className="ch-tr-muted" style={{ fontSize: "0.88rem" }}>
-                                            Both participants must win their prior bracket matches before this match can start.
+                                            Both participants must win their prior bracket matches before this match can be simulated.
                                         </p>
-                                    ) : ["pending", "scheduled"].includes(selectedMatch.status) ? (
-                                        <div style={{ display: "grid", gap: "0.75rem", maxWidth: "560px" }}>
-                                            <p className="ch-tr-muted" style={{ margin: 0, fontSize: "0.88rem" }}>
-                                                Assign a court and referee, then start the match before recording scores.
-                                            </p>
+                                    ) : selectedMatch.status === "completed" ? (
+                                        <div className="ch-tr-info-box" style={{ marginTop: 0 }}>
+                                            <div style={{ fontWeight: 700, fontSize: "0.95rem", marginBottom: "0.25rem" }}>
+                                                {selectedMatch.team1_name} {selectedMatch.team1_score} – {selectedMatch.team2_score} {selectedMatch.team2_name}
+                                            </div>
+                                            <div>
+                                                Winner: <strong>{selectedMatch.winner_team_name || "—"}</strong>
+                                                {selectedMatch.court_name ? ` · Court: ${selectedMatch.court_name}` : ""}
+                                                {selectedMatch.referee_name ? ` · Referee: ${selectedMatch.referee_name}` : ""}
+                                            </div>
+                                            <div style={{ marginTop: "0.3rem", opacity: 0.85 }}>
+                                                Final result submitted and locked.
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <form onSubmit={handleSimulateMatch} style={{ display: "grid", gap: "0.85rem", maxWidth: "580px" }}>
                                             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "0.75rem" }}>
                                                 <label className="ch-tr-label">
                                                     Court
                                                     <select
                                                         className="ch-tr-input"
-                                                        value={selectedCourtId}
-                                                        onChange={(e) => setSelectedCourtId(e.target.value)}
+                                                        value={simForm.courtId}
+                                                        onChange={(e) => setSimForm({ ...simForm, courtId: e.target.value })}
                                                         required
                                                     >
                                                         {compatibleCourts.length === 0 ? (
@@ -565,8 +520,8 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                                                     Referee
                                                     <select
                                                         className="ch-tr-input"
-                                                        value={selectedRefereeId}
-                                                        onChange={(e) => setSelectedRefereeId(e.target.value)}
+                                                        value={simForm.refereeId}
+                                                        onChange={(e) => setSimForm({ ...simForm, refereeId: e.target.value })}
                                                         required
                                                     >
                                                         {compatibleReferees.length === 0 ? (
@@ -580,58 +535,41 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                                                         )}
                                                     </select>
                                                 </label>
-                                            </div>
-                                            <div>
-                                                <button
-                                                    type="button"
-                                                    className="ch-tr-btn ch-tr-btn--amber"
-                                                    disabled={busy || compatibleCourts.length === 0 || compatibleReferees.length === 0}
-                                                    onClick={handleStartMatch}
-                                                >
-                                                    Start Match
-                                                </button>
-                                            </div>
-                                        </div>
-                                    ) : selectedMatch.status === "completed" ? (
-                                        <div className="ch-tr-info-box" style={{ marginTop: 0 }}>
-                                            <div style={{ fontWeight: 700, fontSize: "0.95rem", marginBottom: "0.25rem" }}>
-                                                {selectedMatch.team1_name} {selectedMatch.team1_score} – {selectedMatch.team2_score} {selectedMatch.team2_name}
-                                            </div>
-                                            <div>
-                                                Winner: <strong>{selectedMatch.winner_team_name || "—"}</strong>
-                                                {selectedMatch.court_name ? ` · Court: ${selectedMatch.court_name}` : ""}
-                                                {selectedMatch.referee_name ? ` · Referee: ${selectedMatch.referee_name}` : ""}
-                                            </div>
-                                            <div style={{ marginTop: "0.3rem", opacity: 0.85 }}>
-                                                Final result submitted and locked.
-                                            </div>
-                                        </div>
-                                    ) : (
-                                        <div style={{ display: "grid", gap: "0.75rem", maxWidth: "460px" }}>
-                                            {(selectedMatch.court_name || selectedMatch.referee_name) && (
-                                                <p className="ch-tr-muted" style={{ margin: 0, fontSize: "0.86rem" }}>
-                                                    {selectedMatch.court_name ? <>Court: <strong>{selectedMatch.court_name}</strong></> : null}
-                                                    {selectedMatch.court_name && selectedMatch.referee_name ? " · " : null}
-                                                    {selectedMatch.referee_name ? <>Referee: <strong>{selectedMatch.referee_name}</strong></> : null}
-                                                </p>
-                                            )}
-                                            <h4 className="ch-tr-title">Match Score</h4>
-                                            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
                                                 <label className="ch-tr-label">
                                                     {selectedMatch.team1_name} Score
-                                                    <input type="number" min="0" step="1" className="ch-tr-input" value={scoreForm.team1Score} onChange={(e) => setScoreForm({ ...scoreForm, team1Score: e.target.value })} />
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        step="1"
+                                                        className="ch-tr-input"
+                                                        value={simForm.team1Score}
+                                                        onChange={(e) => setSimForm({ ...simForm, team1Score: e.target.value })}
+                                                        required
+                                                    />
                                                 </label>
                                                 <label className="ch-tr-label">
                                                     {selectedMatch.team2_name} Score
-                                                    <input type="number" min="0" step="1" className="ch-tr-input" value={scoreForm.team2Score} onChange={(e) => setScoreForm({ ...scoreForm, team2Score: e.target.value })} />
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        step="1"
+                                                        className="ch-tr-input"
+                                                        value={simForm.team2Score}
+                                                        onChange={(e) => setSimForm({ ...simForm, team2Score: e.target.value })}
+                                                        required
+                                                    />
                                                 </label>
                                             </div>
                                             <div>
-                                                <button type="button" className="ch-tr-btn ch-tr-btn--primary" disabled={busy} onClick={handleRecordScore}>
-                                                    Submit Final Result
+                                                <button
+                                                    type="submit"
+                                                    className="ch-tr-btn ch-tr-btn--primary"
+                                                    disabled={busy || compatibleCourts.length === 0 || compatibleReferees.length === 0}
+                                                >
+                                                    Simulate Match
                                                 </button>
                                             </div>
-                                        </div>
+                                        </form>
                                     )}
                                 </div>
                             )}
@@ -674,42 +612,6 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                 </>
             )}
 
-            {tab === "audit" && (
-                <div className="ch-tr-panel">
-                    <h3 className="ch-tr-title" style={{ marginBottom: "0.75rem" }}>Match Audit Trail</h3>
-                    {tournamentAudit.length === 0 ? (
-                        <p className="ch-tr-muted">No audit entries recorded yet.</p>
-                    ) : (
-                        <div style={{ overflowX: "auto" }}>
-                            <table className="ch-tr-table">
-                                <thead>
-                                    <tr>
-                                        <th>When</th>
-                                        <th>Action</th>
-                                        <th>Admin</th>
-                                        <th>Previous Result</th>
-                                        <th>New Result</th>
-                                        <th>Note</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {tournamentAudit.map((a) => (
-                                        <tr key={a.audit_id}>
-                                            <td style={{ whiteSpace: "nowrap" }}>{String(a.created_at || "").replace("T", " ").slice(0, 16)}</td>
-                                            <td style={{ fontWeight: 700 }}>{a.action}</td>
-                                            <td>{a.admin_name || "Admin"}</td>
-                                            <td>{a.old_result || "—"}</td>
-                                            <td>{a.new_result || "—"}</td>
-                                            <td>{a.note || "—"}</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </div>
-            )}
-
             {tab === "referees" && (
                 <div className="ch-tr-panel">
                     <h3 className="ch-tr-title" style={{ marginBottom: "0.75rem" }}>Referees</h3>
@@ -731,7 +633,6 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                                     <th>Name</th>
                                     <th>Sport</th>
                                     <th>Phone</th>
-                                    <th>Status</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -740,11 +641,6 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                                         <td style={{ fontWeight: 600 }}>{r.first_name} {r.last_name}</td>
                                         <td>{r.sport_name}</td>
                                         <td>{r.phone}</td>
-                                        <td>
-                                            <span className={`ch-tr-status-badge ${r.is_available ? "completed" : "cancelled"}`}>
-                                                {r.in_match_now ? "Unavailable (In Match)" : r.is_available ? "Available" : "Unavailable"}
-                                            </span>
-                                        </td>
                                     </tr>
                                 ))}
                             </tbody>

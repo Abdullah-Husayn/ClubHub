@@ -12,12 +12,12 @@ function requirePool(pool) {
 export async function getAdminTournamentWorkspace() {
     const pool = requirePool(await getDbPool());
     const result = await pool.request().execute('dbo.sp_admin_get_tournament_data');
-    const [rawTournaments = [], teams = [], matches = [], referees = [], audit = []] = result.recordsets || [];
+    const [rawTournaments = [], teams = [], matches = [], referees = []] = result.recordsets || [];
     const tournaments = rawTournaments.map(({ registered_team_ids_csv, ...row }) => ({
         ...row,
         registered_team_ids: registered_team_ids_csv ? registered_team_ids_csv.split(',').map(Number) : [],
     }));
-    return { tournaments, teams, matches, referees, audit };
+    return { tournaments, teams, matches, referees };
 }
 
 export async function saveAdminTournament({
@@ -46,15 +46,6 @@ export async function saveAdminTournament({
     return result.recordset[0];
 }
 
-export async function publishTournament({ adminUserId, tournamentId }) {
-    const pool = requirePool(await getDbPool());
-    const result = await pool.request()
-        .input('admin_user_id', sql.Int, adminUserId)
-        .input('tournament_id', sql.Int, tournamentId)
-        .execute('dbo.sp_tournament_publish');
-    return result.recordset[0];
-}
-
 export async function cancelTournament({ adminUserId, tournamentId }) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
@@ -73,43 +64,24 @@ export async function deleteAdminTournament(tournamentId, adminUserId = null) {
     return result.recordset[0];
 }
 
-export async function startTournamentMatch({ adminUserId, matchId, refereeId, courtId }) {
+export async function simulateTournamentMatch({
+    adminUserId,
+    matchId,
+    courtId,
+    refereeId,
+    team1Score,
+    team2Score,
+}) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
         .input('admin_user_id', sql.Int, adminUserId)
         .input('match_id', sql.Int, matchId)
-        .input('referee_id', sql.Int, refereeId)
         .input('court_id', sql.Int, courtId)
-        .execute('dbo.sp_match_start');
-    return result.recordset[0];
-}
-
-export async function recordMatchResult({
-    adminUserId,
-    matchId,
-    team1Score,
-    team2Score,
-    tieBreakType = null,
-    tieBreakTeam1Score = null,
-    tieBreakTeam2Score = null,
-    tieBreakNote = null,
-    finalize = true,
-    correctionNote = null,
-}) {
-    const pool = requirePool(await getDbPool());
-    const res = await pool.request()
-        .input('admin_user_id', sql.Int, adminUserId)
-        .input('match_id', sql.Int, matchId)
+        .input('referee_id', sql.Int, refereeId)
         .input('team1_score', sql.Int, team1Score)
         .input('team2_score', sql.Int, team2Score)
-        .input('tie_break_type', sql.NVarChar(60), tieBreakType)
-        .input('tie_break_team1_score', sql.Int, tieBreakTeam1Score)
-        .input('tie_break_team2_score', sql.Int, tieBreakTeam2Score)
-        .input('tie_break_note', sql.NVarChar(200), tieBreakNote)
-        .input('finalize', sql.Bit, finalize ? 1 : 0)
-        .input('correction_note', sql.NVarChar(300), correctionNote)
-        .execute('dbo.sp_match_record_result');
-    return res.recordset[0];
+        .execute('dbo.sp_match_simulate');
+    return result.recordset[0];
 }
 
 export async function createAdminReferee({ firstName, lastName, phone, salary, sportId }) {

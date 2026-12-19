@@ -170,9 +170,9 @@ export async function updateTournamentStatus(tournamentId, payload) {
     return data.tournament;
 }
 
-export async function recordMatchResult(matchId, payload) {
-    const res = await fetch(`${API_BASE_URL}/tournaments/matches/${matchId}`, {
-        method: "PATCH",
+export async function simulateMatch(matchId, payload) {
+    const res = await fetch(`${API_BASE_URL}/tournaments/matches/${matchId}/simulate`, {
+        method: "POST",
         headers: getAuthHeaders(),
         body: JSON.stringify(payload),
     });

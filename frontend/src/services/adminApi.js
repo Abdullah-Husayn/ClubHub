@@ -438,7 +438,7 @@ export async function deleteMembershipPlan(planId) {
     return handleResponse(res);
 }
 
-// 7. Tournaments, Teams, Bracket Matches & Referees
+// 7. Tournaments, Teams, Bracket Matches and Referees
 export async function fetchTournamentsData() {
     const response = await fetch(`${API_BASE_URL}/admin/tournaments`, { headers: getAuthHeaders() });
     const data = await handleResponse(response);
@@ -447,7 +447,6 @@ export async function fetchTournamentsData() {
         teams: data.teams || [],
         matches: data.matches || [],
         referees: data.referees || [],
-        audit: data.audit || [],
     };
 }
 
@@ -475,11 +474,6 @@ export async function updateTournament(tournamentId, payload) {
     return handleResponse(res);
 }
 
-export async function publishTournament(tournamentId) {
-    const res = await fetch(`${API_BASE_URL}/admin/tournaments/${tournamentId}/publish`, { method: "POST", headers: getAuthHeaders() });
-    return handleResponse(res);
-}
-
 export async function cancelTournament(tournamentId) {
     const res = await fetch(`${API_BASE_URL}/admin/tournaments/${tournamentId}/cancel`, { method: "POST", headers: getAuthHeaders() });
     return handleResponse(res);
@@ -489,20 +483,16 @@ export async function deleteTournament(tournamentId) {
     return cancelTournament(tournamentId);
 }
 
-export async function startTournamentMatch(matchId, refereeId, courtId) {
-    const res = await fetch(`${API_BASE_URL}/admin/tournaments/matches/${matchId}/start`, {
+export async function simulateTournamentMatch(matchId, payload) {
+    const res = await fetch(`${API_BASE_URL}/admin/tournaments/matches/${matchId}/simulate`, {
         method: "POST",
         headers: getAuthHeaders(),
-        body: JSON.stringify({ refereeId: Number(refereeId), courtId: Number(courtId) }),
-    });
-    return handleResponse(res);
-}
-
-export async function recordMatchResult(matchId, payload) {
-    const res = await fetch(`${API_BASE_URL}/admin/tournaments/matches/${matchId}/result`, {
-        method: "PATCH",
-        headers: getAuthHeaders(),
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+            courtId: Number(payload.courtId),
+            refereeId: Number(payload.refereeId),
+            team1Score: Number(payload.team1Score),
+            team2Score: Number(payload.team2Score),
+        }),
     });
     return handleResponse(res);
 }

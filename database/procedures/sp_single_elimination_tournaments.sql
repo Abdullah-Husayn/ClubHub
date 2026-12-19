@@ -1,17 +1,18 @@
 -- ============================================================================
--- Single-Elimination Tournament Stored Procedures (no date/time scheduling)
+-- Single-Elimination Tournament Stored Procedures
+-- One-step creation (immediately opens registration & reserves prize),
+-- atomic Simulate Match (court availability + referee + score + advancement),
+-- no audit trail table, no date/time scheduling.
 -- Procedures:
 --   - dbo.sp_tournament_generate_bracket
 --   - dbo.sp_admin_save_tournament
 --   - dbo.sp_tournament_create
---   - dbo.sp_tournament_publish
 --   - dbo.sp_tournament_cancel
 --   - dbo.sp_admin_delete_tournament
 --   - dbo.sp_member_create_tournament_team
 --   - dbo.sp_tournament_add_roster_member
 --   - dbo.sp_member_lookup_for_team
---   - dbo.sp_match_start
---   - dbo.sp_match_record_result
+--   - dbo.sp_match_simulate
 --   - dbo.sp_tournament_list
 --   - dbo.sp_tournament_get
 --   - dbo.sp_admin_get_tournament_data
@@ -162,12 +163,13 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    IF @admin_user_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @admin_user_id)
+    IF @admin_user_id IS NULL OR NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @admin_user_id)
         THROW 51300, 'UNAUTHORIZED_ADMIN', 1;
 
     SET @name = NULLIF(LTRIM(RTRIM(@name)), N'');
     SET @tie_break_rule = NULLIF(LTRIM(RTRIM(@tie_break_rule)), N'');
 
+    -- Create tournament in one step: immediately open for registration & reserve prize
     IF @tournament_id IS NULL
     BEGIN
         IF @name IS NULL THROW 51301, 'TOURNAMENT_NAME_REQUIRED', 1;
@@ -184,28 +186,63 @@ BEGIN
         IF @team_size IS NULL OR @team_size < 1 OR @team_size > 11
             THROW 51308, 'INVALID_TEAM_SIZE', 1;
 
-        INSERT INTO dbo.tournament (
-            sport_id, name,
-            entry_fee, max_teams, team_size,
-            tie_break_rule, prize, status, reserved_prize_amount
-        )
-        VALUES (
-            @sport_id, @name,
-            @entry_fee, @max_teams, @team_size,
-            @tie_break_rule, @prize, 'draft', 0.00
-        );
+        BEGIN TRANSACTION;
+        BEGIN TRY
+            IF @prize > 0
+            BEGIN
+                DECLARE @admin_balance DECIMAL(10,2);
+                SELECT @admin_balance = wallet_balance
+                FROM dbo.[user] WITH (UPDLOCK, HOLDLOCK)
+                WHERE user_id = @admin_user_id;
 
-        SET @tournament_id = CONVERT(INT, SCOPE_IDENTITY());
-        SELECT * FROM dbo.tournament WHERE tournament_id = @tournament_id;
-        RETURN;
+                IF @admin_balance < @prize
+                    THROW 51107, 'INSUFFICIENT_ADMIN_WALLET_FOR_PRIZE', 1;
+
+                UPDATE dbo.[user]
+                SET wallet_balance = wallet_balance - @prize
+                WHERE user_id = @admin_user_id;
+            END;
+
+            INSERT INTO dbo.tournament (
+                sport_id, name,
+                entry_fee, max_teams, team_size,
+                tie_break_rule, prize, status,
+                reserved_prize_amount, prize_admin_id
+            )
+            VALUES (
+                @sport_id, @name,
+                @entry_fee, @max_teams, @team_size,
+                @tie_break_rule, @prize, 'open',
+                @prize, @admin_user_id
+            );
+
+            SET @tournament_id = CONVERT(INT, SCOPE_IDENTITY());
+
+            IF @prize > 0
+            BEGIN
+                INSERT INTO dbo.tournament_wallet_ledger (tournament_id, team_id, user_id, entry_type, amount)
+                VALUES (@tournament_id, NULL, @admin_user_id, 'prize_reserve', @prize);
+
+                INSERT INTO dbo.wallet_transaction (user_id, amount, type, description)
+                VALUES (@admin_user_id, @prize, 'tournament_prize_reserve',
+                    CONCAT(N'Reserved prize pool for ', @name));
+            END;
+
+            COMMIT TRANSACTION;
+            SELECT * FROM dbo.tournament WHERE tournament_id = @tournament_id;
+            RETURN;
+        END TRY
+        BEGIN CATCH
+            IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+            THROW;
+        END CATCH
     END;
 
     BEGIN TRANSACTION;
     BEGIN TRY
         DECLARE @cur_status VARCHAR(30),
                 @cur_sport INT, @cur_max INT, @cur_size INT,
-                @cur_fee DECIMAL(10,2), @cur_prize DECIMAL(10,2),
-                @team_count INT;
+                @cur_fee DECIMAL(10,2), @cur_prize DECIMAL(10,2);
 
         SELECT
             @cur_status = status,
@@ -220,10 +257,6 @@ BEGIN
         IF @cur_status IS NULL THROW 51404, 'TOURNAMENT_NOT_FOUND', 1;
         IF @cur_status IN ('completed', 'cancelled')
             THROW 51351, 'TOURNAMENT_NOT_EDITABLE', 1;
-
-        SELECT @team_count = COUNT(*)
-        FROM dbo.team
-        WHERE tournament_id = @tournament_id AND registration_status = 'registered';
 
         DECLARE @next_sport INT = COALESCE(@sport_id, @cur_sport);
         DECLARE @next_max INT = COALESCE(@max_teams, @cur_max);
@@ -245,8 +278,8 @@ BEGIN
         IF @next_fee < 0 OR @next_fee > 99999999.99 OR @next_prize < 0 OR @next_prize > 99999999.99
             THROW 51305, 'INVALID_AMOUNT', 1;
 
-        -- Lock financial & structural settings once published or teams exist
-        IF (@cur_status <> 'draft' OR @team_count > 0) AND (
+        -- Financial & structural settings stay locked after creation
+        IF (
             @next_sport <> @cur_sport
             OR @next_max <> @cur_max
             OR @next_size <> @cur_size
@@ -257,12 +290,7 @@ BEGIN
 
         UPDATE dbo.tournament
         SET name = COALESCE(@name, name),
-            sport_id = @next_sport,
-            entry_fee = @next_fee,
-            max_teams = @next_max,
-            team_size = @next_size,
-            tie_break_rule = COALESCE(@tie_break_rule, tie_break_rule),
-            prize = @next_prize
+            tie_break_rule = COALESCE(@tie_break_rule, tie_break_rule)
         WHERE tournament_id = @tournament_id;
 
         COMMIT TRANSACTION;
@@ -297,70 +325,6 @@ BEGIN
         @tie_break_rule = @tie_break_rule,
         @prize = @prize,
         @admin_user_id = @admin_user_id;
-END;
-GO
-
-CREATE OR ALTER PROCEDURE dbo.sp_tournament_publish
-    @admin_user_id INT,
-    @tournament_id INT
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SET XACT_ABORT ON;
-
-    IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @admin_user_id)
-        THROW 51300, 'UNAUTHORIZED_ADMIN', 1;
-
-    BEGIN TRANSACTION;
-    BEGIN TRY
-        DECLARE @status VARCHAR(30),
-                @prize DECIMAL(10,2),
-                @name NVARCHAR(150), @admin_balance DECIMAL(10,2);
-
-        SELECT
-            @status = status,
-            @prize = prize,
-            @name = name
-        FROM dbo.tournament WITH (UPDLOCK, HOLDLOCK)
-        WHERE tournament_id = @tournament_id;
-
-        IF @status IS NULL THROW 51404, 'TOURNAMENT_NOT_FOUND', 1;
-        IF @status <> 'draft' THROW 51352, 'ONLY_DRAFT_CAN_PUBLISH', 1;
-
-        IF @prize > 0
-        BEGIN
-            SELECT @admin_balance = wallet_balance
-            FROM dbo.[user] WITH (UPDLOCK, HOLDLOCK)
-            WHERE user_id = @admin_user_id;
-
-            IF @admin_balance < @prize
-                THROW 51107, 'INSUFFICIENT_ADMIN_WALLET_FOR_PRIZE', 1;
-
-            UPDATE dbo.[user]
-            SET wallet_balance = wallet_balance - @prize
-            WHERE user_id = @admin_user_id;
-
-            INSERT INTO dbo.tournament_wallet_ledger (tournament_id, team_id, user_id, entry_type, amount)
-            VALUES (@tournament_id, NULL, @admin_user_id, 'prize_reserve', @prize);
-
-            INSERT INTO dbo.wallet_transaction (user_id, amount, type, description)
-            VALUES (@admin_user_id, @prize, 'tournament_prize_reserve',
-                CONCAT(N'Reserved prize pool for ', @name));
-        END;
-
-        UPDATE dbo.tournament
-        SET status = 'open',
-            reserved_prize_amount = @prize,
-            prize_admin_id = @admin_user_id
-        WHERE tournament_id = @tournament_id;
-
-        COMMIT TRANSACTION;
-        SELECT * FROM dbo.tournament WHERE tournament_id = @tournament_id;
-    END TRY
-    BEGIN CATCH
-        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
-        THROW;
-    END CATCH
 END;
 GO
 
@@ -804,122 +768,16 @@ BEGIN
 END;
 GO
 
-CREATE OR ALTER PROCEDURE dbo.sp_match_start
+-- Atomic Simulate Match: checks court availability right now (sport, status,
+-- maintenance, bookings, training sessions), validates referee & non-tied score,
+-- records final result, eliminates loser, advances winner, and pays prize on Final.
+CREATE OR ALTER PROCEDURE dbo.sp_match_simulate
     @admin_user_id INT,
     @match_id INT,
-    @referee_id INT = NULL,
-    @court_id INT = NULL
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SET XACT_ABORT ON;
-
-    IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @admin_user_id)
-        THROW 51300, 'UNAUTHORIZED_ADMIN', 1;
-
-    IF @referee_id IS NULL
-        THROW 51329, 'REFEREE_REQUIRED', 1;
-    IF @court_id IS NULL
-        THROW 51338, 'COURT_REQUIRED', 1;
-
-    BEGIN TRANSACTION;
-    BEGIN TRY
-        DECLARE @tournament_id INT, @m_status VARCHAR(20), @t_status VARCHAR(30),
-                @team1_id INT, @team2_id INT, @t_sport_id INT;
-
-        SELECT
-            @tournament_id = m.tournament_id,
-            @m_status = m.match_status,
-            @team1_id = m.team1_id,
-            @team2_id = m.team2_id,
-            @t_status = tr.status,
-            @t_sport_id = tr.sport_id
-        FROM dbo.[match] m WITH (UPDLOCK, HOLDLOCK)
-        JOIN dbo.tournament tr WITH (UPDLOCK, HOLDLOCK) ON tr.tournament_id = m.tournament_id
-        WHERE m.match_id = @match_id;
-
-        IF @tournament_id IS NULL THROW 51008, 'MATCH_NOT_FOUND', 1;
-        IF @t_status IN ('draft', 'open', 'completed', 'cancelled')
-            THROW 51355, 'TOURNAMENT_NOT_READY_FOR_MATCH', 1;
-        IF @m_status = 'completed'
-            THROW 51365, 'MATCH_RESULT_LOCKED', 1;
-        IF @m_status = 'in_progress'
-            THROW 51359, 'MATCH_ALREADY_STARTED', 1;
-        IF @team1_id IS NULL OR @team2_id IS NULL
-            THROW 51357, 'MATCH_PARTICIPANTS_TBD', 1;
-
-        DECLARE @c_sport_id INT, @c_status VARCHAR(20), @c_name NVARCHAR(100);
-        SELECT
-            @c_sport_id = sport_id,
-            @c_status = status,
-            @c_name = name
-        FROM dbo.court WITH (UPDLOCK, HOLDLOCK)
-        WHERE court_id = @court_id;
-
-        IF @c_sport_id IS NULL THROW 51339, 'COURT_NOT_FOUND', 1;
-        IF @c_status = 'closed' THROW 51340, 'COURT_UNAVAILABLE', 1;
-        IF @c_sport_id <> @t_sport_id THROW 51341, 'COURT_SPORT_MISMATCH', 1;
-        IF EXISTS (
-            SELECT 1 FROM dbo.[match] WITH (UPDLOCK, HOLDLOCK)
-            WHERE match_id <> @match_id
-              AND court_id = @court_id
-              AND match_status = 'in_progress'
-        )
-            THROW 51342, 'COURT_CONFLICT', 1;
-
-        DECLARE @r_sport_id INT, @r_available BIT, @r_name NVARCHAR(120);
-        SELECT
-            @r_sport_id = sport_id,
-            @r_available = is_available,
-            @r_name = LTRIM(RTRIM(CONCAT(first_name, N' ', last_name)))
-        FROM dbo.referee WITH (UPDLOCK, HOLDLOCK)
-        WHERE referee_id = @referee_id;
-
-        IF @r_sport_id IS NULL THROW 51334, 'REFEREE_NOT_FOUND', 1;
-        IF @r_available = 0 THROW 51335, 'REFEREE_UNAVAILABLE', 1;
-        IF @r_sport_id <> @t_sport_id THROW 51336, 'REFEREE_SPORT_MISMATCH', 1;
-        IF EXISTS (
-            SELECT 1 FROM dbo.[match] WITH (UPDLOCK, HOLDLOCK)
-            WHERE match_id <> @match_id
-              AND referee_id = @referee_id
-              AND match_status = 'in_progress'
-        )
-            THROW 51337, 'REFEREE_CONFLICT', 1;
-
-        UPDATE dbo.[match]
-        SET referee_id = @referee_id,
-            court_id = @court_id,
-            match_status = 'in_progress',
-            started_at = SYSUTCDATETIME()
-        WHERE match_id = @match_id;
-
-        IF @t_status = 'full'
-            UPDATE dbo.tournament SET status = 'in_progress' WHERE tournament_id = @tournament_id;
-
-        INSERT INTO dbo.tournament_match_audit (match_id, tournament_id, changed_by_admin_id, action, note)
-        VALUES (@match_id, @tournament_id, @admin_user_id, 'started', CONCAT(N'Match started on ', @c_name, N' with referee ', @r_name));
-
-        COMMIT TRANSACTION;
-        SELECT * FROM dbo.[match] WHERE match_id = @match_id;
-    END TRY
-    BEGIN CATCH
-        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
-        THROW;
-    END CATCH
-END;
-GO
-
-CREATE OR ALTER PROCEDURE dbo.sp_match_record_result
-    @admin_user_id INT,
-    @match_id INT,
+    @court_id INT,
+    @referee_id INT,
     @team1_score INT,
-    @team2_score INT,
-    @tie_break_type NVARCHAR(60) = NULL,
-    @tie_break_team1_score INT = NULL,
-    @tie_break_team2_score INT = NULL,
-    @tie_break_note NVARCHAR(200) = NULL,
-    @finalize BIT = 1,
-    @correction_note NVARCHAR(300) = NULL
+    @team2_score INT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -928,16 +786,23 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @admin_user_id)
         THROW 51300, 'UNAUTHORIZED_ADMIN', 1;
 
+    IF @court_id IS NULL THROW 51338, 'COURT_REQUIRED', 1;
+    IF @referee_id IS NULL THROW 51329, 'REFEREE_REQUIRED', 1;
     IF @team1_score IS NULL OR @team2_score IS NULL OR @team1_score < 0 OR @team2_score < 0
         THROW 51360, 'INVALID_SCORE', 1;
+    IF @team1_score = @team2_score
+        THROW 51345, 'TIED_SCORE_NOT_ALLOWED', 1;
+
+    DECLARE @now_local DATETIME2 = CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time' AS DATETIME2);
+    DECLARE @today DATE = CAST(@now_local AS DATE);
+    DECLARE @now_time TIME = CAST(@now_local AS TIME);
 
     BEGIN TRANSACTION;
     BEGIN TRY
         DECLARE @tournament_id INT, @team1_id INT, @team2_id INT, @m_status VARCHAR(20),
-                @next_match_id INT, @next_match_slot TINYINT, @old_winner INT,
-                @old_result NVARCHAR(150), @t_name NVARCHAR(150),
-                @t_prize DECIMAL(10,2), @t_reserved DECIMAL(10,2), @t_prize_admin INT,
-                @t_prize_paid_at DATETIME2, @round NVARCHAR(50);
+                @next_match_id INT, @next_match_slot TINYINT, @t_status VARCHAR(30),
+                @t_sport_id INT, @t_name NVARCHAR(150),
+                @t_prize DECIMAL(10,2), @t_prize_paid_at DATETIME2;
 
         SELECT
             @tournament_id = m.tournament_id,
@@ -946,13 +811,10 @@ BEGIN
             @m_status = m.match_status,
             @next_match_id = m.next_match_id,
             @next_match_slot = m.next_match_slot,
-            @old_winner = m.winner_team_id,
-            @old_result = m.result,
-            @round = m.round,
+            @t_status = tr.status,
+            @t_sport_id = tr.sport_id,
             @t_name = tr.name,
             @t_prize = tr.prize,
-            @t_reserved = tr.reserved_prize_amount,
-            @t_prize_admin = tr.prize_admin_id,
             @t_prize_paid_at = tr.prize_paid_at
         FROM dbo.[match] m WITH (UPDLOCK, HOLDLOCK)
         JOIN dbo.tournament tr WITH (UPDLOCK, HOLDLOCK) ON tr.tournament_id = m.tournament_id
@@ -961,12 +823,61 @@ BEGIN
         IF @tournament_id IS NULL THROW 51008, 'MATCH_NOT_FOUND', 1;
         IF @m_status = 'completed'
             THROW 51365, 'MATCH_RESULT_LOCKED', 1;
-        IF @m_status <> 'in_progress'
-            THROW 51361, 'MATCH_MUST_BE_STARTED_FIRST', 1;
+        IF @t_status IN ('open', 'completed', 'cancelled')
+            THROW 51355, 'TOURNAMENT_NOT_READY_FOR_MATCH', 1;
+        IF @team1_id IS NULL OR @team2_id IS NULL
+            THROW 51357, 'MATCH_PARTICIPANTS_TBD', 1;
 
-        IF @team1_score = @team2_score
-            THROW 51345, 'TIED_SCORE_NOT_ALLOWED', 1;
+        -- Validate court exists, matches sport, is open, and is free RIGHT NOW
+        DECLARE @c_sport_id INT, @c_status VARCHAR(20);
+        SELECT @c_sport_id = sport_id, @c_status = status
+        FROM dbo.court WITH (UPDLOCK, HOLDLOCK)
+        WHERE court_id = @court_id;
 
+        IF @c_sport_id IS NULL THROW 51339, 'COURT_NOT_FOUND', 1;
+        IF @c_status <> 'available' THROW 51340, 'COURT_UNAVAILABLE', 1;
+        IF @c_sport_id <> @t_sport_id THROW 51341, 'COURT_SPORT_MISMATCH', 1;
+
+        IF OBJECT_ID('dbo.court_maintenance', 'U') IS NOT NULL AND EXISTS (
+            SELECT 1 FROM dbo.court_maintenance WITH (UPDLOCK, HOLDLOCK)
+            WHERE court_id = @court_id
+              AND status IN ('scheduled', 'in_progress')
+              AND start_date <= @now_local
+              AND end_date > @now_local
+        )
+            THROW 51330, 'COURT_UNDER_MAINTENANCE', 1;
+
+        IF OBJECT_ID('dbo.booking', 'U') IS NOT NULL AND EXISTS (
+            SELECT 1 FROM dbo.booking WITH (UPDLOCK, HOLDLOCK)
+            WHERE court_id = @court_id
+              AND play_date = @today
+              AND status = 'confirmed'
+              AND start_time <= @now_time
+              AND end_time > @now_time
+        )
+            THROW 51331, 'COURT_BLOCKED_BOOKING', 1;
+
+        IF OBJECT_ID('dbo.training_session', 'U') IS NOT NULL AND EXISTS (
+            SELECT 1 FROM dbo.training_session WITH (UPDLOCK, HOLDLOCK)
+            WHERE court_id = @court_id
+              AND session_date = @today
+              AND status = 'scheduled'
+              AND start_time <= @now_time
+              AND end_time > @now_time
+        )
+            THROW 51332, 'COURT_BLOCKED_TRAINING', 1;
+
+        -- Validate referee exists, is available, and matches sport
+        DECLARE @r_sport_id INT, @r_available BIT;
+        SELECT @r_sport_id = sport_id, @r_available = is_available
+        FROM dbo.referee WITH (UPDLOCK, HOLDLOCK)
+        WHERE referee_id = @referee_id;
+
+        IF @r_sport_id IS NULL THROW 51334, 'REFEREE_NOT_FOUND', 1;
+        IF @r_available = 0 THROW 51335, 'REFEREE_UNAVAILABLE', 1;
+        IF @r_sport_id <> @t_sport_id THROW 51336, 'REFEREE_SPORT_MISMATCH', 1;
+
+        -- Record result & advance winner atomically
         DECLARE @winner_id INT = CASE WHEN @team1_score > @team2_score THEN @team1_id ELSE @team2_id END;
         DECLARE @loser_id INT = CASE WHEN @team1_score > @team2_score THEN @team2_id ELSE @team1_id END;
         DECLARE @display_result NVARCHAR(100) = CONCAT(@team1_score, N'–', @team2_score);
@@ -975,7 +886,9 @@ BEGIN
         UPDATE dbo.team SET is_eliminated = 0 WHERE team_id = @winner_id;
 
         UPDATE dbo.[match]
-        SET team1_score = @team1_score,
+        SET court_id = @court_id,
+            referee_id = @referee_id,
+            team1_score = @team1_score,
             team2_score = @team2_score,
             tie_break_type = NULL,
             tie_break_team1_score = NULL,
@@ -984,31 +897,23 @@ BEGIN
             result = @display_result,
             winner_team_id = @winner_id,
             match_status = 'completed',
+            started_at = COALESCE(started_at, SYSUTCDATETIME()),
             completed_at = SYSUTCDATETIME()
         WHERE match_id = @match_id;
 
-        -- Advance winner into next bracket slot
         IF @next_match_id IS NOT NULL
         BEGIN
             IF @next_match_slot = 1
                 UPDATE dbo.[match] SET team1_id = @winner_id WHERE match_id = @next_match_id;
             ELSE
                 UPDATE dbo.[match] SET team2_id = @winner_id WHERE match_id = @next_match_id;
-        END;
 
-        INSERT INTO dbo.tournament_match_audit (
-            match_id, tournament_id, changed_by_admin_id,
-            action, old_result, new_result, old_winner_team_id, new_winner_team_id, note
-        )
-        VALUES (
-            @match_id, @tournament_id, @admin_user_id,
-            'finalized',
-            @old_result, @display_result, @old_winner, @winner_id, @correction_note
-        );
-
-        -- If this was the Final, complete the tournament and pay the prize once
-        IF @next_match_id IS NULL
+            IF @t_status = 'full'
+                UPDATE dbo.tournament SET status = 'in_progress' WHERE tournament_id = @tournament_id;
+        END
+        ELSE
         BEGIN
+            -- Final completed: crown champion and pay prize once
             DECLARE @winner_name NVARCHAR(100), @winner_leader_id INT;
             SELECT @winner_name = name, @winner_leader_id = head_member_id
             FROM dbo.team WHERE team_id = @winner_id;
@@ -1232,9 +1137,8 @@ BEGIN
             WHEN 'in_progress' THEN 1
             WHEN 'full' THEN 2
             WHEN 'open' THEN 3
-            WHEN 'draft' THEN 4
-            WHEN 'completed' THEN 5
-            ELSE 6
+            WHEN 'completed' THEN 4
+            ELSE 5
         END,
         t.tournament_id DESC;
 
@@ -1300,47 +1204,10 @@ BEGIN
     LEFT JOIN dbo.referee r ON r.referee_id = m.referee_id
     ORDER BY m.tournament_id DESC, COALESCE(m.round_number, 99) ASC, COALESCE(m.slot_number, m.match_id) ASC;
 
-    -- 4. Referees (unavailable automatically while assigned to an in_progress match)
-    SELECT
-        r.referee_id,
-        r.first_name,
-        r.last_name,
-        r.phone,
-        r.salary,
-        r.sport_id,
-        s.name AS sport_name,
-        CAST(CASE
-            WHEN r.is_available = 0 THEN 0
-            WHEN EXISTS (
-                SELECT 1 FROM dbo.[match] m
-                WHERE m.referee_id = r.referee_id AND m.match_status = 'in_progress'
-            ) THEN 0
-            ELSE 1
-        END AS BIT) AS is_available,
-        CAST(CASE
-            WHEN EXISTS (
-                SELECT 1 FROM dbo.[match] m
-                WHERE m.referee_id = r.referee_id AND m.match_status = 'in_progress'
-            ) THEN 1
-            ELSE 0
-        END AS BIT) AS in_match_now
+    -- 4. Referees
+    SELECT r.referee_id, r.first_name, r.last_name, r.phone, r.salary, r.is_available, r.sport_id, s.name AS sport_name
     FROM dbo.referee r
     JOIN dbo.sport s ON s.sport_id = r.sport_id
     ORDER BY r.last_name, r.first_name;
-
-    -- 5. Match Audit Trail (latest 100 entries)
-    SELECT TOP (100)
-        a.audit_id,
-        a.match_id,
-        a.tournament_id,
-        a.action,
-        a.old_result,
-        a.new_result,
-        a.note,
-        a.created_at,
-        LTRIM(RTRIM(CONCAT(u.first_name, N' ', u.last_name))) AS admin_name
-    FROM dbo.tournament_match_audit a
-    LEFT JOIN dbo.[user] u ON u.user_id = a.changed_by_admin_id
-    ORDER BY a.created_at DESC, a.audit_id DESC;
 END;
 GO

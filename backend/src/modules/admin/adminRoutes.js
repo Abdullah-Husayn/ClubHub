@@ -6,10 +6,8 @@ import {
     cancelTournament,
     deleteTournament,
     getTournamentWorkspace,
-    publishTournament,
-    recordTournamentMatchResult,
     saveTournament,
-    startMatch,
+    simulateMatch,
     updateAdminRefereeAvailability,
 } from './adminTournamentController.js';
 
@@ -43,11 +41,9 @@ router.patch('/notifications/read', markAdminNotificationsRead);
 router.get('/tournaments', getTournamentWorkspace);
 router.post('/tournaments', saveTournament);
 router.put('/tournaments/:tournamentId', saveTournament);
-router.post('/tournaments/:tournamentId/publish', publishTournament);
 router.post('/tournaments/:tournamentId/cancel', cancelTournament);
 router.delete('/tournaments/:tournamentId', deleteTournament);
-router.post('/tournaments/matches/:matchId/start', startMatch);
-router.patch('/tournaments/matches/:matchId/result', recordTournamentMatchResult);
+router.post('/tournaments/matches/:matchId/simulate', simulateMatch);
 router.post('/referees', addAdminReferee);
 router.patch('/referees/:refereeId/availability', updateAdminRefereeAvailability);
 

@@ -2,11 +2,9 @@ import {
     cancelTournament as cancelTournamentInDb,
     createAdminReferee,
     getAdminTournamentWorkspace,
-    publishTournament as publishTournamentInDb,
-    recordMatchResult,
     saveAdminTournament,
     setAdminRefereeAvailability,
-    startTournamentMatch,
+    simulateTournamentMatch,
 } from '../../data/tournamentDao.js';
 
 const positiveId = value => /^\d+$/.test(String(value)) && Number(value) > 0;
@@ -22,27 +20,25 @@ const ERROR_MAP = {
     INVALID_TOURNAMENT_CAPACITY: [400, 'INVALID_CAPACITY', 'Team capacity must be exactly 2, 4, 8, or 16.'],
     INVALID_TEAM_SIZE: [400, 'INVALID_TEAM_SIZE', 'Members per team must be an integer between 1 and 11.'],
     TOURNAMENT_NOT_EDITABLE: [409, 'TOURNAMENT_NOT_EDITABLE', 'This tournament can no longer be edited.'],
-    CANNOT_EDIT_LOCKED_TOURNAMENT_FIELDS: [409, 'CANNOT_EDIT_LOCKED_TOURNAMENT_FIELDS', 'Sport, team capacity, team size, entry fee, and prize cannot change after registration opens.'],
-    ONLY_DRAFT_CAN_PUBLISH: [409, 'TOURNAMENT_NOT_DRAFT', 'Only draft tournaments can be published.'],
+    CANNOT_EDIT_LOCKED_TOURNAMENT_FIELDS: [409, 'CANNOT_EDIT_LOCKED_TOURNAMENT_FIELDS', 'Sport, team capacity, team size, entry fee, and prize cannot change after creation.'],
     INSUFFICIENT_ADMIN_WALLET_FOR_PRIZE: [402, 'INSUFFICIENT_ADMIN_WALLET_FOR_PRIZE', 'Your admin wallet balance is too low to reserve the tournament prize.'],
     TOURNAMENT_ALREADY_CANCELLED: [409, 'TOURNAMENT_ALREADY_CANCELLED', 'This tournament is already cancelled.'],
     COMPLETED_TOURNAMENT_CANNOT_BE_CANCELLED: [409, 'TOURNAMENT_ALREADY_COMPLETED', 'Completed tournaments cannot be cancelled.'],
     ADMIN_WALLET_INSUFFICIENT_FOR_REFUND: [409, 'ADMIN_WALLET_INSUFFICIENT_FOR_REFUND', 'Admin wallet balance is insufficient to refund all paid team entry fees.'],
-    TOURNAMENT_NOT_READY_FOR_MATCH: [409, 'TOURNAMENT_NOT_READY_FOR_MATCH', 'Wait until the tournament is full and its bracket is locked before starting matches.'],
-    MATCH_NOT_FOUND: [404, 'MATCH_NOT_FOUND', 'Match slot not found.'],
-    REFEREE_REQUIRED: [400, 'REFEREE_REQUIRED', 'Select a referee to start this match.'],
-    COURT_REQUIRED: [400, 'COURT_REQUIRED', 'Select a court to start this match.'],
+    TOURNAMENT_NOT_READY_FOR_MATCH: [409, 'TOURNAMENT_NOT_READY_FOR_MATCH', 'Wait until the tournament is full and its bracket is locked before simulating matches.'],
+    MATCH_NOT_FOUND: [404, 'MATCH_NOT_FOUND', 'Match not found.'],
+    COURT_REQUIRED: [400, 'COURT_REQUIRED', 'Select a court for this match.'],
     COURT_NOT_FOUND: [404, 'COURT_NOT_FOUND', 'Selected court was not found.'],
     COURT_UNAVAILABLE: [409, 'COURT_UNAVAILABLE', 'Selected court is currently unavailable.'],
     COURT_SPORT_MISMATCH: [400, 'COURT_SPORT_MISMATCH', 'Selected court does not match the tournament sport.'],
-    COURT_CONFLICT: [409, 'COURT_CONFLICT', 'Selected court is already hosting an active match.'],
+    COURT_UNDER_MAINTENANCE: [409, 'COURT_UNDER_MAINTENANCE', 'Selected court is under maintenance right now.'],
+    COURT_BLOCKED_BOOKING: [409, 'COURT_BLOCKED_BOOKING', 'Selected court has a confirmed booking right now.'],
+    COURT_BLOCKED_TRAINING: [409, 'COURT_BLOCKED_TRAINING', 'Selected court has a training session right now.'],
+    REFEREE_REQUIRED: [400, 'REFEREE_REQUIRED', 'Select a referee for this match.'],
     REFEREE_NOT_FOUND: [404, 'REFEREE_NOT_FOUND', 'Selected referee was not found.'],
     REFEREE_UNAVAILABLE: [409, 'REFEREE_UNAVAILABLE', 'Selected referee is currently unavailable.'],
     REFEREE_SPORT_MISMATCH: [400, 'REFEREE_SPORT_MISMATCH', 'Selected referee does not match the tournament sport.'],
-    REFEREE_CONFLICT: [409, 'REFEREE_CONFLICT', 'Selected referee is already officiating an active match.'],
-    MATCH_PARTICIPANTS_TBD: [409, 'MATCH_PARTICIPANTS_TBD', 'Both teams for this bracket slot must be decided before starting.'],
-    MATCH_ALREADY_STARTED: [409, 'MATCH_ALREADY_STARTED', 'This match has already started.'],
-    MATCH_MUST_BE_STARTED_FIRST: [409, 'MATCH_NOT_IN_PROGRESS', 'Start this match before recording scores.'],
+    MATCH_PARTICIPANTS_TBD: [409, 'MATCH_PARTICIPANTS_TBD', 'Both teams for this bracket slot must be decided before simulating.'],
     MATCH_RESULT_LOCKED: [409, 'MATCH_RESULT_LOCKED', 'This match result has already been submitted and cannot be changed.'],
     INVALID_SCORE: [400, 'INVALID_SCORE', 'Enter valid non-negative integer scores for both teams.'],
     TIED_SCORE_NOT_ALLOWED: [400, 'TIED_SCORE_NOT_ALLOWED', 'Ties are not allowed. Every match must have a winner.'],
@@ -124,17 +120,6 @@ export async function saveTournament(req, res) {
     }
 }
 
-export async function publishTournament(req, res) {
-    const tournamentId = Number(req.params.tournamentId);
-    if (!positiveId(tournamentId)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid tournament.' });
-    try {
-        const tournament = await publishTournamentInDb({ adminUserId: req.user.userId, tournamentId });
-        return res.json({ tournament });
-    } catch (error) {
-        return sendFailure(res, error, 'Could not publish tournament.');
-    }
-}
-
 export async function cancelTournament(req, res) {
     const tournamentId = Number(req.params.tournamentId);
     if (!positiveId(tournamentId)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid tournament.' });
@@ -150,49 +135,35 @@ export async function deleteTournament(req, res) {
     return cancelTournament(req, res);
 }
 
-export async function startMatch(req, res) {
+export async function simulateMatch(req, res) {
     const matchId = Number(req.params.matchId);
-    const refereeId = numberOrNull(req.body?.refereeId);
     const courtId = numberOrNull(req.body?.courtId);
+    const refereeId = numberOrNull(req.body?.refereeId);
+    const s1 = numberOrNull(req.body?.team1Score);
+    const s2 = numberOrNull(req.body?.team2Score);
+
     if (!positiveId(matchId)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid match.' });
-    if (!positiveId(refereeId)) return res.status(400).json({ code: 'REFEREE_REQUIRED', message: 'Select a referee to start this match.' });
-    if (!positiveId(courtId)) return res.status(400).json({ code: 'COURT_REQUIRED', message: 'Select a court to start this match.' });
-    try {
-        const match = await startTournamentMatch({ adminUserId: req.user.userId, matchId, refereeId, courtId });
-        return res.json({ match });
-    } catch (error) {
-        return sendFailure(res, error, 'Could not start match.');
-    }
-}
-
-export async function recordTournamentMatchResult(req, res) {
-    const matchId = Number(req.params.matchId);
-    const { team1Score, team2Score } = req.body || {};
-
-    const s1 = numberOrNull(team1Score);
-    const s2 = numberOrNull(team2Score);
-
-    if (!positiveId(matchId) || !Number.isInteger(s1) || !Number.isInteger(s2) || s1 < 0 || s2 < 0) {
+    if (!positiveId(courtId)) return res.status(400).json({ code: 'COURT_REQUIRED', message: 'Select a court for this match.' });
+    if (!positiveId(refereeId)) return res.status(400).json({ code: 'REFEREE_REQUIRED', message: 'Select a referee for this match.' });
+    if (!Number.isInteger(s1) || !Number.isInteger(s2) || s1 < 0 || s2 < 0) {
         return res.status(400).json({ code: 'INVALID_SCORE', message: 'Enter non-negative whole-number scores for both teams.' });
     }
     if (s1 === s2) {
-        return res.status(400).json({
-            code: 'TIED_SCORE_NOT_ALLOWED',
-            message: 'Ties are not allowed. Every match must have a winner.',
-        });
+        return res.status(400).json({ code: 'TIED_SCORE_NOT_ALLOWED', message: 'Ties are not allowed. Every match must have a winner.' });
     }
 
     try {
-        const match = await recordMatchResult({
+        const match = await simulateTournamentMatch({
             adminUserId: req.user.userId,
             matchId,
+            courtId,
+            refereeId,
             team1Score: s1,
             team2Score: s2,
-            finalize: true,
         });
         return res.json({ match });
     } catch (error) {
-        return sendFailure(res, error, 'Could not record match result.');
+        return sendFailure(res, error, 'Could not simulate match.');
     }
 }
 

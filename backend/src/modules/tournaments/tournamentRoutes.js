@@ -4,7 +4,7 @@ import {
     createTournament,
     detail,
     list,
-    recordMatchResult,
+    simulateMatch,
     updateTournamentStatus,
 } from './tournamentController.js';
 
@@ -12,7 +12,7 @@ const router = express.Router();
 
 router.get('/', list);
 router.post('/', authenticateToken, requireAdmin, createTournament);
-router.patch('/matches/:matchId', authenticateToken, requireAdmin, recordMatchResult);
+router.post('/matches/:matchId/simulate', authenticateToken, requireAdmin, simulateMatch);
 router.get('/:tournamentId', detail);
 router.patch('/:tournamentId/status', authenticateToken, requireAdmin, updateTournamentStatus);
 
