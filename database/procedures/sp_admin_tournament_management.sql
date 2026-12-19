@@ -65,11 +65,13 @@ AS BEGIN SET NOCOUNT ON;
       THROW 51001,'Complete all required tournament values.',1;
     IF @end_date<@start_date OR @max_teams<2 OR @entry_fee<0 OR @prize<0 THROW 51001,'Invalid tournament values.',1;
     DECLARE @today DATE = CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time');
-    DECLARE @initial_status VARCHAR(20) = COALESCE(@status, CASE
+    -- Creation always derives status from the date and time. Ignore a stale
+    -- client status value so a new tournament cannot be created cancelled.
+    DECLARE @initial_status VARCHAR(20) = CASE
       WHEN CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time' AS datetime2)<CAST(CONCAT(@start_date,' ',CONVERT(varchar(8),COALESCE(@start_time,'18:00'),108)) AS datetime2) THEN 'upcoming'
       WHEN @today <= @end_date THEN 'in_progress'
       ELSE 'completed'
-    END);
+    END;
     INSERT dbo.tournament(sport_id,name,start_date,start_time,end_date,entry_fee,max_teams,team_size,prize,status,winner_team_id)
       VALUES(@sport_id,@name,@start_date,COALESCE(@start_time,'18:00'),@end_date,@entry_fee,@max_teams,COALESCE(@team_size,5),@prize,@initial_status,@winner_team_id);
   END
