@@ -24,6 +24,7 @@ const files = [
     '../schema/026_allow_eliminated_tournament_teams.sql',
     '../schema/027_tournament_start_time.sql',
     '../schema/029_tournament_team_slots.sql',
+    '../schema/030_tournament_status_and_limits.sql',
     '../procedures/sp_team_lifecycle.sql',
     '../procedures/sp_team_join.sql',
     '../procedures/sp_team_list_for_member.sql',

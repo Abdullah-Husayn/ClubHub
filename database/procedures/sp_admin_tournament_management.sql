@@ -58,13 +58,15 @@ AS BEGIN SET NOCOUNT ON;
     THROW 51001,'Tournament status is automatic; only cancellation can be set manually.',1;
   IF @set_winner=1
     THROW 51027,'Tournament winners are set automatically after the final match.',1;
+  IF @max_teams IS NOT NULL AND @max_teams NOT BETWEEN 2 AND 64
+    THROW 51001,'Team limit must be between 2 and 64.',1;
   IF @team_size IS NOT NULL AND @team_size NOT BETWEEN 2 AND 50
     THROW 51001,'Team size must be between 2 and 50 members.',1;
   IF @tournament_id IS NULL
   BEGIN
     IF @name IS NULL OR @sport_id IS NULL OR @start_date IS NULL OR @end_date IS NULL OR @entry_fee IS NULL OR @max_teams IS NULL OR @prize IS NULL
       THROW 51001,'Complete all required tournament values.',1;
-    IF @end_date<@start_date OR @max_teams<2 OR @entry_fee<0 OR @prize<0 THROW 51001,'Invalid tournament values.',1;
+    IF @end_date<@start_date OR @max_teams NOT BETWEEN 2 AND 64 OR @entry_fee<0 OR @prize<0 THROW 51001,'Invalid tournament values.',1;
     DECLARE @today DATE = CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time');
     -- Creation always derives status from the date and time. Ignore a stale
     -- client status value so a new tournament cannot be created cancelled.
@@ -313,11 +315,19 @@ BEGIN SET NOCOUNT ON;
       THROW 51346,'MATCH_SCORE_OUTCOME_MISMATCH',1;
   END;
 
-  DECLARE @old_winner_id int,@tournament_id int,@round nvarchar(50),
+  DECLARE @old_winner_id int,@tournament_id int,@round nvarchar(50),@restored_slot_number int,
+          @tournament_winner_id int,@match_end_at datetime2,
           @team_name nvarchar(100),@tournament_name nvarchar(150),@notification_id int;
-  SELECT @old_winner_id=winner_team_id,@tournament_id=tournament_id,@round=round
-  FROM dbo.[match] WHERE match_id=@match_id;
+  SELECT @old_winner_id=m.winner_team_id,@tournament_id=m.tournament_id,@round=m.round,
+         @match_end_at=CAST(CONCAT(m.match_date,' ',CONVERT(varchar(8),m.end_time,108)) AS datetime2),
+         @tournament_winner_id=tr.winner_team_id
+  FROM dbo.[match] m JOIN dbo.tournament tr ON tr.tournament_id=m.tournament_id
+  WHERE m.match_id=@match_id;
   IF @tournament_id IS NULL THROW 51008,'Match not found or winner is not playing.',1;
+  IF @match_end_at>CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time' AS datetime2)
+    THROW 51349,'MATCH_NOT_ENDED',1;
+  IF @tournament_winner_id IS NOT NULL AND @winner_team_id<>@tournament_winner_id
+    THROW 51348,'TOURNAMENT_ALREADY_COMPLETED',1;
 
   BEGIN TRANSACTION;
   BEGIN TRY
@@ -326,11 +336,32 @@ BEGIN SET NOCOUNT ON;
   IF @@ROWCOUNT=0 THROW 51008,'Match not found or winner is not playing.',1;
 
   IF @old_winner_id IS NOT NULL AND @old_winner_id<>@winner_team_id
-    UPDATE dbo.[team] SET tournament_id=@tournament_id
+  BEGIN
+    ;WITH SlotNumbers AS (
+      SELECT 1 AS slot_number
+      UNION ALL
+      SELECT slot_number + 1 FROM SlotNumbers WHERE slot_number < 64
+    )
+    SELECT TOP (1) @restored_slot_number=slots.slot_number
+    FROM SlotNumbers slots
+    WHERE NOT EXISTS (
+      SELECT 1 FROM dbo.team existing_team WITH (UPDLOCK,HOLDLOCK)
+      WHERE existing_team.tournament_id=@tournament_id
+        AND existing_team.slot_number=slots.slot_number
+    )
+    ORDER BY slots.slot_number
+    OPTION (MAXRECURSION 64);
+
+    IF @restored_slot_number IS NULL
+      THROW 51347,'TOURNAMENT_TEAM_SLOT_LIMIT_REACHED',1;
+
+    UPDATE dbo.[team]
+    SET tournament_id=@tournament_id,slot_number=@restored_slot_number
     WHERE team_id=CASE WHEN @old_winner_id=@team1_id THEN @team2_id ELSE @team1_id END
       AND tournament_id IS NULL;
+  END;
 
-  UPDATE dbo.[team] SET tournament_id=NULL
+  UPDATE dbo.[team] SET tournament_id=NULL,slot_number=NULL
   WHERE team_id=CASE WHEN @winner_team_id=@team1_id THEN @team2_id ELSE @team1_id END
     AND tournament_id=@tournament_id;
 

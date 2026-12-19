@@ -78,7 +78,7 @@ export async function createTournament(req, res) {
         !Number.isFinite(Number(entryFee)) ||
         Number(entryFee) < 0 || Number(entryFee) > 99999999.99 ||
         !Number.isInteger(Number(maxTeams)) ||
-        Number(maxTeams) < 2 ||
+        Number(maxTeams) < 2 || Number(maxTeams) > 64 ||
         !Number.isInteger(Number(teamSize)) ||
         Number(teamSize) < 2 || Number(teamSize) > 50 ||
         !Number.isFinite(Number(prize)) ||
@@ -86,7 +86,7 @@ export async function createTournament(req, res) {
     ) {
         return res.status(400).json({
             code: 'VALIDATION_ERROR',
-            message: 'Provide valid sportId, name, dates (endDate >= startDate), entryFee and prize between 0 and 99,999,999.99 EGP, and maxTeams >= 2.',
+            message: 'Provide valid sportId, name, dates (endDate >= startDate), entry fee and prize, maxTeams between 2 and 64, and teamSize between 2 and 50.',
         });
     }
 
@@ -260,7 +260,11 @@ export async function recordMatchResult(req, res) {
             UNAUTHORIZED_ADMIN: [403, 'FORBIDDEN', 'Admin privileges required.'],
             MATCH_NOT_FOUND: [404, 'MATCH_NOT_FOUND', 'Match not found.'],
             INVALID_MATCH_WINNER: [400, 'INVALID_MATCH_WINNER', 'Winner must be one of the two teams playing in this match.'],
-            MATCH_RESULT_REQUIRES_WINNER_OR_TIE: [400, 'MATCH_RESULT_REQUIRES_WINNER', 'Enter a result and select the winning team.'],
+            MATCH_RESULT_REQUIRES_WINNER: [400, 'MATCH_RESULT_REQUIRES_WINNER', 'Enter a result and select the winning team.'],
+            MATCH_SCORE_OUTCOME_MISMATCH: [400, 'MATCH_SCORE_OUTCOME_MISMATCH', 'For a non-tied score, select the team with the higher score.'],
+            MATCH_NOT_ENDED: [409, 'MATCH_NOT_ENDED', 'A match result can be recorded after the scheduled end time.'],
+            TOURNAMENT_ALREADY_COMPLETED: [409, 'TOURNAMENT_ALREADY_COMPLETED', 'This tournament already has a winner recorded.'],
+            TOURNAMENT_TEAM_SLOT_LIMIT_REACHED: [409, 'TOURNAMENT_TEAM_SLOT_LIMIT_REACHED', 'This tournament has no available team slots.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         console.error('Match result update failed:', error.message);

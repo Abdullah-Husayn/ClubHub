@@ -36,7 +36,7 @@ IF NOT EXISTS (
     WHERE name = 'CK_Match_ResultOutcome' AND parent_object_id = OBJECT_ID('dbo.[match]')
 )
     ALTER TABLE dbo.[match] ADD CONSTRAINT CK_Match_ResultOutcome CHECK (
-        (result IS NULL AND winner_team_id IS NULL AND status <> 'completed')
+        (result IS NULL AND winner_team_id IS NULL)
         OR (NULLIF(LTRIM(RTRIM(result)), N'') IS NOT NULL AND winner_team_id IS NOT NULL)
     );
 GO

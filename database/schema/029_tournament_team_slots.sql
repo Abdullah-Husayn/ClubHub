@@ -26,11 +26,21 @@ IF NOT EXISTS (
     );
 GO
 
+IF EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE name = 'UX_team_tournament_slot'
+      AND object_id = OBJECT_ID('dbo.team')
+      AND filter_definition IS NULL
+)
+    DROP INDEX UX_team_tournament_slot ON dbo.team;
+GO
+
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
     WHERE name = 'UX_team_tournament_slot'
       AND object_id = OBJECT_ID('dbo.team')
 )
     CREATE UNIQUE INDEX UX_team_tournament_slot
-        ON dbo.team(tournament_id, slot_number);
+        ON dbo.team(tournament_id, slot_number)
+        WHERE tournament_id IS NOT NULL AND slot_number IS NOT NULL;
 GO

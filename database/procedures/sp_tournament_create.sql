@@ -37,7 +37,7 @@ BEGIN
     IF @end_date < @start_date OR (@end_date = @start_date AND @start_time IS NULL)
         THROW 51304, 'INVALID_DATE_RANGE', 1;
 
-    IF @max_teams < 2 OR @team_size NOT BETWEEN 2 AND 50 OR @entry_fee < 0 OR @prize < 0
+    IF @max_teams NOT BETWEEN 2 AND 64 OR @team_size NOT BETWEEN 2 AND 50 OR @entry_fee < 0 OR @prize < 0
         THROW 51305, 'INVALID_TOURNAMENT_PARAMS', 1;
 
     DECLARE @now DATETIME2 = CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time' AS DATETIME2);

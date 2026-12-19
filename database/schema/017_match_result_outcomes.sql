@@ -22,7 +22,7 @@ GO
 
 IF EXISTS (
   SELECT 1 FROM dbo.[match]
-  WHERE (result IS NULL AND (winner_team_id IS NOT NULL OR status='completed'))
+  WHERE (result IS NULL AND winner_team_id IS NOT NULL)
      OR (result IS NOT NULL AND NULLIF(LTRIM(RTRIM(result)), N'') IS NULL)
      OR (result IS NOT NULL AND NULLIF(LTRIM(RTRIM(result)), N'') IS NOT NULL
          AND winner_team_id IS NULL)
@@ -35,7 +35,7 @@ IF NOT EXISTS (
   WHERE name='CK_Match_ResultOutcome' AND parent_object_id=OBJECT_ID('dbo.[match]')
 )
   ALTER TABLE dbo.[match] ADD CONSTRAINT CK_Match_ResultOutcome CHECK (
-    (result IS NULL AND winner_team_id IS NULL AND status<>'completed')
+    (result IS NULL AND winner_team_id IS NULL)
     OR (NULLIF(LTRIM(RTRIM(result)), N'') IS NOT NULL AND winner_team_id IS NOT NULL)
   );
 GO

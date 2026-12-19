@@ -50,6 +50,12 @@ IF EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_Team_Tournament' AND object_
   DROP INDEX IX_Team_Tournament ON dbo.team;
 IF EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_Team_Tournament_Status' AND object_id=OBJECT_ID('dbo.team'))
   DROP INDEX IX_Team_Tournament_Status ON dbo.team;
+-- Tournament slots also reference tournament_id and must be rebuilt after the
+-- column nullability change in this migration.
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE name='UX_team_tournament_slot' AND object_id=OBJECT_ID('dbo.team'))
+  DROP INDEX UX_team_tournament_slot ON dbo.team;
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name='CK_team_tournament_slot_pair' AND parent_object_id=OBJECT_ID('dbo.team'))
+  ALTER TABLE dbo.team DROP CONSTRAINT CK_team_tournament_slot_pair;
 IF EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name='FK_Team_ReviewedByAdmin' AND parent_object_id=OBJECT_ID('dbo.team'))
   ALTER TABLE dbo.team DROP CONSTRAINT FK_Team_ReviewedByAdmin;
 IF EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name='FK_Team_Creator' AND parent_object_id=OBJECT_ID('dbo.team'))
