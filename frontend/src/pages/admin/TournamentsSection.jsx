@@ -14,7 +14,7 @@ import {
 
 const t = (lang, en, ar) => (lang === "ar" ? ar : en);
 const localDateISO = (value = new Date()) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
-const blankTournament = { name: "", sportId: "", startDate: "", startTime: "18:00", endDate: "", entryFee: "0", maxTeams: "8", teamSize: "5", prize: "0" };
+const blankTournament = { name: "", sportId: "", startDate: "", startTime: "18:00", endDate: "", entryFee: "", maxTeams: "8", teamSize: "5", prize: "" };
 const blankMatch = { tournamentId: "", team1Id: "", team2Id: "", courtId: "", refereeId: "", round: "", matchDate: "", startTime: "18:00", endTime: "19:00" };
 let tournamentSectionCache = null;
 const isRetryableLoadError = (error) => !error.status || (error.status >= 500 && error.code !== "TOURNAMENT_DB_UPDATE_REQUIRED");
@@ -117,7 +117,7 @@ export default function TournamentsSection({ lang, sports, courts, showFeedback 
     const saveTournament = (e) => {
         e.preventDefault();
         const validAmount = (value) => /^\d+(?:\.\d{1,2})?$/.test(value) && Number(value) <= 99999999.99;
-        if (!form.name.trim() || !form.sportId || !form.startDate || !form.startTime || !form.endDate || form.endDate < form.startDate || Number(form.maxTeams) < 2 || !Number.isInteger(Number(form.teamSize)) || Number(form.teamSize) < 2 || Number(form.teamSize) > 50 || !validAmount(form.entryFee) || !validAmount(form.prize)) {
+        if (!form.name.trim() || !form.sportId || !form.startDate || !form.startTime || !form.endDate || form.endDate < form.startDate || Number(form.maxTeams) < 2 || !Number.isInteger(Number(form.teamSize)) || Number(form.teamSize) < 2 || Number(form.teamSize) > 50 || form.entryFee === "" || form.prize === "" || !validAmount(form.entryFee) || !validAmount(form.prize)) {
             setError(t(lang, "Enter valid tournament details. Fees and prizes must be numbers from 0 to 99,999,999.99 EGP.", "أدخل بيانات البطولة بشكل صحيح. يجب أن تكون الرسوم والجوائز أرقامًا بين 0 و99,999,999.99 جنيه.")); return;
         }
         const action = () => editingId ? updateTournament(editingId, form, sports) : createTournament(form, sports);

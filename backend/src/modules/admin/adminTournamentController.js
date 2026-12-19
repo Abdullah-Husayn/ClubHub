@@ -43,6 +43,9 @@ export async function saveTournament(req, res) {
     const teamSize = body.teamSize === undefined ? null : numberOrNull(body.teamSize);
 
     if (tournamentId && !positiveId(tournamentId)) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a valid tournament.' });
+    if (!tournamentId && (body.entryFee === undefined || body.entryFee === null || body.entryFee === '' || body.prize === undefined || body.prize === null || body.prize === '')) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Entry fee and prize are required.' });
+    }
     if (status === 'cancelled') {
         if (!tournamentId) return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Create the tournament before cancelling it.' });
         try { return res.json({ result: await deleteAdminTournamentInDb(tournamentId) }); }
