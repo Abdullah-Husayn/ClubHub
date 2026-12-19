@@ -17,7 +17,7 @@ BEGIN
         DECLARE @sport_id INT, @max_teams INT, @team_size INT,
                 @tournament_status VARCHAR(20), @start_date DATE, @start_time TIME(0),
                 @winner_team_id INT,
-                @entry_fee DECIMAL(10,2), @wallet_balance DECIMAL(10,2);
+                @entry_fee DECIMAL(10,2), @wallet_balance DECIMAL(10,2), @slot_number INT;
         SELECT @sport_id = sport_id, @max_teams = max_teams, @team_size = team_size,
                @tournament_status = status, @start_date = start_date, @start_time=start_time, @entry_fee = entry_fee,
                @winner_team_id = winner_team_id
@@ -47,14 +47,33 @@ BEGIN
         IF (SELECT COUNT(*) FROM dbo.team WHERE tournament_id = @tournament_id) >= @max_teams
             THROW 51407, 'TOURNAMENT_TEAM_LIMIT_REACHED', 1;
 
+        ;WITH SlotNumbers AS (
+            SELECT 1 AS slot_number
+            UNION ALL
+            SELECT slot_number + 1 FROM SlotNumbers WHERE slot_number < 64
+        )
+        SELECT TOP (1) @slot_number = slots.slot_number
+        FROM SlotNumbers slots
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM dbo.team existing_team WITH (UPDLOCK, HOLDLOCK)
+            WHERE existing_team.tournament_id = @tournament_id
+              AND existing_team.slot_number = slots.slot_number
+        )
+        ORDER BY slots.slot_number
+        OPTION (MAXRECURSION 64);
+
+        IF @slot_number IS NULL
+            THROW 51407, 'TOURNAMENT_TEAM_LIMIT_REACHED', 1;
+
         SELECT @wallet_balance = wallet_balance
         FROM dbo.[user] WITH (UPDLOCK, HOLDLOCK)
         WHERE user_id = @member_id;
         IF @wallet_balance < @entry_fee
             THROW 51107, 'INSUFFICIENT_WALLET_BALANCE', 1;
 
-        INSERT INTO dbo.team (name, head_member_id, tournament_id, amount_paid)
-        VALUES (LTRIM(RTRIM(@name)), @member_id, @tournament_id, @entry_fee);
+        INSERT INTO dbo.team (name, head_member_id, tournament_id, amount_paid, slot_number)
+        VALUES (LTRIM(RTRIM(@name)), @member_id, @tournament_id, @entry_fee, @slot_number);
 
         DECLARE @team_id INT = CONVERT(INT, SCOPE_IDENTITY());
         INSERT INTO dbo.team_member (team_id, member_id) VALUES (@team_id, @member_id);
@@ -84,7 +103,7 @@ BEGIN
 
         COMMIT TRANSACTION;
 
-        SELECT t.team_id, t.name, t.tournament_id, @sport_id AS sport_id, t.head_member_id,
+        SELECT t.team_id, t.name, t.tournament_id, t.slot_number, @sport_id AS sport_id, t.head_member_id,
                @team_size AS max_members, 1 AS member_count,
                @entry_fee AS amount_paid, (@wallet_balance - @entry_fee) AS new_wallet_balance
         FROM dbo.team t WHERE t.team_id = @team_id;

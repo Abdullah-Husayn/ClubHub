@@ -23,6 +23,7 @@ const files = [
     '../schema/019_match_winner_required.sql',
     '../schema/026_allow_eliminated_tournament_teams.sql',
     '../schema/027_tournament_start_time.sql',
+    '../schema/029_tournament_team_slots.sql',
     '../procedures/sp_team_lifecycle.sql',
     '../procedures/sp_team_join.sql',
     '../procedures/sp_team_list_for_member.sql',
