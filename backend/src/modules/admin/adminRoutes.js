@@ -3,12 +3,13 @@ import { getPendingCoaches, acceptCoach, createAdmin, deleteAdmin, getAdminNotif
 import { authenticateToken, requireAdmin } from '../../middleware/authMiddleware.js';
 import {
     addAdminReferee,
-    createTournamentMatch,
+    cancelTournament,
     deleteTournament,
     getTournamentWorkspace,
+    publishTournament,
     recordTournamentMatchResult,
     saveTournament,
-    restoreTournament,
+    startMatch,
     updateAdminRefereeAvailability,
 } from './adminTournamentController.js';
 
@@ -22,7 +23,6 @@ const router = express.Router();
  * ============================================================================
  */
 
-// Both middlewares run in order: 1) Verify JWT, 2) Check if user is Admin
 router.use(authenticateToken, requireAdmin);
 
 // View coaches pending review
@@ -39,14 +39,14 @@ router.get('/reports', getAdminReports);
 router.get('/notifications', getAdminNotifications);
 router.patch('/notifications/read', markAdminNotificationsRead);
 
-// Admin tournament workspace. The matching procedures are deployed by
-// `npm run deploy-tournament-db`.
+// Admin single-elimination tournament workspace
 router.get('/tournaments', getTournamentWorkspace);
 router.post('/tournaments', saveTournament);
 router.put('/tournaments/:tournamentId', saveTournament);
+router.post('/tournaments/:tournamentId/publish', publishTournament);
+router.post('/tournaments/:tournamentId/cancel', cancelTournament);
 router.delete('/tournaments/:tournamentId', deleteTournament);
-router.patch('/tournaments/:tournamentId/restore', restoreTournament);
-router.post('/tournaments/:tournamentId/matches', createTournamentMatch);
+router.post('/tournaments/matches/:matchId/start', startMatch);
 router.patch('/tournaments/matches/:matchId/result', recordTournamentMatchResult);
 router.post('/referees', addAdminReferee);
 router.patch('/referees/:refereeId/availability', updateAdminRefereeAvailability);

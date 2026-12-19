@@ -64,14 +64,42 @@ export async function fetchAllTeams() {
     return data.teams || [];
 }
 
-export async function createTournamentTeam(tournamentId, { name }) {
+export async function createTournamentTeam(tournamentId, { name, rosterMemberIds = [] }) {
     const res = await fetch(`${API_BASE_URL}/teams/tournaments/${tournamentId}/teams`, {
         method: "POST",
         headers: getAuthHeaders(),
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({ name, rosterMemberIds }),
     });
     const data = await handleResponse(res);
     return data.team;
+}
+
+export async function searchMembersForTeam(query = "", tournamentId = "") {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    if (tournamentId) params.set("tournamentId", String(tournamentId));
+    const res = await fetch(`${API_BASE_URL}/teams/members/search?${params.toString()}`, {
+        headers: getAuthHeaders(),
+    });
+    const data = await handleResponse(res);
+    return data.members || [];
+}
+
+export async function addRosterMember(teamId, memberId) {
+    const res = await fetch(`${API_BASE_URL}/teams/${teamId}/members/add`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ memberId: Number(memberId) }),
+    });
+    return handleResponse(res);
+}
+
+export async function removeTeamMember(teamId, memberId) {
+    const res = await fetch(`${API_BASE_URL}/teams/${teamId}/members/${memberId}`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+    });
+    return handleResponse(res);
 }
 
 export async function requestJoinTournamentTeam(tournamentId, teamId) {
@@ -140,16 +168,6 @@ export async function updateTournamentStatus(tournamentId, payload) {
     });
     const data = await handleResponse(res);
     return data.tournament;
-}
-
-export async function scheduleMatch(tournamentId, payload) {
-    const res = await fetch(`${API_BASE_URL}/tournaments/${tournamentId}/matches`, {
-        method: "POST",
-        headers: getAuthHeaders(),
-        body: JSON.stringify(payload),
-    });
-    const data = await handleResponse(res);
-    return data.match;
 }
 
 export async function recordMatchResult(matchId, payload) {

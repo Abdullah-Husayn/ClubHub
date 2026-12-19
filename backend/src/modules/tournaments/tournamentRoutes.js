@@ -5,7 +5,6 @@ import {
     detail,
     list,
     recordMatchResult,
-    scheduleMatch,
     updateTournamentStatus,
 } from './tournamentController.js';
 
@@ -16,6 +15,5 @@ router.post('/', authenticateToken, requireAdmin, createTournament);
 router.patch('/matches/:matchId', authenticateToken, requireAdmin, recordMatchResult);
 router.get('/:tournamentId', detail);
 router.patch('/:tournamentId/status', authenticateToken, requireAdmin, updateTournamentStatus);
-router.post('/:tournamentId/matches', authenticateToken, requireAdmin, scheduleMatch);
 
 export default router;

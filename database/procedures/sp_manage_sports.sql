@@ -32,16 +32,11 @@ BEGIN
         SET sport_id = NULL
         WHERE sport_id = @sport_id;
 
-        -- 2. Delete matches tied to tournaments, courts, or teams of this sport
+        -- 2. Delete matches tied to tournaments of this sport
         DELETE m
         FROM dbo.[match] m
         JOIN dbo.[tournament] t ON m.tournament_id = t.tournament_id
         WHERE t.sport_id = @sport_id;
-
-        DELETE m
-        FROM dbo.[match] m
-        JOIN dbo.[court] c ON m.court_id = c.court_id
-        WHERE c.sport_id = @sport_id;
 
         -- 3. Delete tournaments and teams of this sport
         -- Clear the winner reference first; deleting the tournament then

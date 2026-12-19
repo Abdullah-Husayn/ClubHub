@@ -43,6 +43,11 @@ const files = [
     '../procedures/sp_schedule_maintenance.sql',
     '../procedures/sp_admin_reports.sql',
     '../schema/028_remove_tournament_and_match_flags.sql',
+    '../schema/029_single_elimination_tournaments.sql',
+    '../schema/030_remove_tournament_scheduling.sql',
+    '../schema/031_match_referee_without_scheduling.sql',
+    '../schema/032_match_court_without_scheduling.sql',
+    '../procedures/sp_single_elimination_tournaments.sql',
 ];
 
 async function deploy() {
@@ -65,8 +70,8 @@ async function deploy() {
             }
         }
         const workspace = await pool.request().execute('dbo.sp_admin_get_tournament_data');
-        if (!workspace.recordsets || workspace.recordsets.length < 4) {
-            throw new Error('Tournament workspace verification failed: expected four data sets.');
+        if (!workspace.recordsets || workspace.recordsets.length < 5) {
+            throw new Error('Tournament workspace verification failed: expected five data sets.');
         }
         console.log(JSON.stringify({
             message: 'Tournament and team lifecycle database updates deployed and verified.',
@@ -74,6 +79,7 @@ async function deploy() {
             teams: workspace.recordsets[1].length,
             matches: workspace.recordsets[2].length,
             referees: workspace.recordsets[3].length,
+            audit: workspace.recordsets[4].length,
         }));
     } finally {
         await pool.close();

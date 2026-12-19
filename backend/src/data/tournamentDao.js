@@ -7,80 +7,109 @@ function requirePool(pool) {
     return pool;
 }
 
-// Admin tournament workspace procedures are maintained in
-// database/procedures/sp_admin_tournament_management.sql.
+// Single-elimination tournament procedures (no date/time scheduling) are maintained in
+// database/procedures/sp_single_elimination_tournaments.sql.
 export async function getAdminTournamentWorkspace() {
     const pool = requirePool(await getDbPool());
     const result = await pool.request().execute('dbo.sp_admin_get_tournament_data');
-    const [rawTournaments = [], teams = [], matches = [], referees = []] = result.recordsets || [];
+    const [rawTournaments = [], teams = [], matches = [], referees = [], audit = []] = result.recordsets || [];
     const tournaments = rawTournaments.map(({ registered_team_ids_csv, ...row }) => ({
         ...row,
         registered_team_ids: registered_team_ids_csv ? registered_team_ids_csv.split(',').map(Number) : [],
     }));
-    return { tournaments, teams, matches, referees };
+    return { tournaments, teams, matches, referees, audit };
 }
 
-export async function saveAdminTournament({ tournamentId = null, name = null, sportId = null, startDate = null, startTime = null, endDate = null, entryFee = null, maxTeams = null, teamSize = null, prize = null, status = null, winnerTeamId = null, setWinner = false }) {
+export async function saveAdminTournament({
+    tournamentId = null,
+    name = null,
+    sportId = null,
+    entryFee = null,
+    maxTeams = null,
+    teamSize = null,
+    tieBreakRule = null,
+    prize = null,
+    adminUserId = null,
+}) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
         .input('tournament_id', sql.Int, tournamentId)
         .input('name', sql.NVarChar(150), name)
         .input('sport_id', sql.Int, sportId)
-        .input('start_date', sql.Date, startDate)
-        .input('start_time', sql.Time, startTime)
-        .input('end_date', sql.Date, endDate)
         .input('entry_fee', sql.Decimal(10, 2), entryFee)
         .input('max_teams', sql.Int, maxTeams)
         .input('team_size', sql.Int, teamSize)
+        .input('tie_break_rule', sql.NVarChar(120), tieBreakRule)
         .input('prize', sql.Decimal(10, 2), prize)
-        .input('status', sql.VarChar(20), status)
-        .input('winner_team_id', sql.Int, winnerTeamId)
-        .input('set_winner', sql.Bit, setWinner ? 1 : 0)
+        .input('admin_user_id', sql.Int, adminUserId)
         .execute('dbo.sp_admin_save_tournament');
     return result.recordset[0];
 }
 
-export async function deleteAdminTournament(tournamentId) {
-    const pool = requirePool(await getDbPool());
-    const result = await pool.request()
-        .input('tournament_id', sql.Int, tournamentId)
-        .execute('dbo.sp_admin_delete_tournament');
-    return result.recordset[0];
-}
-
-export async function restoreAdminTournament(tournamentId) {
-    const pool = requirePool(await getDbPool());
-    const result = await pool.request()
-        .input('tournament_id', sql.Int, tournamentId)
-        .execute('dbo.sp_admin_restore_tournament');
-    return result.recordset[0];
-}
-
-export async function createAdminTournamentMatch({ adminUserId, tournamentId, courtId, refereeId = null, team1Id, team2Id, round, matchDate, startTime, endTime }) {
+export async function publishTournament({ adminUserId, tournamentId }) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
         .input('admin_user_id', sql.Int, adminUserId)
         .input('tournament_id', sql.Int, tournamentId)
-        .input('court_id', sql.Int, courtId)
-        .input('referee_id', sql.Int, refereeId)
-        .input('team1_id', sql.Int, team1Id)
-        .input('team2_id', sql.Int, team2Id)
-        .input('round', sql.NVarChar(50), round)
-        .input('match_date', sql.Date, matchDate)
-        .input('start_time', sql.VarChar(10), startTime)
-        .input('end_time', sql.VarChar(10), endTime)
-        .execute('dbo.sp_admin_create_tournament_match');
+        .execute('dbo.sp_tournament_publish');
     return result.recordset[0];
 }
 
-export async function saveAdminMatchResult({ matchId, result: matchResult, winnerTeamId }) {
+export async function cancelTournament({ adminUserId, tournamentId }) {
     const pool = requirePool(await getDbPool());
-    const response = await pool.request()
+    const result = await pool.request()
+        .input('admin_user_id', sql.Int, adminUserId)
+        .input('tournament_id', sql.Int, tournamentId)
+        .execute('dbo.sp_tournament_cancel');
+    return result.recordset[0];
+}
+
+export async function deleteAdminTournament(tournamentId, adminUserId = null) {
+    const pool = requirePool(await getDbPool());
+    const result = await pool.request()
+        .input('tournament_id', sql.Int, tournamentId)
+        .input('admin_user_id', sql.Int, adminUserId)
+        .execute('dbo.sp_admin_delete_tournament');
+    return result.recordset[0];
+}
+
+export async function startTournamentMatch({ adminUserId, matchId, refereeId, courtId }) {
+    const pool = requirePool(await getDbPool());
+    const result = await pool.request()
+        .input('admin_user_id', sql.Int, adminUserId)
         .input('match_id', sql.Int, matchId)
-        .input('result', sql.NVarChar(100), matchResult)
-        .input('winner_team_id', sql.Int, winnerTeamId)
-        .execute('dbo.sp_admin_record_match_result');
-    return response.recordset[0];
+        .input('referee_id', sql.Int, refereeId)
+        .input('court_id', sql.Int, courtId)
+        .execute('dbo.sp_match_start');
+    return result.recordset[0];
+}
+
+export async function recordMatchResult({
+    adminUserId,
+    matchId,
+    team1Score,
+    team2Score,
+    tieBreakType = null,
+    tieBreakTeam1Score = null,
+    tieBreakTeam2Score = null,
+    tieBreakNote = null,
+    finalize = true,
+    correctionNote = null,
+}) {
+    const pool = requirePool(await getDbPool());
+    const res = await pool.request()
+        .input('admin_user_id', sql.Int, adminUserId)
+        .input('match_id', sql.Int, matchId)
+        .input('team1_score', sql.Int, team1Score)
+        .input('team2_score', sql.Int, team2Score)
+        .input('tie_break_type', sql.NVarChar(60), tieBreakType)
+        .input('tie_break_team1_score', sql.Int, tieBreakTeam1Score)
+        .input('tie_break_team2_score', sql.Int, tieBreakTeam2Score)
+        .input('tie_break_note', sql.NVarChar(200), tieBreakNote)
+        .input('finalize', sql.Bit, finalize ? 1 : 0)
+        .input('correction_note', sql.NVarChar(300), correctionNote)
+        .execute('dbo.sp_match_record_result');
+    return res.recordset[0];
 }
 
 export async function createAdminReferee({ firstName, lastName, phone, salary, sportId }) {
@@ -105,15 +134,15 @@ export async function setAdminRefereeAvailability(refereeId, isAvailable) {
 }
 
 // ----------------------------------------------------------------------------
-// TOURNAMENTS & MATCHES
+// TOURNAMENTS & MATCHES (PUBLIC / MEMBER)
 // ----------------------------------------------------------------------------
 
 export async function listTournaments({ status = null } = {}) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
-        .input('status', sql.VarChar(20), status)
+        .input('status', sql.VarChar(30), status)
         .execute('dbo.sp_tournament_list');
-    return result.recordset;
+    return result.recordset || [];
 }
 
 export async function getTournament(tournamentId) {
@@ -126,6 +155,7 @@ export async function getTournament(tournamentId) {
         ...result.recordsets[0][0],
         teams: result.recordsets[1] || [],
         matches: result.recordsets[2] || [],
+        rosters: result.recordsets[3] || [],
     };
 }
 
@@ -133,12 +163,10 @@ export async function createTournament({
     adminUserId,
     sportId,
     name,
-    startDate,
-    startTime,
-    endDate,
     entryFee,
     maxTeams,
     teamSize = 5,
+    tieBreakRule = null,
     prize = 0,
 }) {
     const pool = requirePool(await getDbPool());
@@ -146,36 +174,47 @@ export async function createTournament({
         .input('admin_user_id', sql.Int, adminUserId)
         .input('sport_id', sql.Int, sportId)
         .input('name', sql.NVarChar(150), name)
-        .input('start_date', sql.Date, startDate)
-        .input('start_time', sql.Time, startTime)
-        .input('end_date', sql.Date, endDate)
         .input('entry_fee', sql.Decimal(10, 2), entryFee)
         .input('max_teams', sql.Int, maxTeams)
-        .input('team_size', sql.Int, teamSize)
         .input('prize', sql.Decimal(10, 2), prize)
+        .input('team_size', sql.Int, teamSize)
+        .input('tie_break_rule', sql.NVarChar(120), tieBreakRule)
         .execute('dbo.sp_tournament_create');
     return result.recordset[0];
 }
 
-export async function updateTournamentStatus({ adminUserId, tournamentId, status, winnerTeamId = null }) {
+export async function createTournamentTeam({ tournamentId, memberId, name, rosterMemberIds = [] }) {
     const pool = requirePool(await getDbPool());
-    const result = await pool.request()
-        .input('admin_user_id', sql.Int, adminUserId)
-        .input('tournament_id', sql.Int, tournamentId)
-        .input('status', sql.VarChar(20), status)
-        .input('winner_team_id', sql.Int, winnerTeamId)
-        .execute('dbo.sp_tournament_update_status');
-    return result.recordset[0];
-}
-
-export async function createTournamentTeam({ tournamentId, memberId, name }) {
-    const pool = requirePool(await getDbPool());
+    const csv = Array.isArray(rosterMemberIds) && rosterMemberIds.length > 0
+        ? rosterMemberIds.join(',')
+        : null;
     const result = await pool.request()
         .input('tournament_id', sql.Int, tournamentId)
         .input('member_id', sql.Int, memberId)
         .input('name', sql.NVarChar(100), name)
+        .input('roster_member_ids_csv', sql.NVarChar(sql.MAX), csv)
         .execute('dbo.sp_member_create_tournament_team');
     return result.recordset?.[0] || null;
+}
+
+export async function addRosterMember({ teamId, leaderMemberId, memberId }) {
+    const pool = requirePool(await getDbPool());
+    const result = await pool.request()
+        .input('team_id', sql.Int, teamId)
+        .input('leader_member_id', sql.Int, leaderMemberId)
+        .input('member_id', sql.Int, memberId)
+        .execute('dbo.sp_tournament_add_roster_member');
+    return result.recordset?.[0] || null;
+}
+
+export async function lookupMembersForTeam({ query = '', tournamentId = null, excludeMemberId = null }) {
+    const pool = requirePool(await getDbPool());
+    const result = await pool.request()
+        .input('query', sql.NVarChar(100), query)
+        .input('tournament_id', sql.Int, tournamentId)
+        .input('exclude_member_id', sql.Int, excludeMemberId)
+        .execute('dbo.sp_member_lookup_for_team');
+    return result.recordset || [];
 }
 
 export async function requestJoinTournamentTeam({ tournamentId, teamId, memberId }) {
@@ -186,45 +225,6 @@ export async function requestJoinTournamentTeam({ tournamentId, teamId, memberId
         .input('member_id', sql.Int, memberId)
         .execute('dbo.sp_member_request_tournament_team_join');
     return result.recordset?.[0] || null;
-}
-
-export async function scheduleMatch({
-    adminUserId,
-    tournamentId,
-    courtId,
-    team1Id,
-    team2Id,
-    round,
-    matchDate,
-    startTime,
-    endTime,
-    refereeId,
-}) {
-    const pool = requirePool(await getDbPool());
-    const result = await pool.request()
-        .input('admin_user_id', sql.Int, adminUserId)
-        .input('tournament_id', sql.Int, tournamentId)
-        .input('court_id', sql.Int, courtId)
-        .input('team1_id', sql.Int, team1Id)
-        .input('team2_id', sql.Int, team2Id)
-        .input('round', sql.NVarChar(50), round)
-        .input('match_date', sql.Date, matchDate)
-        .input('start_time', sql.VarChar(10), startTime)
-        .input('end_time', sql.VarChar(10), endTime)
-        .input('referee_id', sql.Int, refereeId)
-        .execute('dbo.sp_match_schedule');
-    return result.recordset[0];
-}
-
-export async function recordMatchResult({ adminUserId, matchId, result: matchResult = null, winnerTeamId }) {
-    const pool = requirePool(await getDbPool());
-    const res = await pool.request()
-        .input('admin_user_id', sql.Int, adminUserId)
-        .input('match_id', sql.Int, matchId)
-        .input('result', sql.NVarChar(100), matchResult)
-        .input('winner_team_id', sql.Int, winnerTeamId)
-        .execute('dbo.sp_match_record_result');
-    return res.recordset[0];
 }
 
 // ----------------------------------------------------------------------------

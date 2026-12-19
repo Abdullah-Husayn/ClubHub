@@ -23,7 +23,7 @@ BEGIN
         r.is_available,
         r.sport_id,
         s.name AS sport_name,
-        (SELECT COUNT(*) FROM dbo.[match] m WHERE m.referee_id = r.referee_id AND m.result IS NULL) AS scheduled_match_count
+        0 AS scheduled_match_count
     FROM dbo.[referee] r
     JOIN dbo.sport s ON s.sport_id = r.sport_id
     WHERE (@sport_id IS NULL OR r.sport_id = @sport_id)
@@ -127,7 +127,7 @@ BEGIN
         r.is_available,
         r.sport_id,
         s.name AS sport_name,
-        (SELECT COUNT(*) FROM dbo.[match] m WHERE m.referee_id = r.referee_id AND m.result IS NULL) AS scheduled_match_count
+        0 AS scheduled_match_count
     FROM dbo.[referee] r
     JOIN dbo.sport s ON s.sport_id = r.sport_id
     WHERE r.referee_id = @referee_id;

@@ -68,11 +68,6 @@ BEGIN
             WHERE court_id = @court_id AND session_date = @session_date AND status = 'scheduled'
               AND NOT (program_id = @program_id AND session_number = @session_number)
               AND start_time < @end AND end_time > @start) THROW 51006, 'COURT_SESSION_OVERLAP', 1;
-        IF OBJECT_ID('dbo.[match]', 'U') IS NOT NULL AND EXISTS (
-            SELECT 1 FROM dbo.[match] WITH (UPDLOCK, HOLDLOCK)
-            WHERE court_id = @court_id AND match_date = @session_date
-              AND result IS NULL AND start_time < @end AND end_time > @start
-        ) THROW 51007, 'COURT_MATCH_OVERLAP', 1;
 
         DECLARE @new_amount DECIMAL(10,2) = ROUND(@price_per_hour * @duration_hours, 2);
         DECLARE @delta DECIMAL(10,2) = @new_amount - ISNULL(@amount_paid, 0);

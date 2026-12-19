@@ -78,13 +78,6 @@ BEGIN
               AND start_time < @end_time AND end_time > @start_time_value)
             THROW 51006, 'COURT_SESSION_OVERLAP', 1;
 
-        IF OBJECT_ID('dbo.[match]', 'U') IS NOT NULL AND EXISTS (
-            SELECT 1 FROM dbo.[match] WITH (UPDLOCK, HOLDLOCK)
-            WHERE court_id = @court_id AND match_date = @session_date
-              AND result IS NULL
-              AND start_time < @end_time AND end_time > @start_time_value)
-            THROW 51007, 'COURT_MATCH_OVERLAP', 1;
-
         DECLARE @current_balance DECIMAL(10,2), @amount DECIMAL(10,2);
         SELECT @current_balance = wallet_balance
         FROM dbo.[user] WITH (UPDLOCK, HOLDLOCK)

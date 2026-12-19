@@ -438,24 +438,27 @@ export async function deleteMembershipPlan(planId) {
     return handleResponse(res);
 }
 
-// 7. Tournaments, Teams, Matches & Referees
+// 7. Tournaments, Teams, Bracket Matches & Referees
 export async function fetchTournamentsData() {
     const response = await fetch(`${API_BASE_URL}/admin/tournaments`, { headers: getAuthHeaders() });
     const data = await handleResponse(response);
-    return { tournaments: data.tournaments || [], teams: data.teams || [], matches: data.matches || [], referees: data.referees || [] };
+    return {
+        tournaments: data.tournaments || [],
+        teams: data.teams || [],
+        matches: data.matches || [],
+        referees: data.referees || [],
+        audit: data.audit || [],
+    };
 }
 
 export async function createTournament(payload) {
     const body = {
         name: payload.name?.trim(),
         sportId: Number(payload.sportId),
-        startDate: payload.startDate,
-        startTime: payload.startTime,
-        endDate: payload.endDate,
-        entryFee: Number(payload.entryFee),
+        entryFee: Number(payload.entryFee ?? 0),
         maxTeams: Number(payload.maxTeams),
         teamSize: Number(payload.teamSize),
-        prize: Number(payload.prize),
+        prize: Number(payload.prize ?? 0),
     };
     const res = await fetch(`${API_BASE_URL}/admin/tournaments`, { method: "POST", headers: getAuthHeaders(), body: JSON.stringify(body) });
     return handleResponse(res);
@@ -463,32 +466,44 @@ export async function createTournament(payload) {
 
 export async function updateTournament(tournamentId, payload) {
     const body = { ...payload };
-    if (Object.hasOwn(payload, "sportId")) body.sportId = Number(payload.sportId);
-    if (Object.hasOwn(payload, "entryFee")) body.entryFee = Number(payload.entryFee);
-    if (Object.hasOwn(payload, "maxTeams")) body.maxTeams = Number(payload.maxTeams);
-    if (Object.hasOwn(payload, "teamSize")) body.teamSize = Number(payload.teamSize);
-    if (Object.hasOwn(payload, "prize")) body.prize = Number(payload.prize);
+    if (Object.hasOwn(payload, "sportId") && payload.sportId !== "") body.sportId = Number(payload.sportId);
+    if (Object.hasOwn(payload, "entryFee") && payload.entryFee !== "") body.entryFee = Number(payload.entryFee);
+    if (Object.hasOwn(payload, "maxTeams") && payload.maxTeams !== "") body.maxTeams = Number(payload.maxTeams);
+    if (Object.hasOwn(payload, "teamSize") && payload.teamSize !== "") body.teamSize = Number(payload.teamSize);
+    if (Object.hasOwn(payload, "prize") && payload.prize !== "") body.prize = Number(payload.prize);
     const res = await fetch(`${API_BASE_URL}/admin/tournaments/${tournamentId}`, { method: "PUT", headers: getAuthHeaders(), body: JSON.stringify(body) });
     return handleResponse(res);
 }
 
+export async function publishTournament(tournamentId) {
+    const res = await fetch(`${API_BASE_URL}/admin/tournaments/${tournamentId}/publish`, { method: "POST", headers: getAuthHeaders() });
+    return handleResponse(res);
+}
+
+export async function cancelTournament(tournamentId) {
+    const res = await fetch(`${API_BASE_URL}/admin/tournaments/${tournamentId}/cancel`, { method: "POST", headers: getAuthHeaders() });
+    return handleResponse(res);
+}
+
 export async function deleteTournament(tournamentId) {
-    const res = await fetch(`${API_BASE_URL}/admin/tournaments/${tournamentId}`, { method: "DELETE", headers: getAuthHeaders() });
+    return cancelTournament(tournamentId);
+}
+
+export async function startTournamentMatch(matchId, refereeId, courtId) {
+    const res = await fetch(`${API_BASE_URL}/admin/tournaments/matches/${matchId}/start`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ refereeId: Number(refereeId), courtId: Number(courtId) }),
+    });
     return handleResponse(res);
 }
 
-export async function restoreTournament(tournamentId) {
-    const res = await fetch(`${API_BASE_URL}/admin/tournaments/${tournamentId}/restore`, { method: "PATCH", headers: getAuthHeaders() });
-    return handleResponse(res);
-}
-
-export async function createTournamentMatch(tournamentId, payload) {
-    const res = await fetch(`${API_BASE_URL}/admin/tournaments/${tournamentId}/matches`, { method: "POST", headers: getAuthHeaders(), body: JSON.stringify(payload) });
-    return handleResponse(res);
-}
-
-export async function recordMatchResult(matchId, { result, winnerTeamId }) {
-    const res = await fetch(`${API_BASE_URL}/admin/tournaments/matches/${matchId}/result`, { method: "PATCH", headers: getAuthHeaders(), body: JSON.stringify({ result, winnerTeamId }) });
+export async function recordMatchResult(matchId, payload) {
+    const res = await fetch(`${API_BASE_URL}/admin/tournaments/matches/${matchId}/result`, {
+        method: "PATCH",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(payload),
+    });
     return handleResponse(res);
 }
 
