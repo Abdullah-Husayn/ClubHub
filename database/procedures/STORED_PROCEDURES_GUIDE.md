@@ -2,7 +2,7 @@
 
 This reference explains what each stored procedure does, which database tables it uses, when it runs, and how it connects to the backend API. It follows the code currently present in this repository.
 
-> **Current implementation note:** Some reads and writes in the data access layer use SQL statements directly instead of stored procedures. The files `sp_team_create.sql` and `sp_tournament_register_team.sql` currently only remove retired procedures; they do not create them.
+> **Current implementation note:** Some reads and writes in the data access layer use SQL statements directly instead of stored procedures.
 
 ## 1. How the application reaches SQL Server
 
@@ -31,9 +31,9 @@ React page
 |---|---|
 | Register API prefixes | `backend/app.js` |
 | Configure SQL Server connection | `backend/src/config/db.js` |
-| Define tables and schema changes | `database/schema/` and `database/scripts/init_full_db.sql` |
+| Define tables | `database/schema/001_users_and_roles.sql` through `006_notifications.sql` |
 | Define stored procedures | SQL files in `database/procedures/` |
-| Deploy procedures and migrations | `database/scripts/setup_db.js`, `deploy_feature_db.js`, and specialized deploy scripts |
+| Deploy schema and procedures | `database/scripts/setup_db.js` |
 | Frontend pages and HTTP clients | `frontend/src/pages/` and `frontend/src/services/` |
 
 ## 2. Simple vs. complex procedures
@@ -79,7 +79,7 @@ These procedures use relationships between tables, validate a multi-step workflo
 
 **Tournaments, matches, teams, and referees:**
 
-`sp_admin_get_tournament_data`, `sp_admin_save_tournament`, `sp_admin_delete_tournament`, `sp_admin_create_tournament_match`, `sp_admin_record_match_result`, `sp_admin_create_referee`, `sp_tournament_list`, `sp_tournament_get`, `sp_tournament_create`, `sp_tournament_update_status`, `sp_match_schedule`, `sp_match_record_result`, `sp_team_join`, `sp_team_leave`, `sp_team_remove_member`, `sp_team_join_requests`, `sp_team_join_request_decide`, `sp_member_get_team_dashboard`, `sp_team_list_for_member`, `sp_team_list_all`, `sp_team_get`, `sp_member_create_tournament_team`, `sp_member_request_tournament_team_join`, `sp_referee_list`, `sp_referee_create`, `sp_referee_update`.
+`sp_admin_get_tournament_data`, `sp_admin_save_tournament`, `sp_admin_delete_tournament`, `sp_admin_create_tournament_match`, `sp_admin_record_match_result`, `sp_admin_create_referee`, `sp_tournament_list`, `sp_tournament_get`, `sp_tournament_create`, `sp_tournament_update_status`, `sp_match_schedule`, `sp_match_record_result`, `sp_team_join`, `sp_team_leave`, `sp_team_remove_member`, `sp_team_join_requests`, `sp_team_join_request_decide`, `sp_team_list_for_member`, `sp_team_list_all`, `sp_team_get`, `sp_member_create_tournament_team`, `sp_member_request_tournament_team_join`, `sp_referee_list`, `sp_referee_create`, `sp_referee_update`.
 
 ### Examples for an oral presentation
 
@@ -593,13 +593,6 @@ Retired names in the cleanup section are not included in the count because their
 
 ## 10. Teams and join requests
 
-### `sp_team_create` — retired
-
-- **Definition:** `sp_team_create.sql`.
-- **Current behavior:** Does not create a team. The file runs `DROP PROCEDURE IF EXISTS dbo.sp_team_create` because teams are now created for a selected tournament.
-- **Usage:** Database cleanup for older installations only; there is no current backend API call.
-- **Current replacement:** `sp_member_create_tournament_team`.
-
 ### `sp_team_join`
 
 - **Definition:** `sp_team_join.sql`.
@@ -643,18 +636,8 @@ Retired names in the cleanup section are not included in the count because their
 - **Purpose:** Approves or rejects a join request. It verifies the leader, request state, and capacity; approval adds membership and sends notifications.
 - **Tables:** `team_join_request`, `team`, `team_member`, `tournament`, `user`, `notification`, `user_notification`.
 - **When it runs:** A team leader reviews a request.
-- **Code paths:** `tournamentController.decideTeamJoinRequest` → `tournamentDao.decideTeamJoinRequest` → procedure; the member team controller also calls it.
-- **APIs:** `PATCH /api/teams/:teamId/join-requests/:requestId` and the unmounted member team route described below.
-
-### `sp_member_get_team_dashboard`
-
-- **Definition:** `sp_team_lifecycle.sql`.
-- **Purpose:** Loads the member team dashboard, including available and current teams, join requests, and tournaments, using multiple result sets.
-- **Tables:** `member`, `team`, `team_member`, `team_join_request`, `tournament`, `sport`, `user`.
-- **When it runs:** When the member team dashboard is requested.
-- **Code path:** `backend/src/modules/teams/teamController.js` → `backend/src/data/teamDao.js` → procedure.
-- **API mounting status:** Its route is defined in `backend/src/modules/teams/teamRoutes.js`, but `backend/app.js` mounts the other `teamRoutes` router from the tournaments module, not `memberTeamRoutes`. Therefore this dashboard procedure is not reachable through HTTP in the current server setup.
-- **Deployment:** It is still created by `sp_team_lifecycle.sql`.
+- **Code paths:** `tournamentController.decideTeamJoinRequest` → `tournamentDao.decideTeamJoinRequest` → procedure.
+- **APIs:** `PATCH /api/teams/:teamId/join-requests/:requestId`.
 
 ### `sp_team_list_for_member`
 
@@ -700,12 +683,6 @@ Retired names in the cleanup section are not included in the count because their
 - **When it runs:** A member requests to join a team in a tournament.
 - **Code path:** `tournamentController.requestJoinTournamentTeam` → `tournamentDao.requestJoinTournamentTeam` → procedure.
 - **API:** `POST /api/teams/tournaments/:tournamentId/teams/:teamId/join`.
-
-### `sp_tournament_register_team` — retired
-
-- **Definition:** `sp_tournament_register_team.sql`.
-- **Current behavior:** Does not register a team; the file drops the old procedure. Registration and entry fee charging are now part of `sp_member_create_tournament_team`.
-- **Usage:** Migration cleanup for old databases only; there is no current backend call.
 
 ## 11. Referees
 
@@ -756,26 +733,7 @@ Retired names in the cleanup section are not included in the count because their
 - **API:** `PATCH /api/admin/referees/:refereeId/availability`.
 - **Note:** The general referee update route can also change availability through `sp_referee_update`.
 
-## 12. Retired procedure names and cleanup scripts
-
-The following names appear only in `DROP PROCEDURE IF EXISTS` statements. They are not active procedures in the current version; the drop statements clean up databases where older versions were deployed:
-
-- `sp_team_create`
-- `sp_tournament_register_team`
-- `sp_admin_register_tournament_team`
-- `sp_admin_remove_tournament_team`
-- `sp_admin_create_team`
-- `sp_member_create_team`
-- `sp_member_leave_team`
-- `sp_admin_get_pending_teams`
-- `sp_admin_decide_team`
-- `sp_member_request_team_join`
-- `sp_member_decide_team_join`
-- `sp_member_register_team_tournament`
-
-Several SQL files contain multiple procedures. For example, `sp_team_join.sql` defines join, leave, and remove-member operations. A filename does not always correspond to exactly one procedure. Maintenance synchronization procedures are called internally and do not necessarily have a standalone endpoint.
-
-## 13. Database operations that currently use direct SQL
+## 12. Database operations that currently use direct SQL
 
 Not every database operation in this project uses a stored procedure. Examples from the current implementation:
 
@@ -791,8 +749,6 @@ Not every database operation in this project uses a stored procedure. Examples f
 
 ## 15. Deployment paths
 
-- Root command `npm run setup-db` runs `database/scripts/setup_db.js`, applies `init_full_db.sql`, then applies migrations and procedures listed by that script.
-- `npm run deploy-features` runs `database/scripts/deploy_feature_db.js` to deploy a focused set of feature changes.
-- Specialized admin, maintenance, and tournament deployment commands are defined in `backend/package.json`, including `deploy-admin-db`, `deploy-maintenance-db`, and `deploy-tournament-db`.
-- After adding or changing a procedure, verify that the appropriate deployment script reads its SQL file. A file existing under `database/procedures/` does not by itself guarantee deployment to an existing database.
-- Review migrations before deploying them to a database with important data.
+- Root command `npm run setup-db` runs `database/scripts/setup_db.js`. It creates the configured database if needed, applies the six base schema files in dependency order, then deploys every `sp_*.sql` procedure file.
+- Demo data is separate: run `npm run seed-db` after schema setup. The seed command is opt-in and does not clear existing rows.
+- After adding or changing a procedure, keep its file named `sp_*.sql` under `database/procedures/`; the setup runner discovers it automatically.

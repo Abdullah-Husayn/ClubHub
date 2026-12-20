@@ -7,10 +7,6 @@
 -- Tables Touched: [user], [coach], [admin], [member]
 -- Caller: Auth Module (POST /api/auth/login)
 -- ============================================================================
--- revison done 
-USE clubhub;
-GO
-
 CREATE OR ALTER PROCEDURE dbo.sp_get_user_for_login
     @identifier VARCHAR(100)
 AS

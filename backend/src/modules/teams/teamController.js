@@ -24,10 +24,6 @@ const errorMessage = (error) => {
 const sendError = (res, error) => { const issue = errorMessage(error); return res.status(issue.status).json(issue); };
 const badInput = (res, message) => res.status(400).json({ code: 'VALIDATION_ERROR', message });
 
-export async function getMemberTeamDashboard(req, res) {
-    try { return res.json(await dao.getTeamDashboard(req.user.userId)); }
-    catch (error) { return sendError(res, error); }
-}
 export async function requestTeamJoin(req, res) {
     if (!idIsValid(req.params.teamId)) return badInput(res, 'Choose a valid team.');
     try {

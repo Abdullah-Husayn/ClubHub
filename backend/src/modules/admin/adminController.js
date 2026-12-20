@@ -117,7 +117,7 @@ export async function createAdmin(req, res) {
             return res.status(403).json({ code: 'UNAUTHORIZED_ADMIN', message: 'Only administrators can create admin accounts.' });
         }
         if (error.code === 'ADMIN_DB_PROCEDURE_MISSING') {
-            return res.status(503).json({ code: error.code, message: 'Admin account creation is not installed in the database. Run npm run deploy-admin-db from the backend folder, then retry.' });
+            return res.status(503).json({ code: error.code, message: 'Admin account creation is not installed in the database. Run npm run setup-db from the project root, then retry.' });
         }
         if (error.code === 'ADMIN_DB_SETUP_REQUIRED') return res.status(503).json({ code: error.code, message: 'The admin database schema is outdated. Run the database setup, then retry.' });
         if (error.code === 'INVALID_SALARY') return res.status(400).json({ code: error.code, message: 'Salary must be no greater than EGP 99,999,999.99.' });
@@ -133,7 +133,7 @@ export async function getAdminTeam(req, res) {
         console.error('Admin team list failed:', error.message);
         if (Number(error.number) === 51020) return res.status(403).json({ code: 'UNAUTHORIZED_ADMIN', message: 'Administrator privileges required to view the admin team.' });
         if (error.code === 'DB_UNAVAILABLE') return res.status(503).json({ code: error.code, message: 'The database is temporarily unavailable.' });
-        if ([207, 208, 2812].includes(error.number)) return res.status(503).json({ code: 'ADMIN_DB_UPDATE_REQUIRED', message: 'The admin list database procedure is not installed. Run the admin database deployment command, then refresh.' });
+        if ([207, 208, 2812].includes(error.number)) return res.status(503).json({ code: 'ADMIN_DB_UPDATE_REQUIRED', message: 'The admin list database procedure is not installed. Run npm run setup-db from the project root, then refresh.' });
         return res.status(503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not load the admin team.' });
     }
 }
@@ -158,7 +158,7 @@ export async function deleteAdmin(req, res) {
             return res.status(404).json({ code: 'NOT_FOUND', message: 'Administrator not found.' });
         }
         if (error.code === 'ADMIN_DB_PROCEDURE_MISSING') {
-            return res.status(503).json({ code: error.code, message: 'Admin deletion is not installed in the database. Run npm run deploy-admin-db from the backend folder, then retry.' });
+            return res.status(503).json({ code: error.code, message: 'Admin deletion is not installed in the database. Run npm run setup-db from the project root, then retry.' });
         }
         return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not remove administrator.' });
     }
@@ -172,7 +172,7 @@ export async function getAdminReports(req, res) {
         console.error('Admin reports failed:', error.message);
         if (Number(error.number) === 51020) return res.status(403).json({ code: 'UNAUTHORIZED_ADMIN', message: 'Administrator privileges required.' });
         if (error.code === 'DB_UNAVAILABLE') return res.status(503).json({ code: error.code, message: 'The database is temporarily unavailable.' });
-        if ([207, 208, 2812].includes(error.number)) return res.status(503).json({ code: 'ADMIN_DB_UPDATE_REQUIRED', message: 'The reports database procedure is not installed. Run npm run deploy-admin-db from the backend folder, then retry.' });
+        if ([207, 208, 2812].includes(error.number)) return res.status(503).json({ code: 'ADMIN_DB_UPDATE_REQUIRED', message: 'The reports database procedure is not installed. Run npm run setup-db from the project root, then retry.' });
         return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not load club reports.' });
     }
 }

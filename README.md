@@ -89,8 +89,8 @@ ClubHub/
 │   └── tests/                 # API and database-backed checks
 ├── database/
 │   ├── procedures/            # SQL Server stored procedures
-│   ├── schema/                # Numbered schema changes and migrations
-│   ├── scripts/               # Database setup and deployment scripts
+│   ├── schema/                # Six clean database creation files
+│   ├── scripts/               # Unified database setup and seed runners
 │   └── seed/                  # Idempotent submission demo data
 ├── frontend/
 │   └── src/
@@ -169,18 +169,9 @@ npm run dev --workspace backend
 
 ## Database setup and deployment
 
-- `npm run setup-db` runs `database/scripts/setup_db.js`. It applies the full database initialization script and then deploys migrations and procedures. Use it when setting up a database, and review the script before running it against a database with important data.
+- `npm run setup-db` creates the configured database if needed, applies the six base schema files, and deploys all stored procedure files. It is the single schema setup command for a fresh database; it does not erase or migrate an existing one.
 - `npm run seed-db` loads the clean, repeatable demo dataset from `database/seed/001_submission_demo_data.sql` after schema setup. It creates demo catalog records and login accounts; it does not reset or delete existing database data.
-- `npm run deploy-features` runs the focused feature deployment in `database/scripts/deploy_feature_db.js`, including current booking, court, membership, training, tournament, team, referee, and wallet schema/procedure updates.
-- Backend-specific deployment commands are available from the backend workspace, for example:
-
-  ```bash
-  npm run deploy-maintenance-db --workspace backend
-  npm run deploy-tournament-db --workspace backend
-  npm run deploy-admin-db --workspace backend
-  ```
-
-Schema changes live in numbered files under `database/schema/`. Procedures are maintained under `database/procedures/`; update the relevant deployment script when adding a migration or procedure that must be deployed by the standard setup flow.
+Schema creation lives in `database/schema/001` through `006`. Procedures are maintained under `database/procedures/`; `setup-db` discovers and deploys every `sp_*.sql` file.
 
 Schema setup and demo data are separate commands: run `npm run setup-db` first, then `npm run seed-db`. Coach dashboard examples can be added separately with `npm run seed:coach-dashboard --workspace backend`.
 
@@ -222,7 +213,6 @@ The procedures below are the active database routines used by backend data-acces
 
 ### Teams, tournaments, matches, and referees
 
-- `sp_member_get_team_dashboard`: load a member's team dashboard.
 - `sp_team_join`, `sp_team_leave`, `sp_team_remove_member`: manage team membership.
 - `sp_team_join_requests`, `sp_team_join_request_decide`: manage team join requests.
 - `sp_team_list_for_member`, `sp_team_list_all`, `sp_team_get`: list teams and read team details.
@@ -279,7 +269,6 @@ npm run lint --workspace frontend
 # Apply database setup or feature updates
 npm run setup-db
 npm run seed-db
-npm run deploy-features
 
 # Run the backend's configured booking test
 npm test --workspace backend

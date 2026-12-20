@@ -67,16 +67,4 @@ Admin tournament routes require an `admin` bearer token and persist through `tou
 | GET | `/api/admin/teams/pending` | List team creation requests for review |
 | PATCH | `/api/admin/teams/:teamId/decision` | Approve or reject a team |
 
-Member team routes require a `member` bearer token and use `teamDao` plus `database/procedures/sp_team_lifecycle.sql`.
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/api/teams` | Load team directory, member teams, join requests, and upcoming tournaments |
-| POST | `/api/teams/:teamId/join` | Request to join a tournament-owned team |
-| DELETE | `/api/teams/:teamId/members/me` | Leave a team; a leader cannot delete a team already used in a match |
-| POST | `/api/teams/join-requests/:requestId/decision` | Team head approves or declines a join request |
-| POST | `/api/teams/tournaments/:tournamentId/teams` | Create a tournament-owned team and pay the entry fee |
-
-To migrate tournament registrations into `team.tournament_id` and deploy the team and tournament procedures, run `npm run deploy-tournament-db` from `backend/` after checking `backend/.env` points at the intended database. The migration stops if teams are unassigned or registered to multiple tournaments so those rows can be reviewed first.
-
-To deploy maintenance procedures, including active deadline and early return actions, run `npm run deploy-maintenance-db` from `backend/`.
+To create the configured database schema and install its stored procedures, run `npm run setup-db` from the project root. Demo data is added separately with `npm run seed-db`.

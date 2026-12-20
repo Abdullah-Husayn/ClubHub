@@ -6,16 +6,6 @@ async function dbRequest() {
     return pool.request();
 }
 
-export async function getTeamDashboard(memberId) {
-    const result = await (await dbRequest()).input('member_id', sql.Int, memberId).execute('dbo.sp_member_get_team_dashboard');
-    const [availableTeams = [], myTeams = [], incomingRequests = [], outgoingRequests = [], rawTournaments = []] = result.recordsets;
-    const tournaments = rawTournaments.map(({ registered_team_ids_csv, ...row }) => ({
-        ...row,
-        registered_team_ids: registered_team_ids_csv ? registered_team_ids_csv.split(',').map(Number) : [],
-    }));
-    return { availableTeams, myTeams, incomingRequests, outgoingRequests, tournaments };
-}
-
 export async function requestJoin({ memberId, teamId }) {
     const result = await (await dbRequest()).input('member_id', sql.Int, memberId).input('team_id', sql.Int, teamId)
         .execute('dbo.sp_team_join');

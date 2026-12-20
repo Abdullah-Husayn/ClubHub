@@ -10,13 +10,12 @@ IF OBJECT_ID('dbo.[team]', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.[team] (
         team_id INT IDENTITY(1,1) PRIMARY KEY,
-        tournament_id INT NULL,
+        tournament_id INT NULL, -- NULL after elimination; assigned when entering a tournament
         name NVARCHAR(100) NOT NULL,
         head_member_id INT NOT NULL,
         amount_paid DECIMAL(10,2) NOT NULL DEFAULT 0.00 CONSTRAINT CK_Team_AmountPaid CHECK (amount_paid >= 0),
         created_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
         registered_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
-        CONSTRAINT UQ_Team_Tournament_Name UNIQUE (tournament_id, name),
         CONSTRAINT FK_Team_HeadMember FOREIGN KEY (head_member_id) REFERENCES dbo.[member](user_id)
     );
 END
@@ -53,7 +52,10 @@ BEGIN
         entry_fee DECIMAL(10,2) NOT NULL DEFAULT 0.00 CHECK (entry_fee >= 0),
         max_teams INT NOT NULL CHECK (max_teams >= 2),
         prize DECIMAL(10,2) NOT NULL DEFAULT 0.00 CHECK (prize >= 0),
+        team_size INT NOT NULL DEFAULT 5 CHECK (team_size BETWEEN 2 AND 50),
         winner_team_id INT NULL,
+        winner_team_name_snapshot NVARCHAR(100) NULL,
+        prize_awarded BIT NOT NULL DEFAULT 0,
         status VARCHAR(20) NOT NULL DEFAULT 'upcoming'
             CHECK (status IN ('upcoming', 'in_progress', 'completed', 'cancelled')),
         CONSTRAINT FK_Tournament_Sport FOREIGN KEY (sport_id) 
@@ -63,6 +65,39 @@ BEGIN
         CONSTRAINT CK_Tournament_Dates CHECK (end_date >= start_date)
     );
 END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Team_Tournament_Name' AND object_id = OBJECT_ID('dbo.team'))
+    CREATE UNIQUE NONCLUSTERED INDEX UX_Team_Tournament_Name
+        ON dbo.[team](tournament_id, name);
+GO
+
+-- Teams reference tournaments, while tournaments can reference a winning team.
+IF OBJECT_ID('dbo.team_join_request', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.team_join_request (
+        team_join_request_id INT IDENTITY(1,1) PRIMARY KEY,
+        team_id INT NOT NULL,
+        member_id INT NOT NULL,
+        status VARCHAR(16) NOT NULL DEFAULT 'pending'
+            CHECK (status IN ('pending', 'approved', 'rejected')),
+        created_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
+        decided_at DATETIME2(0) NULL,
+        reviewed_by_member_id INT NULL,
+        CONSTRAINT FK_TeamJoinRequest_Team FOREIGN KEY (team_id)
+            REFERENCES dbo.[team](team_id) ON DELETE CASCADE,
+        CONSTRAINT FK_TeamJoinRequest_Member FOREIGN KEY (member_id)
+            REFERENCES dbo.[member](user_id) ON DELETE CASCADE,
+        CONSTRAINT FK_TeamJoinRequest_Reviewer FOREIGN KEY (reviewed_by_member_id)
+            REFERENCES dbo.[member](user_id)
+    );
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_TeamJoinRequest_Pending' AND object_id = OBJECT_ID('dbo.team_join_request'))
+    CREATE UNIQUE INDEX UX_TeamJoinRequest_Pending
+        ON dbo.team_join_request(team_id, member_id)
+        WHERE status = 'pending';
 GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name = 'FK_Team_Tournament')
@@ -108,6 +143,8 @@ BEGIN
             REFERENCES dbo.[team](team_id),
         CONSTRAINT FK_Match_Winner FOREIGN KEY (winner_team_id) 
             REFERENCES dbo.[team](team_id),
+        CONSTRAINT CK_Match_DifferentTeams CHECK (team1_id <> team2_id),
+        CONSTRAINT CK_Match_Times CHECK (end_time > start_time),
         CONSTRAINT CK_Match_ResultOutcome CHECK (
             (result IS NULL AND winner_team_id IS NULL AND status<>'completed')
             OR (NULLIF(LTRIM(RTRIM(result)), N'') IS NOT NULL AND winner_team_id IS NOT NULL)

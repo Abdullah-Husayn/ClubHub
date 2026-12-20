@@ -62,13 +62,21 @@ BEGIN
         final_price DECIMAL(10,2) NOT NULL CHECK (final_price >= 0), -- Derived: base - discount
         status VARCHAR(20) NOT NULL DEFAULT 'confirmed'
             CHECK (status IN ('confirmed', 'cancelled', 'completed')),
+        CONSTRAINT CK_Booking_Times CHECK (end_time > start_time),
         booked_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
-        CONSTRAINT FK_Booking_Member FOREIGN KEY (member_id) 
-            REFERENCES dbo.[member](user_id),
+        CONSTRAINT FK_Booking_Member FOREIGN KEY (member_id)
+            REFERENCES dbo.[user](user_id),
         CONSTRAINT FK_Booking_Court FOREIGN KEY (court_id) 
             REFERENCES dbo.[court](court_id)
     );
 END
+GO
+
+-- A member cannot confirm two bookings for the same court and start time.
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UQ_Booking_Court_Slot_Confirmed' AND object_id = OBJECT_ID('dbo.booking'))
+    CREATE UNIQUE NONCLUSTERED INDEX UQ_Booking_Court_Slot_Confirmed
+        ON dbo.[booking] (court_id, play_date, start_time)
+        WHERE status = 'confirmed';
 GO
 
 -- A cancellation row exists only for a booking that has been cancelled.
@@ -79,6 +87,25 @@ BEGIN
         cancelled_at DATETIME2(0) NOT NULL,
         CONSTRAINT FK_BookingCancellation_Booking FOREIGN KEY (booking_id)
             REFERENCES dbo.[booking](booking_id) ON DELETE CASCADE
+    );
+END
+GO
+
+-- Wallet activity is stored as a ledger; current balances remain on dbo.[user].
+IF OBJECT_ID('dbo.wallet_transaction', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.wallet_transaction (
+        transaction_id INT IDENTITY(1,1) PRIMARY KEY,
+        user_id INT NOT NULL,
+        amount DECIMAL(10,2) NOT NULL CHECK (amount > 0),
+        type VARCHAR(30) NOT NULL CHECK (type IN (
+            'earning', 'withdrawal', 'topup', 'booking_fee', 'booking_refund',
+            'membership_fee', 'tournament_fee'
+        )),
+        description NVARCHAR(255) NULL,
+        created_at DATETIME2(0) NOT NULL DEFAULT SYSUTCDATETIME(),
+        CONSTRAINT FK_WalletTx_User FOREIGN KEY (user_id)
+            REFERENCES dbo.[user](user_id) ON DELETE CASCADE
     );
 END
 GO

@@ -37,7 +37,7 @@ router.get('/reports', getAdminReports);
 router.get('/notifications', getAdminNotifications);
 router.patch('/notifications/read', markAdminNotificationsRead);
 
-// Admin single-elimination tournament workspace
+// Admin single-elimination tournament workspace. Procedures are deployed by `npm run setup-db`.
 router.get('/tournaments', getTournamentWorkspace);
 router.post('/tournaments', saveTournament);
 router.put('/tournaments/:tournamentId', saveTournament);

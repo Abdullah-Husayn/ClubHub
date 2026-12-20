@@ -6,15 +6,7 @@
 -- Course: Introduction to Database Systems - Cairo University
 -- ============================================================================
 
--- Switch to the ClubHub database if it exists
-IF NOT EXISTS (SELECT * FROM sys.databases WHERE name = 'clubhub')
-BEGIN
-    CREATE DATABASE clubhub;
-END
-GO
-
-USE clubhub;
-GO
+-- Run this schema against the database selected by the setup script.
 
 -- ============================================================================
 -- 1. Table: [sport]

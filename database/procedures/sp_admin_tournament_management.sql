@@ -294,10 +294,10 @@ BEGIN SET NOCOUNT ON;
   IF @winner_team_id IS NOT NULL AND @winner_team_id NOT IN (@team1_id,@team2_id)
     THROW 51325,'INVALID_MATCH_WINNER',1;
 
-  -- Validate ordinary two-number scores (for example 2-1 or 2–2). A tied
+  -- Validate ordinary two-number scores (for example 2-1 or 2â€“2). A tied
   -- score still requires the administrator to select one of the two winners.
-  SET @score_text=REPLACE(REPLACE(REPLACE(@clean_result,N' ',N''),N'-',N'|'),N'–',N'|');
-  SET @score_text=REPLACE(@score_text,N'—',N'|');
+  SET @score_text=REPLACE(REPLACE(REPLACE(@clean_result,N' ',N''),N'-',N'|'),N'â€“',N'|');
+  SET @score_text=REPLACE(@score_text,N'â€”',N'|');
   SET @separator_pos=CHARINDEX(N'|',@score_text);
   IF @separator_pos>1 AND @separator_pos<LEN(@score_text)
   BEGIN
@@ -386,10 +386,4 @@ CREATE OR ALTER PROCEDURE dbo.sp_admin_set_referee_availability @referee_id int,
 BEGIN SET NOCOUNT ON; UPDATE dbo.referee SET is_available=@is_available WHERE referee_id=@referee_id;
   IF @@ROWCOUNT=0 THROW 51010,'Referee not found.',1; SELECT * FROM dbo.referee WHERE referee_id=@referee_id;
 END;
-GO
-
--- Team creation and tournament entry are member operations in the new lifecycle.
-DROP PROCEDURE IF EXISTS dbo.sp_admin_register_tournament_team;
-DROP PROCEDURE IF EXISTS dbo.sp_admin_remove_tournament_team;
-DROP PROCEDURE IF EXISTS dbo.sp_admin_create_team;
 GO

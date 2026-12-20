@@ -15,9 +15,6 @@
 -- Caller: Auth Module (POST /api/auth/register with role='coach')
 -- ============================================================================
 
-USE clubhub;
-GO
-
 CREATE OR ALTER PROCEDURE dbo.sp_register_coach
     @user_name      VARCHAR(50),
     @password_hash  VARCHAR(255),

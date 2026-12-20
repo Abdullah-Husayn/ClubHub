@@ -9,9 +9,6 @@
 -- Caller: Admin Module (POST /api/admin/accept-coach)
 -- ============================================================================
 
-USE clubhub;
-GO
-
 CREATE OR ALTER PROCEDURE dbo.sp_accept_coach
     @coach_user_id INT,
     @admin_user_id INT
