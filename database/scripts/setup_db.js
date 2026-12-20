@@ -157,6 +157,9 @@ async function setupDatabase() {
             console.log(`Deployed procedures: ${procedureFile}`);
         }
 
+        await pool.request().execute('dbo.sp_sync_training_program_status');
+        console.log('Synchronized training program statuses.');
+
         const retiredProcedures = [
             'sp_team_create', 'sp_tournament_register_team',
             'sp_admin_register_tournament_team', 'sp_admin_remove_tournament_team',

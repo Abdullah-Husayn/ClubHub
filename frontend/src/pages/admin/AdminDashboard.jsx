@@ -28,7 +28,7 @@ import {
     createCourt,
     updateCourt,
     updateCourtStatus,
-    deleteOrCloseCourt,
+    deleteCourt,
     scheduleMaintenance,
     fetchAdminMaintenance,
     getCachedAdminMaintenance,
@@ -871,11 +871,11 @@ function CourtsSection({ courts, sports, onReloadCourts, showFeedback, lang }) {
                                             {t(lang, "Edit", "تعديل")}
                                         </button>
                                         <button type="button" className="adm-btn adm-btn--ghost adm-btn--sm" onClick={async () => {
-                                            const accepted = await confirm({ title: t(lang, "Remove court?", "إزالة الملعب؟"), message: t(lang, `Remove ${court.name} from bookings?`, `إزالة ${court.name} من الحجوزات؟`), confirmLabel: t(lang, "Remove", "إزالة"), cancelLabel: t(lang, "Cancel", "إلغاء"), danger: true });
+                                            const accepted = await confirm({ title: t(lang, "Delete court?", "حذف الملعب؟"), message: t(lang, `Permanently delete ${court.name}? Courts with booking, match, training, or maintenance history cannot be deleted.`, `حذف ${court.name} نهائيًا؟ لا يمكن حذف ملعب له حجوزات أو مباريات أو تدريبات أو سجلات صيانة.`), confirmLabel: t(lang, "Delete", "حذف"), cancelLabel: t(lang, "Cancel", "إلغاء"), danger: true });
                                             if (!accepted) return;
-                                            try { await deleteOrCloseCourt(court.court_id); await onReloadCourts(); showFeedback("success", t(lang, "Court removed from active booking.", "تمت إزالة الملعب من الحجوزات.")); }
-                                            catch (err) { showFeedback("error", err.message || t(lang, "Could not remove court.", "تعذر إزالة الملعب.")); }
-                                        }}>{t(lang, "Remove", "إزالة")}</button>
+                                            try { await deleteCourt(court.court_id); await onReloadCourts(); showFeedback("success", t(lang, "Court deleted.", "تم حذف الملعب.")); }
+                                            catch (err) { showFeedback("error", err.message || t(lang, "Could not delete court.", "تعذر حذف الملعب.")); }
+                                        }}>{t(lang, "Delete", "حذف")}</button>
                                     </div>
                                 </div>
                             </article>

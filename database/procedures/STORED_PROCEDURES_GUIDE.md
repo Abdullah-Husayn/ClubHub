@@ -52,7 +52,6 @@ This is a practical classification for explaining the project. If the course def
 | `sp_admin_wallet_history` | `wallet_transaction` | Reads one administrator's transaction history from one table. |
 | `sp_admin_wallet_users` | `user` | Searches wallet owners in one table. |
 | `sp_admin_restore_tournament` | `tournament` | Restores the status of one tournament in one table. |
-| `sp_admin_set_referee_availability` | `referee` | Updates one availability field in one table. |
 | `sp_create_sport` | `sport` | Adds one sport record. |
 | `sp_get_user_password_hash` | `user` | Reads one user's password hash for backend verification. |
 | `sp_set_user_password` | `user` | Updates one user's stored password hash. |
@@ -575,7 +574,7 @@ Retired names in the cleanup section are not included in the count because their
 ### `sp_match_schedule`
 
 - **Definition:** `sp_tournament_matches_and_admin.sql`.
-- **Purpose:** Schedules a match and checks that the teams belong to the tournament, the court is suitable and available, there are no time conflicts, and the referee is available and qualified for the sport.
+- **Purpose:** Simulates an immediate match and checks the teams, court availability, and referee sport specialization. Referees do not have an availability field.
 - **Tables:** `match`, `tournament`, `team`, `court`, `court_maintenance`, `booking`, `training_session`, `referee`, `admin`.
 - **When it runs:** A tournament match is scheduled through the general tournament route.
 - **Code path:** `tournamentController.scheduleMatch` → `tournamentDao.scheduleMatch` → procedure.
@@ -689,7 +688,7 @@ Retired names in the cleanup section are not included in the count because their
 ### `sp_referee_list`
 
 - **Definition:** `sp_referee_ops.sql`.
-- **Purpose:** Lists referees with sport specialization and availability, with optional filters for sport and availability.
+- **Purpose:** Lists referees with their sport specialization, optionally filtered by sport.
 - **Tables:** `referee`, `sport`, and `match` where match conflicts or status are considered by the procedure.
 - **When it runs:** Referees are browsed or selected for a match.
 - **Code path:** `refereeController.list` → `tournamentDao.listReferees` → procedure.
@@ -707,7 +706,7 @@ Retired names in the cleanup section are not included in the count because their
 ### `sp_referee_update`
 
 - **Definition:** `sp_referee_ops.sql`.
-- **Purpose:** Updates referee details, sport, or availability while considering match relationships.
+- **Purpose:** Updates referee details, sport specialization, or salary.
 - **Tables:** `referee`, `admin`, `sport`, `match`.
 - **When it runs:** An administrator edits a referee through the referee API.
 - **Code path:** `refereeController.update` → `tournamentDao.updateReferee` → procedure.
@@ -722,16 +721,6 @@ Retired names in the cleanup section are not included in the count because their
 - **Code path:** `adminTournamentController.addAdminReferee` → `tournamentDao.createAdminReferee` → procedure.
 - **API:** `POST /api/admin/referees`.
 - **Note:** The general admin-only referee API uses the separate `sp_referee_create` procedure at `/api/referees`.
-
-### `sp_admin_set_referee_availability`
-
-- **Definition:** `sp_admin_tournament_management.sql`.
-- **Purpose:** Changes a referee's availability flag in the tournament workspace flow.
-- **Tables:** `referee`.
-- **When it runs:** An administrator toggles referee availability in the admin dashboard.
-- **Code path:** `adminTournamentController.updateAdminRefereeAvailability` → `tournamentDao.setAdminRefereeAvailability` → procedure.
-- **API:** `PATCH /api/admin/referees/:refereeId/availability`.
-- **Note:** The general referee update route can also change availability through `sp_referee_update`.
 
 ## 12. Database operations that currently use direct SQL
 

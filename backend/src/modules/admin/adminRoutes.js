@@ -9,7 +9,6 @@ import {
     getTournamentWorkspace,
     saveTournament,
     simulateMatch,
-    updateAdminRefereeAvailability,
 } from './adminTournamentController.js';
 
 const router = express.Router();
@@ -49,6 +48,5 @@ router.post('/tournaments/matches/:matchId/simulate', simulateMatch);
 router.post('/referees', addAdminReferee);
 router.put('/referees/:refereeId', updateReferee);
 router.delete('/referees/:refereeId', deleteReferee);
-router.patch('/referees/:refereeId/availability', updateAdminRefereeAvailability);
 
 export default router;

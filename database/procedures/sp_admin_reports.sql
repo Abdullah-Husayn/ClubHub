@@ -15,6 +15,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_admin_reports
 AS
 BEGIN
     SET NOCOUNT ON;
+    EXEC dbo.sp_sync_training_program_status;
 
     IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @admin_id)
         THROW 51020, 'Administrator privileges required.', 1;

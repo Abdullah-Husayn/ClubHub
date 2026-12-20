@@ -302,15 +302,11 @@ export async function updateCourtStatus(courtId, status) {
     return handleResponse(res);
 }
 
-export async function deleteOrCloseCourt(courtId) {
+export async function deleteCourt(courtId) {
     const res = await fetch(`${API_BASE_URL}/courts/${courtId}`, {
         method: "DELETE",
         headers: getAuthHeaders(),
     });
-    if (res.status === 404 || res.status === 405) {
-        const closed = await updateCourtStatus(courtId, "closed");
-        return { ...closed, closedInstead: true };
-    }
     return handleResponse(res);
 }
 
@@ -522,10 +518,5 @@ export async function updateReferee(refereeId, payload) {
 
 export async function deleteReferee(refereeId) {
     const res = await fetch(`${API_BASE_URL}/admin/referees/${refereeId}`, { method: "DELETE", headers: getAuthHeaders() });
-    return handleResponse(res);
-}
-
-export async function toggleRefereeAvailability(refereeId, isAvailable) {
-    const res = await fetch(`${API_BASE_URL}/admin/referees/${refereeId}/availability`, { method: "PATCH", headers: getAuthHeaders(), body: JSON.stringify({ isAvailable }) });
     return handleResponse(res);
 }

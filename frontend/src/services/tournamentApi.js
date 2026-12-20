@@ -184,10 +184,9 @@ export async function simulateMatch(matchId, payload) {
 // REFEREES
 // ---------------------------------------------------------------------------
 
-export async function fetchReferees({ sportId = "", availableOnly = false } = {}) {
+export async function fetchReferees({ sportId = "" } = {}) {
     const params = new URLSearchParams();
     if (sportId) params.set("sportId", String(sportId));
-    if (availableOnly) params.set("availableOnly", "true");
     const query = params.toString() ? `?${params.toString()}` : "";
     const res = await fetch(`${API_BASE_URL}/referees${query}`, {
         headers: getAuthHeaders(),

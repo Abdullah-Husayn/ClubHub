@@ -131,7 +131,7 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
     const compatibleReferees = useMemo(() => {
         if (!selectedTournament) return [];
         return workspace.referees.filter(
-            (r) => Number(r.sport_id) === Number(selectedTournament.sport_id) && r.is_available
+            (r) => Number(r.sport_id) === Number(selectedTournament.sport_id)
         );
     }, [workspace.referees, selectedTournament]);
 
@@ -221,7 +221,7 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
     function requestCancel(t) {
         setConfirmModal({
             title: "Cancel Tournament",
-            message: `Cancel "${t.name}"?\n\nThis will refund all paid team entry fees to team leaders and release any reserved prize funds back to the admin wallet.`,
+            message: `Cancel "${t.name}"?\n\nThis will refund all paid team entry fees to team leaders from the head admin wallet.`,
             confirmLabel: "Cancel and Refund",
             confirmVariant: "danger",
             onConfirm: async () => {
@@ -229,7 +229,7 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                 setBusy(true);
                 try {
                     await cancelTournament(t.tournament_id);
-                    showFeedback?.("success", `"${t.name}" cancelled. Entry fees refunded and reserved prize released.`);
+                    showFeedback?.("success", `"${t.name}" cancelled. Entry fees refunded to team leaders.`);
                     setSelectedMatchId(null);
                     await load();
                 } catch (error) {
@@ -254,7 +254,7 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
             return;
         }
         if (!refereeId) {
-            showFeedback?.("error", "Select an available referee for this match.");
+            showFeedback?.("error", "Select a referee for this match.");
             return;
         }
         if (simForm.team1Score === "" || simForm.team2Score === "" || !Number.isInteger(s1) || !Number.isInteger(s2) || s1 < 0 || s2 < 0) {
@@ -589,7 +589,7 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                                                         required
                                                     >
                                                         {compatibleReferees.length === 0 ? (
-                                                            <option value="">No available referees for this sport</option>
+                                                            <option value="">No referees for this sport</option>
                                                         ) : (
                                                             compatibleReferees.map((r) => (
                                                                 <option key={r.referee_id} value={r.referee_id}>
@@ -662,7 +662,7 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                                                         <td>{tm.member_count}/{tm.max_members}</td>
                                                         <td>{fmtMoney(tm.amount_paid)}</td>
                                                         <td>
-                                                            {tm.fee_refunded_at ? "Refunded" : tm.is_eliminated ? "Eliminated" : "Active"}
+                                                            {tm.registration_status === "refunded" ? "Refunded" : tm.is_eliminated ? "Eliminated" : "Active"}
                                                         </td>
                                                     </tr>
                                                 ))}

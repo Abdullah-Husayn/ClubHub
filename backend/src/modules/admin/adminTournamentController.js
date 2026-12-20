@@ -3,7 +3,6 @@ import {
     createAdminReferee,
     getAdminTournamentWorkspace,
     saveAdminTournament,
-    setAdminRefereeAvailability,
     simulateTournamentMatch,
 } from '../../data/tournamentDao.js';
 
@@ -35,7 +34,6 @@ const ERROR_MAP = {
     COURT_BLOCKED_TRAINING: [409, 'COURT_BLOCKED_TRAINING', 'Selected court has a training session right now.'],
     REFEREE_REQUIRED: [400, 'REFEREE_REQUIRED', 'Select a referee for this match.'],
     REFEREE_NOT_FOUND: [404, 'REFEREE_NOT_FOUND', 'Selected referee was not found.'],
-    REFEREE_UNAVAILABLE: [409, 'REFEREE_UNAVAILABLE', 'Selected referee is currently unavailable.'],
     REFEREE_SPORT_MISMATCH: [400, 'REFEREE_SPORT_MISMATCH', 'Selected referee does not match the tournament sport.'],
     MATCH_PARTICIPANTS_TBD: [409, 'MATCH_PARTICIPANTS_TBD', 'Both teams for this bracket slot must be decided before simulating.'],
     MATCH_RESULT_LOCKED: [409, 'MATCH_RESULT_LOCKED', 'This match result has already been submitted and cannot be changed.'],
@@ -175,14 +173,4 @@ export async function addAdminReferee(req, res) {
         const referee = await createAdminReferee({ adminUserId: req.user.userId, firstName: firstName.trim(), lastName: lastName.trim(), phone: phone.trim(), salary: Number(salary), sportId: Number(sportId) });
         return res.status(201).json({ referee });
     } catch (error) { return sendFailure(res, error, 'Could not create referee.'); }
-}
-
-export async function updateAdminRefereeAvailability(req, res) {
-    const { refereeId } = req.params;
-    const { isAvailable } = req.body || {};
-    if (!positiveId(refereeId) || typeof isAvailable !== 'boolean') return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a referee and availability status.' });
-    try {
-        const referee = await setAdminRefereeAvailability(req.user.userId, Number(refereeId), isAvailable);
-        return res.json({ referee });
-    } catch (error) { return sendFailure(res, error, 'Could not update referee availability.'); }
 }

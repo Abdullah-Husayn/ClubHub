@@ -159,3 +159,16 @@ export async function setCourtStatusInDb(courtId, status) {
     if (court) court.status = status;
     return court || null;
 }
+
+export async function deleteCourtInDb(courtId) {
+    const pool = await getDbPool();
+    if (pool) {
+        const result = await pool.request()
+            .input('court_id', sql.Int, courtId)
+            .query(`DELETE FROM dbo.[court] OUTPUT deleted.court_id WHERE court_id = @court_id;`);
+        return result.recordset[0] || null;
+    }
+    const index = devCourts.findIndex((court) => court.court_id === Number(courtId));
+    if (index < 0) return null;
+    return devCourts.splice(index, 1)[0];
+}

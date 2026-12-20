@@ -7,8 +7,7 @@
 
 
 CREATE OR ALTER PROCEDURE dbo.sp_referee_list
-    @sport_id       INT = NULL,
-    @available_only BIT = 0
+    @sport_id INT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -20,14 +19,12 @@ BEGIN
         LTRIM(RTRIM(CONCAT(r.first_name, N' ', r.last_name))) AS full_name,
         r.phone,
         r.salary,
-        r.is_available,
         r.sport_id,
         s.name AS sport_name,
         0 AS scheduled_match_count
     FROM dbo.[referee] r
     JOIN dbo.sport s ON s.sport_id = r.sport_id
     WHERE (@sport_id IS NULL OR r.sport_id = @sport_id)
-      AND (@available_only = 0 OR r.is_available = 1)
     ORDER BY s.name ASC, r.first_name ASC, r.last_name ASC;
 END;
 GO
@@ -38,8 +35,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_referee_create
     @last_name     NVARCHAR(50),
     @phone         VARCHAR(25),
     @salary        DECIMAL(10,2),
-    @sport_id      INT,
-    @is_available  BIT = 1
+    @sport_id      INT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -60,8 +56,8 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM dbo.sport WHERE sport_id = @sport_id)
         THROW 51403, 'SPORT_NOT_FOUND', 1;
 
-    INSERT INTO dbo.[referee] (first_name, last_name, phone, salary, is_available, sport_id)
-    VALUES (@first_name, @last_name, @phone, @salary, @is_available, @sport_id);
+    INSERT INTO dbo.[referee] (first_name, last_name, phone, salary, sport_id)
+    VALUES (@first_name, @last_name, @phone, @salary, @sport_id);
 
     DECLARE @referee_id INT = CONVERT(INT, SCOPE_IDENTITY());
 
@@ -72,7 +68,6 @@ BEGIN
         LTRIM(RTRIM(CONCAT(r.first_name, N' ', r.last_name))) AS full_name,
         r.phone,
         r.salary,
-        r.is_available,
         r.sport_id,
         s.name AS sport_name,
         0 AS scheduled_match_count
@@ -89,8 +84,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_referee_update
     @last_name     NVARCHAR(50) = NULL,
     @phone         VARCHAR(25) = NULL,
     @salary        DECIMAL(10,2) = NULL,
-    @sport_id      INT = NULL,
-    @is_available  BIT = NULL
+    @sport_id      INT = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -113,8 +107,7 @@ BEGIN
         last_name = COALESCE(NULLIF(LTRIM(RTRIM(@last_name)), N''), last_name),
         phone = COALESCE(NULLIF(LTRIM(RTRIM(@phone)), ''), phone),
         salary = COALESCE(@salary, salary),
-        sport_id = COALESCE(@sport_id, sport_id),
-        is_available = COALESCE(@is_available, is_available)
+        sport_id = COALESCE(@sport_id, sport_id)
     WHERE referee_id = @referee_id;
 
     SELECT
@@ -124,7 +117,6 @@ BEGIN
         LTRIM(RTRIM(CONCAT(r.first_name, N' ', r.last_name))) AS full_name,
         r.phone,
         r.salary,
-        r.is_available,
         r.sport_id,
         s.name AS sport_name,
         0 AS scheduled_match_count

@@ -320,17 +320,21 @@ BEGIN
 
         DECLARE @team_id INT, @team_name NVARCHAR(100), @leader_id INT,
                 @amount_paid DECIMAL(10,2), @fee_admin_id INT;
+        SELECT TOP (1) @fee_admin_id = user_id
+        FROM dbo.[admin]
+        WHERE hired_by_admin_id IS NULL
+        ORDER BY user_id;
+        IF @fee_admin_id IS NULL THROW 51420, 'HEAD_ADMIN_NOT_FOUND', 1;
+
         DECLARE team_cur CURSOR LOCAL FAST_FORWARD FOR
-            SELECT team_id, name, head_member_id, amount_paid,
-                   COALESCE(fee_paid_to_admin_id, @admin_user_id)
+            SELECT team_id, name, head_member_id, amount_paid
             FROM dbo.team WITH (UPDLOCK, HOLDLOCK)
             WHERE tournament_id = @tournament_id
               AND registration_status = 'registered'
-              AND fee_refunded_at IS NULL
               AND amount_paid > 0;
 
         OPEN team_cur;
-        FETCH NEXT FROM team_cur INTO @team_id, @team_name, @leader_id, @amount_paid, @fee_admin_id;
+        FETCH NEXT FROM team_cur INTO @team_id, @team_name, @leader_id, @amount_paid;
         WHILE @@FETCH_STATUS = 0
         BEGIN
             IF NOT EXISTS (
@@ -366,11 +370,11 @@ BEGIN
                 VALUES (CONVERT(INT, SCOPE_IDENTITY()), @tournament_id, @team_id, 'team_admin_refund');
 
                 UPDATE dbo.team
-                SET fee_refunded_at = @cancelled_at, registration_status = 'refunded'
+                SET registration_status = 'refunded'
                 WHERE team_id = @team_id;
             END;
 
-            FETCH NEXT FROM team_cur INTO @team_id, @team_name, @leader_id, @amount_paid, @fee_admin_id;
+            FETCH NEXT FROM team_cur INTO @team_id, @team_name, @leader_id, @amount_paid;
         END;
         CLOSE team_cur;
         DEALLOCATE team_cur;
@@ -512,7 +516,9 @@ BEGIN
 
         SELECT TOP (1) @fee_admin_id = user_id
         FROM dbo.[admin]
-        ORDER BY CASE WHEN hired_by_admin_id IS NULL THEN 0 ELSE 1 END, user_id;
+        WHERE hired_by_admin_id IS NULL
+        ORDER BY user_id;
+        IF @fee_admin_id IS NULL THROW 51420, 'HEAD_ADMIN_NOT_FOUND', 1;
 
         SELECT @leader_balance = wallet_balance
         FROM dbo.[user] WITH (UPDLOCK, HOLDLOCK)
@@ -523,11 +529,11 @@ BEGIN
 
         INSERT INTO dbo.team (
             name, head_member_id, tournament_id, amount_paid,
-            fee_paid_to_admin_id, registration_status, is_eliminated
+            registration_status, is_eliminated
         )
         VALUES (
             @name, @member_id, @tournament_id, @entry_fee,
-            @fee_admin_id, 'registered', 0
+            'registered', 0
         );
 
         DECLARE @team_id INT = CONVERT(INT, SCOPE_IDENTITY());
@@ -796,13 +802,12 @@ BEGIN
             THROW 51332, 'COURT_BLOCKED_TRAINING', 1;
 
 
-        DECLARE @r_sport_id INT, @r_available BIT;
-        SELECT @r_sport_id = sport_id, @r_available = is_available
+        DECLARE @r_sport_id INT;
+        SELECT @r_sport_id = sport_id
         FROM dbo.referee WITH (UPDLOCK, HOLDLOCK)
         WHERE referee_id = @referee_id;
 
         IF @r_sport_id IS NULL THROW 51334, 'REFEREE_NOT_FOUND', 1;
-        IF @r_available = 0 THROW 51335, 'REFEREE_UNAVAILABLE', 1;
         IF @r_sport_id <> @t_sport_id THROW 51336, 'REFEREE_SPORT_MISMATCH', 1;
 
 
@@ -962,8 +967,7 @@ BEGIN
         tm.registered_at,
         tm.amount_paid,
         tm.is_eliminated,
-        tm.registration_status,
-        tm.fee_refunded_at
+        tm.registration_status
     FROM dbo.team tm
     JOIN dbo.tournament tr ON tr.tournament_id = tm.tournament_id
     LEFT JOIN dbo.[user] u ON u.user_id = tm.head_member_id
@@ -1072,7 +1076,6 @@ BEGIN
         tm.amount_paid,
         tm.is_eliminated,
         tm.registration_status,
-        tm.fee_refunded_at,
         COUNT(DISTINCT ttm.member_id) AS member_count
     FROM dbo.team tm
     JOIN dbo.tournament tr ON tr.tournament_id = tm.tournament_id
@@ -1082,7 +1085,7 @@ BEGIN
     GROUP BY
         tm.team_id, tm.name, tr.tournament_id, tr.name, tr.sport_id, s.name,
         tm.head_member_id, u.first_name, u.last_name, tr.team_size,
-        tm.amount_paid, tm.is_eliminated, tm.registration_status, tm.fee_refunded_at
+        tm.amount_paid, tm.is_eliminated, tm.registration_status
     ORDER BY tr.name, tm.name;
 
 
@@ -1121,7 +1124,7 @@ BEGIN
     ORDER BY m.tournament_id DESC, COALESCE(m.round_number, 99) ASC, COALESCE(m.slot_number, m.match_id) ASC;
 
 
-    SELECT r.referee_id, r.first_name, r.last_name, r.phone, r.salary, r.is_available, r.sport_id, s.name AS sport_name
+    SELECT r.referee_id, r.first_name, r.last_name, r.phone, r.salary, r.sport_id, s.name AS sport_name
     FROM dbo.referee r
     JOIN dbo.sport s ON s.sport_id = r.sport_id
     ORDER BY r.last_name, r.first_name;

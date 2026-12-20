@@ -5,6 +5,7 @@ import {
     addCourtInDb,
     updateCourtInDb,
     setCourtStatusInDb,
+    deleteCourtInDb,
     createSportInDb,
     deleteSportInDb,
 } from '../../data/courtDao.js';
@@ -166,14 +167,17 @@ export async function setCourtStatus(req, res) {
     }
 }
 
-// DELETE /api/courts/:courtId - Retire a court while preserving booking history.
+// DELETE /api/courts/:courtId
 export async function deleteCourt(req, res) {
     try {
-        const court = await setCourtStatusInDb(parseInt(req.params.courtId, 10), 'closed');
+        const court = await deleteCourtInDb(parseInt(req.params.courtId, 10));
         if (!court) return res.status(404).json({ code: 'NOT_FOUND', message: 'Court not found.' });
-        return res.status(200).json({ message: 'Court removed from active booking.', court, closedInstead: true });
+        return res.status(200).json({ message: 'Court deleted.', court });
     } catch (err) {
         console.error('Error removing court:', err.message);
+        if (Number(err.number) === 547) {
+            return res.status(409).json({ code: 'COURT_IN_USE', message: 'This court has booking, match, training, or maintenance history and cannot be deleted.' });
+        }
         return res.status(500).json({ code: 'SERVER_ERROR', message: 'Could not remove court.' });
     }
 }

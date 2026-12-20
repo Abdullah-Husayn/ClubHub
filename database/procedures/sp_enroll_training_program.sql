@@ -21,6 +21,8 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    EXEC dbo.sp_sync_training_program_status;
+
     BEGIN TRANSACTION;
     BEGIN TRY
 
@@ -52,7 +54,7 @@ BEGIN
         THROW 54002, 'PROGRAM_NOT_FOUND', 1;
     END
 
-    IF @status NOT IN ('active', 'upcoming')
+    IF @status NOT IN ('active', 'upcoming', 'in_progress')
     BEGIN
         THROW 54003, 'PROGRAM_NOT_ACTIVE', 1;
     END

@@ -9,14 +9,13 @@ const positiveId = value => /^\d+$/.test(String(value)) && Number(value) > 0;
 
 export async function list(req, res) {
     const sportId = req.query.sportId ? Number(req.query.sportId) : null;
-    const availableOnly = req.query.availableOnly === 'true' || req.query.availableOnly === '1';
 
     if (req.query.sportId && !positiveId(req.query.sportId)) {
         return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'sportId must be a positive integer.' });
     }
 
     try {
-        const referees = await listReferees({ sportId, availableOnly });
+        const referees = await listReferees({ sportId });
         return res.json({ count: referees.length, referees });
     } catch (error) {
         console.error('Referee list failed:', error.message);
@@ -25,7 +24,7 @@ export async function list(req, res) {
 }
 
 export async function create(req, res) {
-    const { firstName, lastName, phone, salary = 0, sportId, isAvailable = true } = req.body || {};
+    const { firstName, lastName, phone, salary = 0, sportId } = req.body || {};
 
     if (
         typeof firstName !== 'string' || !firstName.trim() ||
@@ -48,7 +47,6 @@ export async function create(req, res) {
             phone: phone.trim(),
             salary: Number(salary),
             sportId: Number(sportId),
-            isAvailable: Boolean(isAvailable),
         });
         return res.status(201).json({ referee });
     } catch (error) {
@@ -69,7 +67,7 @@ export async function update(req, res) {
         return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Referee ID must be a positive integer.' });
     }
 
-    const { firstName = null, lastName = null, phone = null, salary = null, sportId = null, isAvailable = null } = req.body || {};
+    const { firstName = null, lastName = null, phone = null, salary = null, sportId = null } = req.body || {};
 
     if (
         (sportId !== null && sportId !== '' && !positiveId(sportId)) ||
@@ -87,7 +85,6 @@ export async function update(req, res) {
             phone: typeof phone === 'string' ? phone.trim() : null,
             salary: salary !== null && salary !== '' ? Number(salary) : null,
             sportId: sportId ? Number(sportId) : null,
-            isAvailable: typeof isAvailable === 'boolean' ? isAvailable : null,
         });
         return res.json({ referee });
     } catch (error) {

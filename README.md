@@ -60,7 +60,7 @@ ClubHub is a bilingual sports-club management application. Members can find cour
 - Schedule, edit, start, and end court maintenance. Maintenance blocks availability, updates court status, and can surface conflicting bookings for cancellation and refund.
 - Create and remove membership plans, including duration and discount percentage.
 - View wallet users and history, credit wallets, adjust balances, and edit or remove transaction records.
-- Create and manage tournaments, schedule matches, record match results, restore or remove tournaments, and manage referees and referee availability.
+- Create and manage tournaments, simulate matches immediately, record match results, restore or remove tournaments, and manage referees.
 - Receive and manage notifications.
 
 ### Shared experience
@@ -221,7 +221,7 @@ The procedures below are the active database routines used by backend data-acces
 - `sp_tournament_create`, `sp_tournament_get`, `sp_tournament_list`, `sp_tournament_update_status`: manage tournament lifecycle and details.
 - `sp_admin_get_tournament_data`, `sp_admin_save_tournament`, `sp_admin_delete_tournament`, `sp_admin_restore_tournament`: administrator tournament management.
 - `sp_admin_create_tournament_match`, `sp_match_schedule`, `sp_admin_record_match_result`, `sp_match_record_result`: create and schedule matches and record their results.
-- `sp_admin_create_referee`, `sp_admin_set_referee_availability`, `sp_referee_list`, `sp_referee_create`, `sp_referee_update`: manage referees and availability.
+- `sp_referee_list`, `sp_referee_create`, `sp_referee_update`: list and manage referees.
 
 Drop-only SQL files are retained where they remove obsolete procedure names from databases being upgraded. Existing database installations may still contain the legacy `sp_complete_expired_court_maintenance` object. It is not part of the active project procedures; `sp_sync_court_maintenance_status` handles maintenance status synchronization. The legacy database object is left untouched because SQL Agent job references cannot be inspected with the available database permissions.
 

@@ -126,8 +126,8 @@ BEGIN TRY
     WHERE a.user_type='member';
 
     -- Five referees, each assigned to a supported sport.
-    INSERT dbo.referee(first_name,last_name,phone,salary,is_available,sport_id)
-    SELECT x.first_name,x.last_name,x.phone,3000,1,s.sport_id
+    INSERT dbo.referee(first_name,last_name,phone,salary,sport_id)
+    SELECT x.first_name,x.last_name,x.phone,3000,s.sport_id
     FROM (VALUES (N'Mahmoud',N'Ashour','+201300000001',N'Football'),
                  (N'Amin',N'Omar','+201300000002',N'Tennis'),
                  (N'Tarek',N'Magdi','+201300000003',N'Padel'),
@@ -211,8 +211,8 @@ BEGIN TRY
     JOIN @users a ON a.user_name=v.admin_name;
 
     -- Ten teams: two per tournament, with two members each and the leader included.
-    INSERT dbo.team(tournament_id,name,head_member_id,amount_paid,fee_paid_to_admin_id)
-    SELECT t.tournament_id,v.team_name,leader.user_id,50,admin_user.user_id
+    INSERT dbo.team(tournament_id,name,head_member_id,amount_paid)
+    SELECT t.tournament_id,v.team_name,leader.user_id,50
     FROM (VALUES
       (N'Football Cup',N'Football Falcons', 'member01'),(N'Football Cup',N'Football Tigers','member02'),
       (N'Tennis Open',N'Tennis Aces','member05'),(N'Tennis Open',N'Tennis Rockets','member06'),
@@ -222,8 +222,7 @@ BEGIN TRY
     ) v(tournament_name,team_name,leader_name)
     JOIN @tournaments t ON t.tournament_name=v.tournament_name
     JOIN @users leader ON leader.user_name=v.leader_name
-    CROSS JOIN @users admin_user
-    WHERE admin_user.user_name='admin1';
+    ;
     INSERT @teams SELECT name,team_id FROM dbo.team;
 
     INSERT dbo.team_member(team_id,member_id)
@@ -336,8 +335,9 @@ BEGIN TRY
     JOIN dbo.[admin] a ON a.user_id=admin_user.user_id
     CROSS APPLY (
         SELECT COALESCE(SUM(team.amount_paid),0) AS total_fee
-        FROM dbo.team team WHERE team.fee_paid_to_admin_id=a.user_id
-    ) fee_totals;
+        FROM dbo.team team WHERE team.tournament_id IS NOT NULL
+    ) fee_totals
+    WHERE a.hired_by_admin_id IS NULL;
 
     INSERT dbo.wallet_transaction(user_id,amount,type,description)
     SELECT team.head_member_id,team.amount_paid,'tournament_fee',
@@ -345,9 +345,11 @@ BEGIN TRY
     FROM dbo.team team WHERE team.tournament_id IS NOT NULL;
 
     INSERT dbo.wallet_transaction(user_id,amount,type,description)
-    SELECT team.fee_paid_to_admin_id,team.amount_paid,'tournament_fee_income',
+    SELECT head.user_id,team.amount_paid,'tournament_fee_income',
            CONCAT(N'Entry fee received for team ',team.name)
-    FROM dbo.team team WHERE team.tournament_id IS NOT NULL;
+    FROM dbo.team team
+    CROSS JOIN (SELECT TOP (1) user_id FROM dbo.[admin] WHERE hired_by_admin_id IS NULL ORDER BY user_id) head
+    WHERE team.tournament_id IS NOT NULL;
 
     INSERT dbo.tournament_wallet_operation(transaction_id,tournament_id,team_id,operation_code)
     SELECT wt.transaction_id,team.tournament_id,team.team_id,'team_fee_debit'
@@ -360,7 +362,8 @@ BEGIN TRY
     INSERT dbo.tournament_wallet_operation(transaction_id,tournament_id,team_id,operation_code)
     SELECT wt.transaction_id,team.tournament_id,team.team_id,'team_fee_income'
     FROM dbo.team team
-    JOIN dbo.wallet_transaction wt ON wt.user_id=team.fee_paid_to_admin_id
+    CROSS JOIN (SELECT TOP (1) user_id FROM dbo.[admin] WHERE hired_by_admin_id IS NULL ORDER BY user_id) head
+    JOIN dbo.wallet_transaction wt ON wt.user_id=head.user_id
       AND wt.type='tournament_fee_income'
       AND wt.description=CONCAT(N'Entry fee received for team ',team.name)
     WHERE team.tournament_id IS NOT NULL;

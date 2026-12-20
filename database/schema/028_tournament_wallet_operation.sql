@@ -114,40 +114,41 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        INSERT dbo.tournament_wallet_operation(transaction_id, tournament_id, team_id, operation_code)
-        SELECT wt.transaction_id,
-               wt.source_id,
-               NULLIF(wt.source_item_id, 0),
-               CASE wt.type
-                   WHEN 'tournament_prize_reserve' THEN 'prize_reserve'
-                   WHEN 'tournament_prize_release' THEN 'prize_release'
-                   WHEN 'tournament_prize' THEN 'prize_payout'
-                   WHEN 'tournament_fee' THEN 'team_fee_debit'
-                   WHEN 'tournament_fee_income' THEN 'team_fee_income'
-                   WHEN 'tournament_refund' THEN
-                       CASE WHEN t.head_member_id = wt.user_id THEN 'team_member_refund' ELSE 'team_admin_refund' END
-               END
-        FROM dbo.wallet_transaction wt
-        LEFT JOIN dbo.team t ON t.team_id = NULLIF(wt.source_item_id, 0)
-        WHERE wt.source_type = 'tournament'
-          AND wt.source_id IS NOT NULL
-          AND wt.type IN (
-              'tournament_prize_reserve', 'tournament_prize_release', 'tournament_prize',
-              'tournament_fee', 'tournament_fee_income', 'tournament_refund'
-          )
-          AND NOT EXISTS (
-              SELECT 1 FROM dbo.tournament_wallet_operation existing
-              WHERE existing.transaction_id = wt.transaction_id
-          );
+        EXEC sys.sp_executesql N'
+            INSERT dbo.tournament_wallet_operation(transaction_id, tournament_id, team_id, operation_code)
+            SELECT wt.transaction_id,
+                   wt.source_id,
+                   NULLIF(wt.source_item_id, 0),
+                   CASE wt.type
+                       WHEN ''tournament_prize_reserve'' THEN ''prize_reserve''
+                       WHEN ''tournament_prize_release'' THEN ''prize_release''
+                       WHEN ''tournament_prize'' THEN ''prize_payout''
+                       WHEN ''tournament_fee'' THEN ''team_fee_debit''
+                       WHEN ''tournament_fee_income'' THEN ''team_fee_income''
+                       WHEN ''tournament_refund'' THEN
+                           CASE WHEN t.head_member_id = wt.user_id THEN ''team_member_refund'' ELSE ''team_admin_refund'' END
+                   END
+            FROM dbo.wallet_transaction wt
+            LEFT JOIN dbo.team t ON t.team_id = NULLIF(wt.source_item_id, 0)
+            WHERE wt.source_type = ''tournament''
+              AND wt.source_id IS NOT NULL
+              AND wt.type IN (
+                  ''tournament_prize_reserve'', ''tournament_prize_release'', ''tournament_prize'',
+                  ''tournament_fee'', ''tournament_fee_income'', ''tournament_refund''
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM dbo.tournament_wallet_operation existing
+                  WHERE existing.transaction_id = wt.transaction_id
+              );';
 
         IF EXISTS (
             SELECT 1 FROM sys.indexes
             WHERE object_id = OBJECT_ID('dbo.wallet_transaction')
               AND name = 'UX_WalletTransaction_TournamentOperation'
         )
-            DROP INDEX UX_WalletTransaction_TournamentOperation ON dbo.wallet_transaction;
+            EXEC(N'DROP INDEX UX_WalletTransaction_TournamentOperation ON dbo.wallet_transaction');
 
-        ALTER TABLE dbo.wallet_transaction DROP COLUMN source_type, source_id, source_item_id;
+        EXEC(N'ALTER TABLE dbo.wallet_transaction DROP COLUMN source_type, source_id, source_item_id');
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH

@@ -249,14 +249,22 @@ export async function createTournamentScopedTeam(req, res) {
             ROSTER_SIZE_MISMATCH: [400, 'ROSTER_SIZE_MISMATCH', 'Your team roster must exactly match the tournament team size before registering.'],
             ROSTER_EXCEEDS_TEAM_SIZE: [400, 'ROSTER_EXCEEDS_TEAM_SIZE', 'Your roster exceeds the tournament team size.'],
             ROSTER_MEMBER_INVALID: [400, 'ROSTER_MEMBER_INVALID', 'One or more selected roster members are not valid member accounts.'],
+            INVALID_ROSTER_MEMBER: [400, 'ROSTER_MEMBER_INVALID', 'One or more selected roster members are not valid member accounts.'],
+            ROSTER_MEMBER_NOT_FOUND: [400, 'ROSTER_MEMBER_INVALID', 'One or more selected roster members are not valid member accounts.'],
+            DUPLICATE_ROSTER_MEMBER: [400, 'DUPLICATE_ROSTER_MEMBER', 'Choose each teammate only once and do not select yourself.'],
             INSUFFICIENT_WALLET_BALANCE: [402, 'INSUFFICIENT_WALLET_BALANCE', 'Your wallet balance is too low to pay the team entry fee.'],
-            FEE_RECIPIENT_ADMIN_NOT_FOUND: [503, 'FEE_RECIPIENT_ADMIN_NOT_FOUND', 'Tournament admin account not configured to receive entry fees.'],
+            HEAD_ADMIN_NOT_FOUND: [503, 'HEAD_ADMIN_NOT_FOUND', 'The head admin account is not configured to receive entry fees.'],
         });
         if (mapped) return res.status(mapped[0]).json({ code: mapped[1], message: mapped[2] });
         if ([2601, 2627].includes(Number(error.number))) {
             return res.status(409).json({ code: 'TEAM_NAME_TAKEN', message: 'A team with this name already exists in this tournament. Choose another name.' });
         }
-        console.error('Tournament team creation failed:', error.message);
+        console.error('Tournament team creation failed:', {
+            message: error.message,
+            number: error.number,
+            procedure: error.procName,
+            state: error.state,
+        });
         return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not register team.' });
     }
 }

@@ -95,16 +95,6 @@ export async function createAdminReferee({ adminUserId, firstName, lastName, pho
     return result.recordset[0];
 }
 
-export async function setAdminRefereeAvailability(adminUserId, refereeId, isAvailable) {
-    const pool = requirePool(await getDbPool());
-    const result = await pool.request()
-        .input('admin_user_id', sql.Int, adminUserId)
-        .input('referee_id', sql.Int, refereeId)
-        .input('is_available', sql.Bit, isAvailable ? 1 : 0)
-        .execute('dbo.sp_referee_update');
-    return result.recordset[0];
-}
-
 // ----------------------------------------------------------------------------
 // TOURNAMENTS & MATCHES (PUBLIC / MEMBER)
 // ----------------------------------------------------------------------------
@@ -281,16 +271,15 @@ export async function removeTeamMember({ teamId, leaderMemberId, memberId }) {
 // REFEREES
 // ----------------------------------------------------------------------------
 
-export async function listReferees({ sportId = null, availableOnly = false } = {}) {
+export async function listReferees({ sportId = null } = {}) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
         .input('sport_id', sql.Int, sportId)
-        .input('available_only', sql.Bit, availableOnly ? 1 : 0)
         .execute('dbo.sp_referee_list');
     return result.recordset;
 }
 
-export async function createReferee({ adminUserId, firstName, lastName, phone, salary = 0, sportId, isAvailable = true }) {
+export async function createReferee({ adminUserId, firstName, lastName, phone, salary = 0, sportId }) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
         .input('admin_user_id', sql.Int, adminUserId)
@@ -299,12 +288,11 @@ export async function createReferee({ adminUserId, firstName, lastName, phone, s
         .input('phone', sql.VarChar(25), phone)
         .input('salary', sql.Decimal(10, 2), salary)
         .input('sport_id', sql.Int, sportId)
-        .input('is_available', sql.Bit, isAvailable ? 1 : 0)
         .execute('dbo.sp_referee_create');
     return result.recordset[0];
 }
 
-export async function updateReferee({ adminUserId, refereeId, firstName = null, lastName = null, phone = null, salary = null, sportId = null, isAvailable = null }) {
+export async function updateReferee({ adminUserId, refereeId, firstName = null, lastName = null, phone = null, salary = null, sportId = null }) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
         .input('admin_user_id', sql.Int, adminUserId)
@@ -314,7 +302,6 @@ export async function updateReferee({ adminUserId, refereeId, firstName = null, 
         .input('phone', sql.VarChar(25), phone)
         .input('salary', sql.Decimal(10, 2), salary)
         .input('sport_id', sql.Int, sportId)
-        .input('is_available', sql.Bit, isAvailable === null || isAvailable === undefined ? null : (isAvailable ? 1 : 0))
         .execute('dbo.sp_referee_update');
     return result.recordset[0];
 }

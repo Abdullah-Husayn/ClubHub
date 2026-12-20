@@ -288,21 +288,21 @@ SELECT @futsal_id = sport_id FROM dbo.sport WHERE name = N'Futsal';
 
 MERGE INTO dbo.[referee] AS target
 USING (VALUES 
-    (N'Mahmoud', N'Ashour', '+201011223344', 3500.00, 1, @football_id),
-    (N'Amin', N'Omar', '+201022334455', 4000.00, 1, @football_id),
-    (N'Tarek', N'Magdi', '+201033445566', 3200.00, 1, @futsal_id),
-    (N'Youssef', N'Hassan', '+201044556677', 2800.00, 1, @tennis_id),
-    (N'Mona', N'Al-Sayed', '+201055667788', 3000.00, 1, @tennis_id),
-    (N'Khaled', N'Fawzy', '+201066778899', 2600.00, 1, @padel_id),
-    (N'Hossam', N'Badawi', '+201077889900', 2500.00, 1, @padel_id),
-    (N'Sherif', N'Morsy', '+201088990011', 2700.00, 1, @basketball_id),
-    (N'Amr', N'Gawad', '+201099001122', 2400.00, 1, @squash_id),
-    (N'Nabil', N'Soliman', '+201000112233', 2200.00, 1, @volleyball_id)
-) AS source (first_name, last_name, phone, salary, is_available, sport_id)
+    (N'Mahmoud', N'Ashour', '+201011223344', 3500.00, @football_id),
+    (N'Amin', N'Omar', '+201022334455', 4000.00, @football_id),
+    (N'Tarek', N'Magdi', '+201033445566', 3200.00, @futsal_id),
+    (N'Youssef', N'Hassan', '+201044556677', 2800.00, @tennis_id),
+    (N'Mona', N'Al-Sayed', '+201055667788', 3000.00, @tennis_id),
+    (N'Khaled', N'Fawzy', '+201066778899', 2600.00, @padel_id),
+    (N'Hossam', N'Badawi', '+201077889900', 2500.00, @padel_id),
+    (N'Sherif', N'Morsy', '+201088990011', 2700.00, @basketball_id),
+    (N'Amr', N'Gawad', '+201099001122', 2400.00, @squash_id),
+    (N'Nabil', N'Soliman', '+201000112233', 2200.00, @volleyball_id)
+) AS source (first_name, last_name, phone, salary, sport_id)
 ON target.phone = source.phone
 WHEN NOT MATCHED THEN
-    INSERT (first_name, last_name, phone, salary, is_available, sport_id)
-    VALUES (source.first_name, source.last_name, source.phone, source.salary, source.is_available, source.sport_id);
+    INSERT (first_name, last_name, phone, salary, sport_id)
+    VALUES (source.first_name, source.last_name, source.phone, source.salary, source.sport_id);
 GO
 
 -- ----------------------------------------------------------------------------

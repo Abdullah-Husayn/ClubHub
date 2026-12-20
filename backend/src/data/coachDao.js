@@ -145,6 +145,8 @@ export async function getCoachProgramsFromDb(coachId) {
     const pool = await getDbPool();
     if (!pool) return [];
 
+    await pool.request().execute('dbo.sp_sync_training_program_status');
+
     // Fetch all programs for this coach
     const programsRes = await pool.request()
         .input('coach_id', sql.Int, coachId)
@@ -457,11 +459,15 @@ export async function createTrainingProgramInDb(coachId, { title, price, capacit
             .input('capacity', sql.Int, capacity)
             .input('start_date', sql.Date, startDate)
             .input('end_date', sql.Date, endDate)
-            .input('status', sql.VarChar(20), 'upcoming')
             .query(`
                 INSERT INTO dbo.training_program (coach_id, title, price, capacity, start_date, end_date, status)
-                VALUES (@coach_id, @title, @price, @capacity, @start_date, @end_date, @status);
-                SELECT SCOPE_IDENTITY() AS program_id;
+                OUTPUT inserted.program_id, inserted.status
+                VALUES (@coach_id, @title, @price, @capacity, @start_date, @end_date,
+                    CASE
+                        WHEN CONVERT(DATE, SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time') < @start_date THEN 'upcoming'
+                        WHEN CONVERT(DATE, SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time') > @end_date THEN 'completed'
+                        ELSE 'in_progress'
+                    END);
             `);
     } catch (error) {
         if (error.number === 2601 || error.number === 2627) {
@@ -473,6 +479,7 @@ export async function createTrainingProgramInDb(coachId, { title, price, capacit
     }
 
     const newProgId = insertRes.recordset[0].program_id;
+    const newStatus = insertRes.recordset[0].status;
 
     // Add notification for coach
     await pool.request()
@@ -496,7 +503,7 @@ export async function createTrainingProgramInDb(coachId, { title, price, capacit
         enrolled: 0,
         startDate,
         endDate,
-        status: 'upcoming',
+        status: newStatus,
         court: '',
         sessions: [],
     };

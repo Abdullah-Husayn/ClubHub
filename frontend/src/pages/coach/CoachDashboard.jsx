@@ -92,15 +92,16 @@ const nextSessionFor = (program) => (program.sessions || [])
     .sort((a, b) => `${a.date}T${a.startTime}`.localeCompare(`${b.date}T${b.startTime}`))[0];
 
 const STATUS_LABEL = {
-    active: "Active", completed: "Completed", upcoming: "Upcoming",
+    active: "Active", in_progress: "In progress", completed: "Completed", upcoming: "Upcoming",
     cancelled: "Cancelled", scheduled: "Scheduled", pending: "Pending Approval",
 };
 const STATUS_CSS = {
-    active: "badge--green", completed: "badge--gray",
+    active: "badge--green", in_progress: "badge--green", completed: "badge--gray",
     upcoming: "badge--blue", cancelled: "badge--red",
     scheduled: "badge--blue", pending: "badge--amber",
 };
 const statusText = (status, lang) => lang !== "ar" ? STATUS_LABEL[status] || status : ({
+    in_progress: "\u0642\u064a\u062f \u0627\u0644\u062a\u0646\u0641\u064a\u0630",
     active: "نشط", completed: "مكتمل", upcoming: "قريباً", cancelled: "ملغي",
     scheduled: "مجدول", pending: "بانتظار الموافقة",
 }[status] || status);
@@ -116,7 +117,7 @@ function StatCard({ label, value, sub, icon, accent }) {
 /* ─── Section: Dashboard ──────────────────────────────────────── */
 function DashboardSection({ coach, programs, lang, totalEarnings, onNavigate }) {
     const upcoming = (programs || [])
-        .filter((p) => p.status === "active" || p.status === "upcoming")
+        .filter((p) => p.status === "active" || p.status === "upcoming" || p.status === "in_progress")
         .flatMap((p) => (p.sessions || []).filter((s) => s.status === "scheduled").map((s) => ({ ...s, program: p.title })))
         .sort((a, b) => new Date(a.date) - new Date(b.date))
         .slice(0, 5);
@@ -141,9 +142,9 @@ function DashboardSection({ coach, programs, lang, totalEarnings, onNavigate }) 
             <div className="ch-dash-row">
                 <div className="ch-dash-card">
                     <h3 className="ch-card-title">{t(lang, "Active Programs", "البرامج النشطة")}</h3>
-                    {(programs || []).filter((p) => p.status === "active").length === 0
+                    {(programs || []).filter((p) => p.status === "active" || p.status === "in_progress").length === 0
                         ? <p className="ch-empty">{t(lang, "No active programs right now.", "لا توجد برامج نشطة حالياً.")}</p>
-                        : (programs || []).filter((p) => p.status === "active").map((p) => (
+                        : (programs || []).filter((p) => p.status === "active" || p.status === "in_progress").map((p) => (
                             <div key={p.id} className="ch-mini-prog-row">
                                 <div className="ch-mini-prog-info">
                                     <span className="ch-mini-title">{p.title}</span>

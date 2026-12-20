@@ -13,7 +13,7 @@
 - `GET /api/tournaments/:tournamentId` — public; get tournament details, its teams, and scheduled/completed matches.
 - `POST /api/tournaments` — admin; create a single-elimination tournament (`sportId`, `name`, `startDate`, `endDate`, `entryFee`, `maxTeams`, `prize`).
 - `PATCH /api/tournaments/:tournamentId/status` — admin; update tournament status (`upcoming`, `in_progress`, `completed`, `cancelled`) and optional `winnerTeamId`.
-- `POST /api/tournaments/:tournamentId/matches` — admin; schedule a tournament match on a sport-matching court and explicitly select an available, conflict-free, sport-matched referee (`{ "courtId", "team1Id", "team2Id", "round", "matchDate", "startTime", "endTime", "refereeId" }`).
+- Tournament match simulation is immediate and requires a sport-matched referee; referee availability is not tracked.
 - `PATCH /api/tournaments/matches/:matchId` — admin; record a non-empty result and selected `winnerTeamId` (including when the score is tied); match completion is derived from the saved result.
 
 ## Teams
@@ -29,9 +29,9 @@
 - `DELETE /api/teams/:teamId/members/me` — member; leave a team. A leader must remove every other member first; once the solo leader leaves, the team is archived and its tournament history remains saved.
 
 ## Referees
-- `GET /api/referees?sportId=...&availableOnly=true|false` — authenticated; list referees with sport specialization and assignment counts.
-- `POST /api/referees` — admin; add a referee (`firstName`, `lastName`, `phone`, `salary`, `sportId`, `isAvailable`).
-- `PUT /api/referees/:refereeId` — admin; edit referee details, sport specialization, salary, or availability.
+- `GET /api/referees?sportId=...` — authenticated; list referees by sport specialization.
+- `POST /api/referees` — admin; add a referee (`firstName`, `lastName`, `phone`, `salary`, `sportId`).
+- `PUT /api/referees/:refereeId` — admin; edit referee details, sport specialization, or salary.
 - `POST /api/member/bookings` — members book and pay for an available court slot directly; the database procedure checks conflicts and charges the wallet atomically.
 - `GET /api/coach/courts/:courtId/slots?date=YYYY-MM-DD` — coach; load hourly court availability for a session.
 - `POST /api/coach/programs/:programId/sessions` — coach; reserve a court session, charge the coach wallet, and send a notification atomically.

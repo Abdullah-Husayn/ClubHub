@@ -72,6 +72,8 @@ export async function getMemberDashboardFromDb(memberId) {
         throw new Error('Database connection not available.');
     }
 
+    await pool.request().execute('dbo.sp_sync_training_program_status');
+
     // 1. Wallet balance
     const userRes = await pool.request()
         .input('user_id', sql.Int, memberId)
@@ -154,7 +156,7 @@ export async function getMemberDashboardFromDb(memberId) {
                   AND CAST(GETUTCDATE() AS DATE) BETWEEN mm.start_date AND mm.end_date
                 ORDER BY mp.discount_percentage DESC
             ) membership
-            WHERE tp.status IN ('active', 'upcoming')
+            WHERE tp.status IN ('active', 'upcoming', 'in_progress')
             ORDER BY tp.program_id DESC
         `),
         pool.request().input('member_id', sql.Int, memberId).query(`
