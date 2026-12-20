@@ -14,7 +14,7 @@ import { readPreviewStore, writePreviewStore } from "./adminPreviewStore";
 const API_BASE_URL =
     import.meta.env.VITE_API_BASE_URL ||
     import.meta.env.VITE_API_URL ||
-    "http://localhost:4000/api";
+    "/api";
 let adminMaintenanceCache = new Map();
 
 function getAuthHeaders() {

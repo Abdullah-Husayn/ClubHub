@@ -10,7 +10,7 @@
 const API_BASE_URL =
     import.meta.env.VITE_API_BASE_URL ||
     import.meta.env.VITE_API_URL ||
-    'http://localhost:4000/api';
+    '/api';
 
 function getAuthHeaders() {
     const token = localStorage.getItem('clubhub_token') || sessionStorage.getItem('clubhub_token');
