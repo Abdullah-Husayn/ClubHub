@@ -11,9 +11,7 @@ export default function App() {
     const [page, setPage]         = useState("login"); // "login" | "signup" | "coach" | "member" | "admin"
     const [loggedUser, setLoggedUser] = useState(null);
     const [lang, setLang]         = useState("en");
-    const [darkMode, setDarkMode] = useState(
-        () => window.matchMedia("(prefers-color-scheme: dark)").matches
-    );
+    const [darkMode, setDarkMode] = useState(false);
 
     // Toggle .dark class on <html>
     useEffect(() => {
