@@ -813,8 +813,6 @@ BEGIN
 
         DECLARE @winner_id INT = CASE WHEN @team1_score > @team2_score THEN @team1_id ELSE @team2_id END;
         DECLARE @loser_id INT = CASE WHEN @team1_score > @team2_score THEN @team2_id ELSE @team1_id END;
-        DECLARE @display_result NVARCHAR(100) = CONCAT(@team1_score, N'–', @team2_score);
-
         UPDATE dbo.team SET is_eliminated = 1 WHERE team_id = @loser_id;
         UPDATE dbo.team SET is_eliminated = 0 WHERE team_id = @winner_id;
 
@@ -823,11 +821,6 @@ BEGIN
             referee_id = @referee_id,
             team1_score = @team1_score,
             team2_score = @team2_score,
-            tie_break_type = NULL,
-            tie_break_team1_score = NULL,
-            tie_break_team2_score = NULL,
-            tie_break_note = NULL,
-            result = @display_result,
             winner_team_id = @winner_id,
             match_status = 'completed',
             started_at = COALESCE(started_at, SYSUTCDATETIME()),
@@ -986,7 +979,6 @@ BEGIN
         m.source_match1_id,
         m.source_match2_id,
         m.match_status AS status,
-        m.result,
         m.team1_score,
         m.team2_score,
         m.team1_id,
@@ -1109,7 +1101,6 @@ BEGIN
         c.name AS court_name,
         m.referee_id,
         CASE WHEN r.referee_id IS NOT NULL THEN LTRIM(RTRIM(CONCAT(r.first_name, N' ', r.last_name))) ELSE NULL END AS referee_name,
-        m.result,
         m.team1_score,
         m.team2_score,
         m.match_status AS status,

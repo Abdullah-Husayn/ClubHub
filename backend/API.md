@@ -61,7 +61,6 @@ Admin tournament routes require an `admin` bearer token and persist through `tou
 | DELETE | `/api/admin/tournaments/:tournamentId` | Delete a tournament with its matches and registrations |
 | PATCH | `/api/admin/tournaments/:tournamentId/restore` | Uncancel a tournament and recalculate status from its dates |
 | POST | `/api/admin/tournaments/matches/:matchId/simulate` | Simulate an immediate match and assign a sport-matched referee |
-| PATCH | `/api/admin/tournaments/matches/:matchId/result` | Record a match result |
 | POST | `/api/admin/referees` | Add a referee |
 | GET | `/api/admin/teams/pending` | List team creation requests for review |
 | PATCH | `/api/admin/teams/:teamId/decision` | Approve or reject a team |

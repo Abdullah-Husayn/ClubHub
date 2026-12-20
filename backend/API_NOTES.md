@@ -14,7 +14,7 @@
 - `POST /api/tournaments` — admin; create a single-elimination tournament (`sportId`, `name`, `startDate`, `endDate`, `entryFee`, `maxTeams`, `prize`).
 - `PATCH /api/tournaments/:tournamentId/status` — admin; update tournament status (`upcoming`, `in_progress`, `completed`, `cancelled`) and optional `winnerTeamId`.
 - Tournament match simulation is immediate and requires a sport-matched referee; referee availability is not tracked.
-- `PATCH /api/tournaments/matches/:matchId` — admin; record a non-empty result and selected `winnerTeamId` (including when the score is tied); match completion is derived from the saved result.
+- Match completion requires two scores with a clear winner; the winner is derived from the higher score and ties are rejected.
 
 ## Teams
 - `POST /api/teams/tournaments/:tournamentId/teams` — member; create a team for one upcoming tournament and become its leader/first member (`{ "name": "Team Name" }`). The tournament's admin-configured team size is applied automatically.

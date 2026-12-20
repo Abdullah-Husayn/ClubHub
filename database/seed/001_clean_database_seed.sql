@@ -250,9 +250,9 @@ BEGIN TRY
 
     -- Five scheduled finals; no result or winner is set before play.
     INSERT dbo.[match](tournament_id,court_id,referee_id,team1_id,team2_id,winner_team_id,
-                       round,round_number,slot_number,result,match_status)
+                       round,round_number,slot_number,match_status)
     SELECT tr.tournament_id,c.court_id,r.referee_id,t1.team_id,t2.team_id,NULL,
-           N'Final',1,1,NULL,'pending'
+           N'Final',1,1,'pending'
     FROM (VALUES (1,N'Football Cup',N'Football Pitch 1',N'Football Falcons',N'Football Tigers',N'Football'),
                  (2,N'Tennis Open',N'Tennis Court 1',N'Tennis Aces',N'Tennis Rockets',N'Tennis'),
                  (3,N'Padel Masters',N'Padel Court 1',N'Padel Stars',N'Padel Eagles',N'Padel'),

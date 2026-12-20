@@ -72,7 +72,6 @@ const INITIAL_STATE = {
             match_date: "2026-12-11",
             start_time: "18:00",
             end_time: "19:30",
-            result: null,
             status: "scheduled",
         },
         {
@@ -92,7 +91,6 @@ const INITIAL_STATE = {
             match_date: "2026-12-12",
             start_time: "19:00",
             end_time: "20:30",
-            result: null,
             status: "scheduled",
         },
     ],
