@@ -1,10 +1,10 @@
--- ============================================================================
--- Procedures: dbo.sp_referee_list, dbo.sp_referee_create, dbo.sp_referee_update
--- Purpose: List referees (with sport and assignment counts) and allow Admin
---          to add, edit, and toggle availability of referees.
--- Tables Touched: [referee], [sport], [match], [admin]
--- Caller: Backend referee API
--- ============================================================================
+
+
+
+
+
+
+
 
 CREATE OR ALTER PROCEDURE dbo.sp_referee_list
     @sport_id       INT = NULL,
@@ -145,7 +145,7 @@ BEGIN
         THROW 51400, 'UNAUTHORIZED_ADMIN', 1;
     IF NOT EXISTS (SELECT 1 FROM dbo.[referee] WHERE referee_id = @referee_id)
         THROW 51404, 'REFEREE_NOT_FOUND', 1;
-    -- Match history remains intact; the optional referee assignment is cleared.
+
     UPDATE dbo.[match] SET referee_id = NULL WHERE referee_id = @referee_id;
     DELETE FROM dbo.[referee] WHERE referee_id = @referee_id;
     SELECT @referee_id AS deleted_referee_id;

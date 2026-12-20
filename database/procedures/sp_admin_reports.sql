@@ -1,15 +1,15 @@
--- ============================================================================
--- Procedure: sp_admin_reports
--- Purpose: Returns club-wide managerial aggregates and detailed relational
---          datasets across all ClubHub domains for the Admin Reports UI.
--- Parameters: @admin_id INT
--- Tables Touched: [user], [member], [coach], [admin], [referee], [sport],
---                 [court], [court_maintenance], [booking], [membership_plan],
---                 [member_membership], [training_program], [program_enrollment],
---                 [coach_rating], [tournament], [team],
---                 [wallet_transaction]
--- Caller: Admin Module (GET /api/admin/reports)
--- ============================================================================
+
+
+
+
+
+
+
+
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_admin_reports
     @admin_id INT
 AS
@@ -19,7 +19,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @admin_id)
         THROW 51020, 'Administrator privileges required.', 1;
 
-    -- 1. Club overview counts & staff salary statistics
+
     SELECT
         (SELECT COUNT(*) FROM dbo.[member]) AS member_count,
         (SELECT COUNT(*) FROM dbo.[coach]) AS coach_count,
@@ -40,7 +40,7 @@ BEGIN
         SELECT salary FROM dbo.[referee]
     ) s;
 
-    -- 2. Detailed: Courts with sport, maintenance count, and booking count
+
     SELECT
         c.court_id,
         c.name AS court_name,
@@ -63,7 +63,7 @@ BEGIN
     ) b ON b.court_id = c.court_id
     ORDER BY c.price_per_hour DESC, c.name;
 
-    -- 3. Detailed: Court Bookings
+
     SELECT
         b.booking_id,
         COALESCE(
@@ -88,7 +88,7 @@ BEGIN
     JOIN dbo.sport sp ON sp.sport_id = c.sport_id
     ORDER BY b.play_date DESC, b.start_time DESC, b.booking_id DESC;
 
-    -- 4. Detailed: Court Maintenance History
+
     SELECT
         cm.maintenance_id,
         c.name AS court_name,
@@ -115,7 +115,7 @@ BEGIN
     JOIN dbo.[user] u ON u.user_id = cm.admin_id
     ORDER BY cm.start_date DESC, cm.maintenance_id DESC;
 
-    -- 5. Detailed: Membership Subscriptions
+
     SELECT
         mm.subscription_id,
         COALESCE(
@@ -134,7 +134,7 @@ BEGIN
     JOIN dbo.membership_plan mp ON mp.plan_id = mm.plan_id
     ORDER BY mm.start_date DESC, mm.subscription_id DESC;
 
-    -- 6. Detailed: Training Programs & Enrollment counts
+
     SELECT
         tp.program_id,
         tp.title,
@@ -161,7 +161,7 @@ BEGIN
     ) e ON e.program_id = tp.program_id
     ORDER BY tp.start_date DESC, tp.program_id DESC;
 
-    -- 7. Detailed: Coach Ratings
+
     SELECT
         cr.member_id,
         cr.coach_id,
@@ -186,7 +186,7 @@ BEGIN
     JOIN dbo.[user] mu ON mu.user_id = cr.member_id
     ORDER BY cr.created_at DESC, cr.member_id DESC, cr.coach_id DESC;
 
-    -- 8. Detailed: Tournaments
+
     SELECT
         tr.tournament_id,
         tr.name,
@@ -214,7 +214,7 @@ BEGIN
     LEFT JOIN dbo.team wt ON wt.team_id = tr.winner_team_id
     ORDER BY tr.tournament_id DESC;
 
-    -- 9. Detailed: Wallet Transactions
+
     IF OBJECT_ID('dbo.wallet_transaction', 'U') IS NOT NULL
     BEGIN
         SELECT

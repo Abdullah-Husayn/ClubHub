@@ -1,13 +1,13 @@
--- ============================================================================
--- Procedure: sp_update_court_maintenance
--- Purpose: Update a scheduled court maintenance window and return bookings that
---          now overlap the revised window.
--- Parameters: maintenance_id, admin_id, start_date, end_date, reason
--- Tables touched: court_maintenance, admin, court, booking, user
--- Called by: PUT /api/maintenance/:maintenanceId through maintenanceDao.
--- Only future scheduled records can be changed. Conflicts are returned for the
--- admin to review and cancel/refund through the existing booking workflow.
--- ============================================================================
+
+
+
+
+
+
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_update_court_maintenance
     @maintenance_id INT,
     @admin_id INT,

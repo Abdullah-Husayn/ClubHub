@@ -1,19 +1,19 @@
--- ============================================================================
--- Procedure: sp_create_admin
--- Purpose: Allows an existing Admin to create a new Admin account through the app.
--- Parameters:
---   @creator_admin_id  INT (The admin performing this action)
---   @user_name         VARCHAR(50) (NULL until the admin's first login)
---   @password_hash     VARCHAR(255)
---   @first_name        NVARCHAR(50) (NULL until the admin's first login)
---   @last_name         NVARCHAR(50) (NULL until the admin's first login)
---   @email             VARCHAR(100)
---   @phone             VARCHAR(25) (NULL until the admin's first login)
---   @salary            DECIMAL(10,2) = 0.00
--- Output: Returns the newly created Admin profile.
--- Tables Touched: [user], [admin]
--- Caller: Admin Module (POST /api/admin/create-admin)
--- ============================================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 CREATE OR ALTER PROCEDURE dbo.sp_create_admin
     @creator_admin_id  INT,
@@ -29,13 +29,13 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    -- Any existing administrator can add a new administrator.
+
     IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @creator_admin_id)
     BEGIN
         THROW 50003, 'UNAUTHORIZED_ADMIN', 1;
     END
 
-    -- 2. Check uniqueness
+
     IF EXISTS (SELECT 1 FROM dbo.[user] WHERE user_name = @user_name)
     BEGIN
         THROW 50001, 'USERNAME_TAKEN', 1;
@@ -46,7 +46,7 @@ BEGIN
         THROW 50002, 'EMAIL_TAKEN', 1;
     END
 
-    -- 3. Atomic insert into [user] and [admin]
+
     BEGIN TRANSACTION;
     BEGIN TRY
         INSERT INTO dbo.[user] (
@@ -72,7 +72,7 @@ BEGIN
 
         DECLARE @new_user_id INT = SCOPE_IDENTITY();
 
-        -- Insert into [admin] with hired_by_admin_id pointing to the creator
+
         INSERT INTO dbo.[admin] (
             user_id,
             hire_date,
@@ -88,7 +88,7 @@ BEGIN
 
         COMMIT TRANSACTION;
 
-        SELECT 
+        SELECT
             u.user_id,
             u.user_name,
             u.first_name,

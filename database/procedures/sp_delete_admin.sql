@@ -1,14 +1,14 @@
--- ============================================================================
--- Procedure: sp_delete_admin
--- Purpose: Allows only the Head Admin (hired_by_admin_id IS NULL) to remove
---          an existing non-head administrator account cleanly.
--- Parameters:
---   @requesting_admin_id  INT (Must be the Head Admin)
---   @target_admin_id      INT (The admin account to delete)
--- Tables Touched: [admin], [user], [coach], [court_maintenance], [team],
---                 [slot_hold], [booking]
--- Caller: Admin Module (DELETE /api/admin/admins/:adminId)
--- ============================================================================
+
+
+
+
+
+
+
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_delete_admin
     @requesting_admin_id INT,
     @target_admin_id INT
@@ -44,8 +44,8 @@ BEGIN
 
     BEGIN TRANSACTION;
     BEGIN TRY
-        -- Reassign any admins hired by the removed admin to the Head Admin
-        -- so hired_by_admin_id IS NULL stays unique to the Head Admin.
+
+
         UPDATE dbo.[admin]
         SET hired_by_admin_id = @requesting_admin_id
         WHERE hired_by_admin_id = @target_admin_id;
@@ -58,8 +58,8 @@ BEGIN
         SET admin_id = @requesting_admin_id
         WHERE admin_id = @target_admin_id;
 
-        -- Keep tournament ownership, cancellation history, and collected team
-        -- fees valid when an administrator account is removed.
+
+
         UPDATE dbo.tournament_cancellation
         SET cancelled_by_admin_id = @requesting_admin_id
         WHERE cancelled_by_admin_id = @target_admin_id;

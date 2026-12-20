@@ -1,11 +1,11 @@
--- ============================================================================
--- Procedure: dbo.sp_book_court
--- Purpose: Atomically validate, charge, and create a court booking.
--- Parameters: @member_id, @court_id, @play_date, @start_time, @duration.
--- Tables touched: booking, court, court_maintenance, training_session, match,
---                 member_membership, membership_plan, user.
--- Caller: Member booking API and legacy booking API.
--- ============================================================================
+
+
+
+
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_book_court
     @member_id       INT,
     @court_id        INT,

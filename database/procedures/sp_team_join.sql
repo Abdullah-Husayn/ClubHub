@@ -1,10 +1,10 @@
--- ============================================================================
--- Procedures: dbo.sp_team_join, dbo.sp_team_leave
--- Purpose: Request to join a leader-managed team or directly join a club-seeded team.
--- Parameters: @team_id INT, @member_id INT
--- Tables Touched: [member], [team], [team_member], [team_join_request]
--- Caller: Backend team API (member)
--- ============================================================================
+
+
+
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_team_join
     @team_id   INT,
     @member_id INT

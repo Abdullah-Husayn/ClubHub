@@ -1,4 +1,4 @@
--- Lists tournament teams and rosters; team status is no longer stored.
+
 CREATE OR ALTER PROCEDURE dbo.sp_team_list_for_member @member_id INT AS
 BEGIN
   SET NOCOUNT ON;

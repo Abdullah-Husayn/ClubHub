@@ -1,7 +1,7 @@
--- Purpose: Keep stored maintenance status aligned with its scheduled time window.
--- Parameters: None.
--- Tables touched: court_maintenance.
--- Caller: Backend maintenance scheduler and maintenance read operations.
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_sync_court_maintenance_status
 AS
 BEGIN

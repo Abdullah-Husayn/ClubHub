@@ -1,5 +1,5 @@
--- Edit the profile and salary of an added administrator.
--- Only the head administrator may edit another non-head administrator.
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_edit_admin
     @requesting_admin_id INT,
     @target_admin_id INT,

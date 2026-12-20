@@ -1,13 +1,13 @@
--- ============================================================================
--- Procedure: sp_add_court (SIMPLE STORED PROCEDURE)
--- Purpose: Adds a new sports court to the club system.
--- Parameters:
---   @name           NVARCHAR(100)
---   @sport_id       INT
---   @price_per_hour DECIMAL(10,2)
--- Output: Newly created court record.
--- Tables Touched: [court], [sport]
--- ============================================================================
+
+
+
+
+
+
+
+
+
+
 
 CREATE OR ALTER PROCEDURE dbo.sp_add_court
     @name           NVARCHAR(100),
@@ -42,7 +42,7 @@ BEGIN
 
     DECLARE @new_court_id INT = SCOPE_IDENTITY();
 
-    SELECT 
+    SELECT
         c.court_id,
         c.name,
         s.name AS sport_name,

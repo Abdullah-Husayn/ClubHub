@@ -1,8 +1,8 @@
--- Purpose: Atomically add funds to the authenticated coach's internal wallet,
---          record the wallet transaction, and notify the coach.
--- Parameters: @coach_id, @amount.
--- Tables touched: user, coach, wallet_transaction, notification, user_notification.
--- Caller: POST /api/coach/wallet/topup.
+
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_coach_wallet_topup
     @coach_id INT,
     @amount DECIMAL(10,2)

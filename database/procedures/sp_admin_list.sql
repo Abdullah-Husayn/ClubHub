@@ -1,7 +1,7 @@
--- Purpose: List every administrator for the Admin Team screen.
--- Parameters: @requesting_admin_id INT.
--- Tables touched: [admin], [user].
--- Caller: Admin API (GET /api/admin/admins).
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_admin_list
     @requesting_admin_id INT
 AS

@@ -1,10 +1,10 @@
--- ============================================================================
--- Procedure: sp_save_coach_rating
--- Purpose: Create or update the authenticated member's rating for a coach.
--- Parameters: @member_id, @coach_id, @score, @comment
--- Tables Touched: coach_rating, coach
--- Caller: Member data layer (POST /api/member/ratings)
--- ============================================================================
+
+
+
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_save_coach_rating
     @member_id INT,
     @coach_id INT,

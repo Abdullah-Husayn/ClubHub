@@ -1,7 +1,7 @@
--- Purpose: Add or remove a membership plan from the catalog.
--- Parameters: action, plan_id, name, price, duration_months, discount_percentage.
--- Tables touched: membership_plan, member_membership.
--- Caller: Admin membership plan endpoints.
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_manage_membership_plan
     @action VARCHAR(10),
     @plan_id INT = NULL,

@@ -1,7 +1,7 @@
--- Purpose: Search member and coach wallet owners and atomically credit a selected wallet.
--- Parameters: @search_text for search; @admin_id, @target_user_id, @amount, @note for credit.
--- Tables touched: user, admin, member, coach, wallet_transaction, notification, user_notification.
--- Caller: GET/POST /api/wallet/admin/users and /api/wallet/admin/credit (admin only).
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_admin_wallet_users
     @search_text NVARCHAR(100) = NULL
 AS

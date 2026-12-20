@@ -1,5 +1,5 @@
--- Return fixed hourly slots and their current availability for a court/date.
--- Caller: GET /api/courts/:courtId/slots
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_get_court_slots
     @court_id INT,
     @play_date DATE,

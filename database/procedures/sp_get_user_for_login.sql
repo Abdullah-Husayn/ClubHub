@@ -1,12 +1,12 @@
--- ============================================================================
--- Procedure: sp_get_user_for_login
--- Purpose: Retrieves user credentials and acceptance status by username or email.
--- Parameters:
---   @identifier VARCHAR(100) (User can log in using either email or username)
--- Output: Single row with user details, password_hash, user_type, and coach approval status.
--- Tables Touched: [user], [coach], [admin], [member]
--- Caller: Auth Module (POST /api/auth/login)
--- ============================================================================
+
+
+
+
+
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_get_user_for_login
     @identifier VARCHAR(100)
 AS
@@ -23,10 +23,10 @@ BEGIN
         u.phone,
         u.wallet_balance,
         u.user_type AS role,
-        -- Coach status: pending if is_accepted=0, active if is_accepted=1
-        -- For admin and member, status is always 'active'
-        CASE 
-            WHEN u.user_type = 'coach' THEN 
+
+
+        CASE
+            WHEN u.user_type = 'coach' THEN
                 CASE WHEN c.is_accepted = 1 THEN 'active' ELSE 'pending' END
             ELSE 'active'
         END AS status,

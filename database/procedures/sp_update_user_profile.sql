@@ -1,7 +1,7 @@
--- Purpose: Update a user's name and phone; set username only once for an admin completing first login.
--- Parameters: user_id, first_name, last_name, phone, optional initial user_name.
--- Tables touched: user.
--- Caller: PUT /api/auth/me.
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_update_user_profile
     @user_id INT,
     @first_name NVARCHAR(50),
@@ -35,10 +35,10 @@ BEGIN
 END;
 GO
 
--- Purpose: Return a password hash to backend auth code for current-password verification.
--- Parameters: user_id.
--- Tables touched: user.
--- Caller: POST /api/auth/change-password.
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_get_user_password_hash @user_id INT AS
 BEGIN
     SET NOCOUNT ON;
@@ -46,10 +46,10 @@ BEGIN
 END;
 GO
 
--- Purpose: Replace a user's password hash after backend verification of the current password.
--- Parameters: user_id, bcrypt password_hash.
--- Tables touched: user.
--- Caller: POST /api/auth/change-password.
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_set_user_password @user_id INT, @password_hash VARCHAR(255) AS
 BEGIN
     SET NOCOUNT ON;

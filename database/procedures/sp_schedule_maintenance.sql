@@ -1,18 +1,18 @@
--- ============================================================================
--- Procedure: sp_schedule_maintenance
--- Purpose: Allows an Admin to schedule a court maintenance period and blocks the court.
--- Rules:
---   - Dates must be valid (end_date > start_date).
---   - Lists all confirmed bookings that conflict with the scheduled maintenance.
--- Parameters:
---   @court_id    INT
---   @admin_id    INT
---   @start_date  DATETIME2
---   @end_date    DATETIME2
---   @reason      NVARCHAR(255)
--- Output: Returns created maintenance record and list of conflicting bookings.
--- Tables Touched: [court_maintenance], [court], [admin], [booking]
--- ============================================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 CREATE OR ALTER PROCEDURE dbo.sp_schedule_maintenance
     @court_id    INT,
@@ -26,28 +26,28 @@ BEGIN
     SET XACT_ABORT ON;
     DECLARE @now DATETIME2(0) = CONVERT(DATETIME2(0), SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'Egypt Standard Time');
 
-    -- 1. Validate Admin
+
     IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @admin_id)
     BEGIN
         THROW 55001, 'UNAUTHORIZED_ADMIN', 1;
     END
 
-    -- 2. Validate Court
+
     IF NOT EXISTS (SELECT 1 FROM dbo.[court] WHERE court_id = @court_id)
     BEGIN
         THROW 55002, 'COURT_NOT_FOUND', 1;
     END
 
-    -- 3. Validate Dates
+
     IF @start_date <= @now OR @end_date <= @start_date
     BEGIN
         THROW 55003, 'INVALID_MAINTENANCE_DATES', 1;
     END
 
-    -- 4. Create maintenance record
+
     BEGIN TRANSACTION;
     BEGIN TRY
-        -- Lock the court row to serialize match and maintenance scheduling.
+
         DECLARE @locked_court_id INT;
         SELECT @locked_court_id = court_id
         FROM dbo.[court] WITH (UPDLOCK, HOLDLOCK)
@@ -87,8 +87,8 @@ BEGIN
 
         COMMIT TRANSACTION;
 
-        -- Return the maintenance details
-        SELECT 
+
+        SELECT
             m.maintenance_id,
             c.name AS court_name,
             m.start_date,
@@ -100,8 +100,8 @@ BEGIN
         JOIN dbo.[court] c ON m.court_id = c.court_id
         WHERE m.maintenance_id = @new_maintenance_id;
 
-        -- Also return any conflicting bookings for the admin to review/cancel
-        SELECT 
+
+        SELECT
             b.booking_id,
             b.member_id,
             u.first_name + ' ' + u.last_name AS member_name,

@@ -1,22 +1,22 @@
--- ============================================================================
--- Single-Elimination Tournament Stored Procedures
--- One-step creation (immediately opens registration),
--- atomic Simulate Match (court availability + referee + score + advancement),
--- no audit trail table, no date/time scheduling.
--- Procedures:
---   - dbo.sp_tournament_generate_bracket
---   - dbo.sp_admin_save_tournament
---   - dbo.sp_tournament_create
---   - dbo.sp_tournament_cancel
---   - dbo.sp_admin_delete_tournament
---   - dbo.sp_member_create_tournament_team
---   - dbo.sp_tournament_add_roster_member
---   - dbo.sp_member_lookup_for_team
---   - dbo.sp_match_simulate
---   - dbo.sp_tournament_list
---   - dbo.sp_tournament_get
---   - dbo.sp_admin_get_tournament_data
--- ============================================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 CREATE OR ALTER PROCEDURE dbo.sp_tournament_generate_bracket
     @tournament_id INT
@@ -52,7 +52,7 @@ BEGIN
         WHEN 16 THEN 4
     END;
 
-    -- Randomized saved draw
+
     DECLARE @seeds TABLE (
         seed_num INT IDENTITY(1,1) PRIMARY KEY,
         team_id INT NOT NULL
@@ -71,7 +71,7 @@ BEGIN
         PRIMARY KEY (round_number, slot_number)
     );
 
-    -- Create rounds from Final backwards so next_match_id is known immediately
+
     DECLARE @r INT = @total_rounds;
     WHILE @r >= 1
     BEGIN
@@ -129,7 +129,7 @@ BEGIN
         SET @r -= 1;
     END;
 
-    -- Populate source_match1_id / source_match2_id for "Winner of ..." display
+
     UPDATE m
     SET source_match1_id = s1.match_id,
         source_match2_id = s2.match_id
@@ -165,7 +165,7 @@ BEGIN
 
     SET @name = NULLIF(LTRIM(RTRIM(@name)), N'');
 
-    -- Create tournament in one step and open registration.
+
     IF @tournament_id IS NULL
     BEGIN
         IF @name IS NULL THROW 51301, 'TOURNAMENT_NAME_REQUIRED', 1;
@@ -247,7 +247,7 @@ BEGIN
         IF @next_fee < 0 OR @next_fee > 99999999.99 OR @next_prize < 0 OR @next_prize > 99999999.99
             THROW 51305, 'INVALID_AMOUNT', 1;
 
-        -- Financial & structural settings stay locked after creation
+
         IF (
             @next_sport <> @cur_sport
             OR @next_max <> @cur_max
@@ -463,7 +463,7 @@ BEGIN
         IF @current_team_count >= @max_teams
             THROW 51407, 'TOURNAMENT_TEAM_LIMIT_REACHED', 1;
 
-        -- Build roster table including leader
+
         DECLARE @roster TABLE (member_id INT PRIMARY KEY);
         INSERT INTO @roster (member_id) VALUES (@member_id);
 
@@ -574,7 +574,7 @@ BEGIN
         INSERT INTO dbo.user_notification (notification_id, user_id, is_read)
         VALUES (@notification_id, @member_id, 0);
 
-        -- If tournament just reached capacity, lock registration and generate bracket
+
         IF (@current_team_count + 1) = @max_teams
             EXEC dbo.sp_tournament_generate_bracket @tournament_id = @tournament_id;
 
@@ -697,9 +697,9 @@ BEGIN
 END;
 GO
 
--- Atomic Simulate Match: checks court availability right now (sport, status,
--- maintenance, bookings, training sessions), validates referee & non-tied score,
--- records final result, eliminates loser, advances winner, and pays prize on Final.
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_match_simulate
     @admin_user_id INT,
     @match_id INT,
@@ -756,7 +756,7 @@ BEGIN
         IF @team1_id IS NULL OR @team2_id IS NULL
             THROW 51357, 'MATCH_PARTICIPANTS_TBD', 1;
 
-        -- Validate court exists, matches sport, is open, and is free RIGHT NOW
+
         DECLARE @c_sport_id INT, @c_status VARCHAR(20);
         SELECT @c_sport_id = sport_id, @c_status = status
         FROM dbo.court WITH (UPDLOCK, HOLDLOCK)
@@ -795,7 +795,7 @@ BEGIN
         )
             THROW 51332, 'COURT_BLOCKED_TRAINING', 1;
 
-        -- Validate referee exists, is available, and matches sport
+
         DECLARE @r_sport_id INT, @r_available BIT;
         SELECT @r_sport_id = sport_id, @r_available = is_available
         FROM dbo.referee WITH (UPDLOCK, HOLDLOCK)
@@ -805,7 +805,7 @@ BEGIN
         IF @r_available = 0 THROW 51335, 'REFEREE_UNAVAILABLE', 1;
         IF @r_sport_id <> @t_sport_id THROW 51336, 'REFEREE_SPORT_MISMATCH', 1;
 
-        -- Record result & advance winner atomically
+
         DECLARE @winner_id INT = CASE WHEN @team1_score > @team2_score THEN @team1_id ELSE @team2_id END;
         DECLARE @loser_id INT = CASE WHEN @team1_score > @team2_score THEN @team2_id ELSE @team1_id END;
         DECLARE @display_result NVARCHAR(100) = CONCAT(@team1_score, N'–', @team2_score);
@@ -841,7 +841,7 @@ BEGIN
         END
         ELSE
         BEGIN
-            -- Final completed: crown champion and pay prize once
+
             DECLARE @winner_name NVARCHAR(100), @winner_leader_id INT;
             SELECT @winner_name = name, @winner_leader_id = head_member_id
             FROM dbo.team WHERE team_id = @winner_id;
@@ -927,7 +927,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1. Tournament summary
+
     SELECT
         t.tournament_id,
         t.name,
@@ -950,7 +950,7 @@ BEGIN
     LEFT JOIN dbo.tournament_cancellation c ON c.tournament_id = t.tournament_id
     WHERE t.tournament_id = @tournament_id;
 
-    -- 2. Teams
+
     SELECT
         tm.team_id,
         tm.name AS team_name,
@@ -970,7 +970,7 @@ BEGIN
     WHERE tm.tournament_id = @tournament_id
     ORDER BY tm.name ASC;
 
-    -- 3. Bracket matches
+
     SELECT
         m.match_id,
         m.tournament_id,
@@ -1006,7 +1006,7 @@ BEGIN
     WHERE m.tournament_id = @tournament_id
     ORDER BY COALESCE(m.round_number, 99) ASC, COALESCE(m.slot_number, m.match_id) ASC;
 
-    -- 4. Team rosters
+
     SELECT
         mem.team_id,
         mem.member_id,
@@ -1026,7 +1026,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1. Tournaments
+
     SELECT
         t.tournament_id,
         t.name,
@@ -1058,7 +1058,7 @@ BEGIN
         END,
         t.tournament_id DESC;
 
-    -- 2. Teams
+
     SELECT
         tm.team_id,
         tm.name,
@@ -1085,7 +1085,7 @@ BEGIN
         tm.amount_paid, tm.is_eliminated, tm.registration_status, tm.fee_refunded_at
     ORDER BY tr.name, tm.name;
 
-    -- 3. Matches & bracket slots
+
     SELECT
         m.match_id,
         m.tournament_id,
@@ -1120,7 +1120,7 @@ BEGIN
     LEFT JOIN dbo.referee r ON r.referee_id = m.referee_id
     ORDER BY m.tournament_id DESC, COALESCE(m.round_number, 99) ASC, COALESCE(m.slot_number, m.match_id) ASC;
 
-    -- 4. Referees
+
     SELECT r.referee_id, r.first_name, r.last_name, r.phone, r.salary, r.is_available, r.sport_id, s.name AS sport_name
     FROM dbo.referee r
     JOIN dbo.sport s ON s.sport_id = r.sport_id

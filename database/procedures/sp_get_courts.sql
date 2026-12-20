@@ -1,11 +1,11 @@
--- ============================================================================
--- Procedure: sp_get_courts
--- Purpose: List courts with an effective status derived from scheduled
---          maintenance windows, so admins do not have to change it manually.
--- Parameters: optional sport_id and effective status filters.
--- Tables touched: court, sport, court_maintenance
--- Called by: GET /api/courts through courtDao.
--- ============================================================================
+
+
+
+
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_get_courts
     @sport_id INT = NULL,
     @status VARCHAR(20) = NULL
@@ -44,9 +44,9 @@ BEGIN
                       AND m.status = 'scheduled'
                       AND m.start_date > @now
                 ) THEN 'scheduled'
-                -- Older admin screens persisted this temporary state directly
-                -- on court.status. Treat it as available once its maintenance
-                -- window is no longer active.
+
+
+
                 WHEN c.status = 'maintenance' THEN 'available'
                 ELSE c.status
             END AS status

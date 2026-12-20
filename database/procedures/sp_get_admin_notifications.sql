@@ -1,7 +1,7 @@
--- Purpose: List notifications already addressed to an administrator.
--- Parameters: admin user_id.
--- Tables touched: admin, user_notification, notification.
--- Caller: GET /api/admin/notifications.
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_get_admin_notifications @admin_id INT AS
 BEGIN
     SET NOCOUNT ON;
@@ -15,10 +15,10 @@ BEGIN
 END;
 GO
 
--- Purpose: Mark one or all of an administrator's notifications as read.
--- Parameters: admin user_id, optional notification_id.
--- Tables touched: admin, user_notification.
--- Caller: PATCH /api/admin/notifications/read.
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_mark_admin_notifications_read
     @admin_id INT, @notification_id INT = NULL AS
 BEGIN

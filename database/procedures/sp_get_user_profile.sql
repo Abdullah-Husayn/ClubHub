@@ -1,13 +1,13 @@
--- ============================================================================
--- Procedure: sp_get_user_profile
--- Purpose: Retrieves complete user profile information by user_id
--- Parameters:
---   @user_id INT
--- Output: Full user row including composite name parts, contact info,
---         wallet balance, and role-specific details (sport, bio, salary, etc.)
--- Tables Touched: [user], [coach], [admin], [sport]
--- Caller: Auth Module (GET /api/auth/me)
--- ============================================================================
+
+
+
+
+
+
+
+
+
+
 
 CREATE OR ALTER PROCEDURE dbo.sp_get_user_profile
     @user_id INT
@@ -15,7 +15,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SELECT 
+    SELECT
         u.user_id,
         u.user_name,
         u.first_name,
@@ -25,11 +25,11 @@ BEGIN
         u.wallet_balance,
         u.user_type AS role,
         u.created_at,
-        -- Coach specific fields
+
         c.bio AS coach_bio,
         c.is_accepted AS coach_is_accepted,
         s.name AS coach_sport_name,
-        -- Admin specific fields
+
         a.salary AS admin_salary,
         a.hire_date AS admin_hire_date,
         a.hired_by_admin_id

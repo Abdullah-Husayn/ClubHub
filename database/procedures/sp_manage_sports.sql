@@ -23,44 +23,44 @@ BEGIN
 
     BEGIN TRANSACTION;
     BEGIN TRY
-        -- Delete programs while their coaches still identify this sport.
+
         DELETE FROM dbo.[training_program]
         WHERE coach_id IN (SELECT user_id FROM dbo.coach WHERE sport_id = @sport_id);
 
-        -- 1. Detach coaches from this sport
+
         UPDATE dbo.[coach]
         SET sport_id = NULL
         WHERE sport_id = @sport_id;
 
-        -- 2. Delete matches tied to tournaments of this sport
+
         DELETE m
         FROM dbo.[match] m
         JOIN dbo.[tournament] t ON m.tournament_id = t.tournament_id
         WHERE t.sport_id = @sport_id;
 
-        -- 3. Delete tournaments and teams of this sport
-        -- Clear the winner reference first; deleting the tournament then
-        -- cascades to its teams through team.tournament_id.
+
+
+
         UPDATE dbo.[tournament] SET winner_team_id = NULL WHERE sport_id = @sport_id;
         DELETE FROM dbo.[tournament] WHERE sport_id = @sport_id;
 
-        -- 4. Delete training sessions on courts of this sport, then training programs of this sport
+
         DELETE ts
         FROM dbo.[training_session] ts
         JOIN dbo.[court] c ON ts.court_id = c.court_id
         WHERE c.sport_id = @sport_id;
 
-        -- 5. Delete bookings on courts of this sport
+
         DELETE b
         FROM dbo.[booking] b
         JOIN dbo.[court] c ON b.court_id = c.court_id
         WHERE c.sport_id = @sport_id;
 
-        -- 6. Delete courts (maintenance cascades) and referees of this sport
+
         DELETE FROM dbo.[court] WHERE sport_id = @sport_id;
         DELETE FROM dbo.[referee] WHERE sport_id = @sport_id;
 
-        -- 7. Delete the sport itself
+
         DELETE FROM dbo.sport WHERE sport_id = @sport_id;
 
         COMMIT TRANSACTION;

@@ -1,5 +1,5 @@
--- Legacy public status route currently supports cancellation only.
--- Keep all cancellation/refund behavior centralized in the tournament workflow.
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_tournament_update_status
     @admin_user_id INT,
     @tournament_id INT,

@@ -1,9 +1,9 @@
--- ============================================================================
--- Procedures: dbo.sp_team_join_requests, dbo.sp_team_join_request_decide
--- Purpose: Let team leaders review member requests to join their team.
--- Tables Touched: [team], [member], [team_join_request], [team_member], [user]
--- Caller: Backend team API (member leader)
--- ============================================================================
+
+
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_team_join_requests
     @team_id INT,
     @leader_member_id INT

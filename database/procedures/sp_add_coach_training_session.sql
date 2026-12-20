@@ -1,11 +1,11 @@
--- Purpose: Atomically reserve a court for a coach training session, charge the
---          coach's wallet, record the wallet transaction, and notify the coach.
--- Parameters: @coach_id, @program_id, @session_number, @court_id,
---             @session_date, @start_time, @duration_hours.
--- Tables touched: coach, training_program, court, booking, court_maintenance,
---                 training_session, match, user, wallet_transaction,
---                 notification, user_notification.
--- Caller: POST /api/coach/programs/:programId/sessions.
+
+
+
+
+
+
+
+
 CREATE OR ALTER PROCEDURE dbo.sp_add_coach_training_session
     @coach_id INT,
     @program_id INT,
