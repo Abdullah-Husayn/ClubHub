@@ -13,7 +13,11 @@ BEGIN
 
     SELECT
         u.user_id,
+        u.user_name,
+        u.first_name,
+        u.last_name,
         u.email,
+        u.phone,
         NULLIF(LTRIM(RTRIM(CONCAT(u.first_name, N' ', u.last_name))), N'') AS admin_name,
         a.salary,
         a.hire_date,

@@ -195,15 +195,13 @@ BEGIN
         tr.max_teams,
         COALESCE(tt.registered_teams, 0) AS registered_teams,
         tr.prize,
-        COALESCE(wt.name, tr.winner_team_name_snapshot) AS winner_name,
-        tr.start_date,
-        tr.end_date,
+        wt.name AS winner_name,
+        CAST(NULL AS DATE) AS start_date,
+        CAST(NULL AS DATE) AS end_date,
         CASE
-            WHEN tr.status = 'cancelled' THEN 'cancelled'
-            WHEN tr.winner_team_id IS NOT NULL OR tr.winner_team_name_snapshot IS NOT NULL THEN 'completed'
-            WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time') < tr.start_date THEN 'upcoming'
-            WHEN CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Egypt Standard Time') > tr.end_date THEN 'completed'
-            ELSE 'in_progress'
+            WHEN tr.status IN ('completed', 'cancelled') THEN tr.status
+            WHEN tr.winner_team_id IS NOT NULL THEN 'completed'
+            ELSE tr.status
         END AS status
     FROM dbo.tournament tr
     JOIN dbo.sport sp ON sp.sport_id = tr.sport_id
@@ -214,7 +212,7 @@ BEGIN
         GROUP BY tournament_id
     ) tt ON tt.tournament_id = tr.tournament_id
     LEFT JOIN dbo.team wt ON wt.team_id = tr.winner_team_id
-    ORDER BY tr.start_date DESC, tr.tournament_id DESC;
+    ORDER BY tr.tournament_id DESC;
 
     -- 9. Detailed: Wallet Transactions
     IF OBJECT_ID('dbo.wallet_transaction', 'U') IS NOT NULL

@@ -58,6 +58,16 @@ BEGIN
         SET admin_id = @requesting_admin_id
         WHERE admin_id = @target_admin_id;
 
+        -- Keep tournament ownership, cancellation history, and collected team
+        -- fees valid when an administrator account is removed.
+        UPDATE dbo.tournament_cancellation
+        SET cancelled_by_admin_id = @requesting_admin_id
+        WHERE cancelled_by_admin_id = @target_admin_id;
+
+        UPDATE dbo.team
+        SET fee_paid_to_admin_id = @requesting_admin_id
+        WHERE fee_paid_to_admin_id = @target_admin_id;
+
         IF COL_LENGTH('dbo.team', 'reviewed_by_admin_id') IS NOT NULL
         BEGIN
             DECLARE @team_update_sql NVARCHAR(MAX) = N'

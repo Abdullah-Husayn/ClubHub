@@ -169,9 +169,10 @@ npm run dev --workspace backend
 
 ## Database setup and deployment
 
-- `npm run setup-db` creates the configured database if needed, applies the six base schema files, and deploys all stored procedure files. It is the single schema setup command for a fresh database; it does not erase or migrate an existing one.
-- `npm run seed-db` loads the clean, repeatable demo dataset from `database/seed/001_submission_demo_data.sql` after schema setup. It creates demo catalog records and login accounts; it does not reset or delete existing database data.
-Schema creation lives in `database/schema/001` through `006`. Procedures are maintained under `database/procedures/`; `setup-db` discovers and deploys every `sp_*.sql` file.
+- `npm run setup-db` creates the configured database if needed, applies the 28 final table schema files, removes the retired `app_schema_migrations`, `tournament_wallet_ledger`, and `tournament_match_audit` tables when present, and deploys all active stored procedure files. Use an empty database for a completely fresh schema; setup does not migrate arbitrary old table definitions.
+- `npm run seed-db` runs `database/seed/001_clean_database_seed.sql` after schema setup. **It deletes all rows from all user tables in the configured database, then inserts the demo dataset in one transaction.** Review the target database before running it.
+- `npm run rebuild-db` drops all user tables and stored procedures in the configured database, recreates the 28 table schemas and procedures, then runs the clean seed. This permanently deletes the current database contents.
+Each table has a separate comment-free SQL file under `database/schema/`. `setup-db` applies them in foreign-key dependency order. Procedures are maintained under `database/procedures/`; `setup-db` discovers and deploys every `sp_*.sql` file.
 
 Schema setup and demo data are separate commands: run `npm run setup-db` first, then `npm run seed-db`. Coach dashboard examples can be added separately with `npm run seed:coach-dashboard --workspace backend`.
 

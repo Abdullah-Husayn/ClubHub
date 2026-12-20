@@ -18,6 +18,7 @@ import {
     acceptCoach,
     createAdminAccount,
     deleteAdminAccount,
+    updateAdminAccount,
     fetchAdminTeam,
     fetchSports,
     createSport,
@@ -1270,6 +1271,9 @@ function AdminsSection({ showFeedback, lang, isHeadAdmin, currentUserId }) {
     const [errors, setErrors] = useState({});
     const [saving, setSaving] = useState(false);
     const [deletingAdminId, setDeletingAdminId] = useState(null);
+    const [updatingAdminId, setUpdatingAdminId] = useState(null);
+    const [editingAdminId, setEditingAdminId] = useState(null);
+    const [editAdminForm, setEditAdminForm] = useState({ userName: "", password: "", firstName: "", lastName: "", email: "", phone: "", salary: "" });
     const [admins, setAdmins] = useState([]);
     const [loadingAdmins, setLoadingAdmins] = useState(true);
     const [adminsError, setAdminsError] = useState("");
@@ -1335,6 +1339,40 @@ function AdminsSection({ showFeedback, lang, isHeadAdmin, currentUserId }) {
         }
     };
 
+    const startEditAdmin = (admin) => {
+        setEditingAdminId(admin.user_id);
+        setEditAdminForm({ userName: admin.user_name || "", password: "", firstName: admin.first_name || "", lastName: admin.last_name || "", email: admin.email || "", phone: admin.phone || "", salary: String(admin.salary ?? 0) });
+    };
+
+    const handleSaveAdmin = async (admin) => {
+        const salaryValue = Number(editAdminForm.salary);
+        if (!/^[a-zA-Z0-9_]{3,50}$/.test(editAdminForm.userName.trim())
+            || (editAdminForm.password && editAdminForm.password.length < 8)
+            || !editAdminForm.firstName.trim() || !editAdminForm.lastName.trim()
+            || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editAdminForm.email.trim())
+            || !Number.isFinite(salaryValue) || salaryValue < 0 || salaryValue > 99999999.99) {
+            showFeedback("error", t(lang, "Enter valid name, email, and salary details.", "أدخل اسمًا وبريدًا وراتبًا صحيحًا."));
+            return;
+        }
+        setUpdatingAdminId(admin.user_id);
+        try {
+            await updateAdminAccount(admin.user_id, {
+                userName: editAdminForm.userName.trim(),
+                ...(editAdminForm.password ? { password: editAdminForm.password } : {}),
+                firstName: editAdminForm.firstName.trim(),
+                lastName: editAdminForm.lastName.trim(),
+                email: editAdminForm.email.trim().toLowerCase(),
+                phone: editAdminForm.phone.trim() || null,
+                salary: salaryValue,
+            });
+            setEditingAdminId(null);
+            showFeedback("success", t(lang, "Administrator updated.", "تم تحديث بيانات المشرف."));
+            await loadAdmins();
+        } catch (error) {
+            showFeedback("error", error.message || t(lang, "Could not update administrator.", "تعذر تحديث المشرف."));
+        } finally { setUpdatingAdminId(null); }
+    };
+
     return <div className="adm-section">
         <div className="adm-page-header"><div><h2 className="adm-page-title">{t(lang, "Admin Team", "فريق المشرفين")}</h2><p className="adm-page-sub">{isHeadAdmin ? t(lang, "View administrators, add new accounts, or remove added administrators.", "استعرض المشرفين وأضف حسابات جديدة أو احذف المشرفين المضافين.") : t(lang, "View administrators and add a new admin account.", "استعرض المشرفين وأضف حساب مشرف جديد.")}</p></div><button className="adm-btn adm-btn--light" type="button" onClick={() => void loadAdmins()} disabled={loadingAdmins}><DashboardIcon name="refresh" size={15} />{loadingAdmins ? t(lang, "Loading…", "جارٍ التحميل…") : t(lang, "Refresh", "تحديث")}</button></div>
         <div className="adm-card"><form className="adm-form" onSubmit={submit} noValidate>
@@ -1352,18 +1390,21 @@ function AdminsSection({ showFeedback, lang, isHeadAdmin, currentUserId }) {
                 : loadingAdmins ? <p className="adm-empty">{t(lang, "Loading administrators…", "جارٍ تحميل المشرفين…")}</p>
                     : admins.length === 0 ? <p className="adm-empty">{t(lang, "No administrators found.", "لم يتم العثور على مشرفين.")}</p>
                         : <div className="adm-table-wrap"><table className="adm-table"><thead><tr>
-                            <th>{t(lang, "Administrator", "المشرف")}</th><th>{t(lang, "Email", "البريد الإلكتروني")}</th><th>{t(lang, "Monthly salary", "الراتب الشهري")}</th><th>{t(lang, "Hire date", "تاريخ التعيين")}</th><th>{t(lang, "Added by", "أضافه")}</th><th>{t(lang, "Account", "الحساب")}</th>{isHeadAdmin && <th>{t(lang, "Actions", "الإجراءات")}</th>}
+                            <th>{t(lang, "Administrator", "المشرف")}</th><th>Username</th><th>{t(lang, "Email", "البريد الإلكتروني")}</th><th>{t(lang, "Phone", "الهاتف")}</th><th>{t(lang, "Monthly salary", "الراتب الشهري")}</th><th>{t(lang, "Hire date", "تاريخ التعيين")}</th><th>{t(lang, "Added by", "أضافه")}</th><th>{t(lang, "Account", "الحساب")}</th>{isHeadAdmin && <th>{t(lang, "Actions", "الإجراءات")}</th>}
                         </tr></thead><tbody>{admins.map((admin) => {
                             const isPrimaryHead = Boolean(admin.is_head_admin) || admin.hired_by_admin_id == null;
-                            const canDelete = isHeadAdmin && !isPrimaryHead && admin.user_id !== currentUserId;
+                            const canDelete = isHeadAdmin && !isPrimaryHead && Number(admin.user_id) !== Number(currentUserId);
+                            const isEditing = Number(editingAdminId) === Number(admin.user_id);
                             return <tr key={admin.user_id}>
-                                <td>{admin.admin_name || t(lang, "Profile pending", "بانتظار استكمال البيانات")}</td>
-                                <td dir="ltr">{admin.email}</td>
-                                <td>{fmtMoney(admin.salary)}</td>
+                                <td>{isEditing ? <div style={{ display: "grid", gap: "0.25rem" }}><input className="adm-input" aria-label="First name" value={editAdminForm.firstName} onChange={(event) => setEditAdminForm({ ...editAdminForm, firstName: event.target.value })} /><input className="adm-input" aria-label="Last name" value={editAdminForm.lastName} onChange={(event) => setEditAdminForm({ ...editAdminForm, lastName: event.target.value })} /><input className="adm-input" aria-label="New password (optional)" type="password" autoComplete="new-password" placeholder="New password (optional)" value={editAdminForm.password} onChange={(event) => setEditAdminForm({ ...editAdminForm, password: event.target.value })} /></div> : admin.admin_name || t(lang, "Profile pending", "بانتظار استكمال البيانات")}</td>
+                                <td dir="ltr">{isEditing ? <input className="adm-input" aria-label="Username" value={editAdminForm.userName} onChange={(event) => setEditAdminForm({ ...editAdminForm, userName: event.target.value })} /> : admin.user_name || "�"}</td>
+                                <td dir="ltr">{isEditing ? <input className="adm-input" aria-label="Email" type="email" value={editAdminForm.email} onChange={(event) => setEditAdminForm({ ...editAdminForm, email: event.target.value })} /> : admin.email}</td>
+                                <td dir="ltr">{isEditing ? <input className="adm-input" aria-label="Phone" value={editAdminForm.phone} onChange={(event) => setEditAdminForm({ ...editAdminForm, phone: event.target.value })} /> : admin.phone || "—"}</td>
+                                <td>{isEditing ? <input className="adm-input" aria-label="Salary" type="number" min="0" max="99999999.99" step="0.01" value={editAdminForm.salary} onChange={(event) => setEditAdminForm({ ...editAdminForm, salary: event.target.value })} /> : fmtMoney(admin.salary)}</td>
                                 <td>{fmtDate(admin.hire_date, lang)}</td>
                                 <td>{admin.hired_by_admin_name || (admin.hired_by_admin_id ? t(lang, "Administrator", "مشرف") : t(lang, "Original administrator", "المشرف الأساسي"))}</td>
                                 <td>{admin.admin_name ? t(lang, "Active", "نشط") : t(lang, "Needs profile setup", "يحتاج استكمال البيانات")}</td>
-                                {isHeadAdmin && <td>{canDelete ? <button type="button" className="adm-btn adm-btn--danger adm-btn--sm" disabled={deletingAdminId === admin.user_id} onClick={() => void handleDeleteAdmin(admin)}>{deletingAdminId === admin.user_id ? t(lang, "Removing…", "جارٍ الحذف…") : t(lang, "Delete", "حذف")}</button> : <span className="adm-card-sub">{t(lang, "Protected", "محمي")}</span>}</td>}
+                                {isHeadAdmin && <td>{canDelete ? (isEditing ? <div style={{ display: "flex", gap: "0.35rem" }}><button type="button" className="adm-btn adm-btn--primary adm-btn--sm" disabled={updatingAdminId === admin.user_id} onClick={() => void handleSaveAdmin(admin)}>{updatingAdminId === admin.user_id ? t(lang, "Saving…", "جارٍ الحفظ…") : t(lang, "Save", "حفظ")}</button><button type="button" className="adm-btn adm-btn--light adm-btn--sm" disabled={updatingAdminId === admin.user_id} onClick={() => setEditingAdminId(null)}>{t(lang, "Cancel", "إلغاء")}</button></div> : <div style={{ display: "flex", gap: "0.35rem" }}><button type="button" className="adm-btn adm-btn--light adm-btn--sm" disabled={deletingAdminId === admin.user_id || updatingAdminId === admin.user_id} onClick={() => startEditAdmin(admin)}>{t(lang, "Edit", "تعديل")}</button><button type="button" className="adm-btn adm-btn--danger adm-btn--sm" disabled={deletingAdminId === admin.user_id || updatingAdminId === admin.user_id} onClick={() => void handleDeleteAdmin(admin)}>{deletingAdminId === admin.user_id ? t(lang, "Removing…", "جارٍ الحذف…") : t(lang, "Delete", "حذف")}</button></div>) : <span className="adm-card-sub">{t(lang, "Protected", "محمي")}</span>}</td>}
                             </tr>;
                         })}</tbody></table></div>}
         </section>

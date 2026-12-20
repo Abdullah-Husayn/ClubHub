@@ -400,6 +400,52 @@ export async function deleteAdminFromDb(requestingAdminId, targetAdminId) {
     return { deleted_user_id: removed.user_id, email: removed.email };
 }
 
+export async function updateAdminInDb({ requestingAdminId, targetAdminId, userName, passwordHash = null, firstName, lastName, email, phone, salary }) {
+    const pool = await getDbPool();
+    if (pool) {
+        try {
+            const result = await pool.request()
+                .input('requesting_admin_id', sql.Int, requestingAdminId)
+                .input('target_admin_id', sql.Int, targetAdminId)
+                .input('user_name', sql.VarChar(50), userName)
+                .input('password_hash', sql.VarChar(255), passwordHash)
+                .input('first_name', sql.NVarChar(50), firstName)
+                .input('last_name', sql.NVarChar(50), lastName)
+                .input('email', sql.VarChar(100), email)
+                .input('phone', sql.VarChar(25), phone || null)
+                .input('salary', sql.Decimal(10, 2), salary)
+                .execute('dbo.sp_edit_admin');
+            return result.recordset?.[0];
+        } catch (error) {
+            if (error.number === 51031 || error.message?.includes('UNAUTHORIZED_HEAD_ADMIN')) error.code = 'UNAUTHORIZED_HEAD_ADMIN';
+            else if (error.number === 51032 || error.message?.includes('ADMIN_NOT_FOUND')) error.code = 'ADMIN_NOT_FOUND';
+            else if (error.number === 51033 || error.message?.includes('CANNOT_EDIT_HEAD_ADMIN')) error.code = 'CANNOT_EDIT_HEAD_ADMIN';
+            else if (error.number === 51036 || error.message?.includes('EMAIL_TAKEN') || [2627, 2601].includes(error.number)) error.code = 'EMAIL_TAKEN';
+            else if (error.number === 51035 || error.message?.includes('INVALID_SALARY')) error.code = 'INVALID_SALARY';
+            else if (error.number === 51037 || error.message?.includes('INVALID_USERNAME')) error.code = 'INVALID_USERNAME';
+            else if (error.number === 51038 || error.message?.includes('USERNAME_TAKEN')) error.code = 'USERNAME_TAKEN';
+            else if (error.number === 2812 || error.message?.includes('sp_edit_admin')) error.code = 'ADMIN_DB_PROCEDURE_MISSING';
+            throw error;
+        }
+    }
+
+    const requester = devFallbackUsers.find((user) => user.user_id === Number(requestingAdminId) && user.role === 'admin');
+    const target = devFallbackUsers.find((user) => user.user_id === Number(targetAdminId) && user.role === 'admin');
+    if (!requester || requester.hired_by_admin_id != null) throw Object.assign(new Error('UNAUTHORIZED_HEAD_ADMIN'), { code: 'UNAUTHORIZED_HEAD_ADMIN' });
+    if (!target) throw Object.assign(new Error('ADMIN_NOT_FOUND'), { code: 'ADMIN_NOT_FOUND' });
+    if (target.user_id === requester.user_id || target.hired_by_admin_id == null) throw Object.assign(new Error('CANNOT_EDIT_HEAD_ADMIN'), { code: 'CANNOT_EDIT_HEAD_ADMIN' });
+    if (devFallbackUsers.some((user) => user.user_id !== target.user_id && user.email.toLowerCase() === email.toLowerCase())) {
+        throw Object.assign(new Error('EMAIL_TAKEN'), { code: 'EMAIL_TAKEN' });
+    }
+    if (!/^[a-zA-Z0-9_]{3,50}$/.test(userName)) throw Object.assign(new Error('INVALID_USERNAME'), { code: 'INVALID_USERNAME' });
+    if (devFallbackUsers.some((user) => user.user_id !== target.user_id && user.user_name?.toLowerCase() === userName.toLowerCase())) {
+        throw Object.assign(new Error('USERNAME_TAKEN'), { code: 'USERNAME_TAKEN' });
+    }
+    Object.assign(target, { user_name: userName, first_name: firstName, last_name: lastName, email: email.toLowerCase(), phone: phone || null, salary });
+    if (passwordHash) target.password_hash = passwordHash;
+    return target;
+}
+
 /**
  * 7. Get all coaches pending admin approval
  */

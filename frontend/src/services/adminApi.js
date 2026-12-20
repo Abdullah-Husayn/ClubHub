@@ -181,6 +181,15 @@ export async function deleteAdminAccount(adminId) {
     return handleResponse(res);
 }
 
+export async function updateAdminAccount(adminId, adminData) {
+    const res = await fetch(`${API_BASE_URL}/admin/admins/${adminId}`, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(adminData),
+    });
+    return handleResponse(res);
+}
+
 export async function fetchAdminReports() {
     const res = await fetch(`${API_BASE_URL}/admin/reports`, { headers: getAuthHeaders() });
     const data = await handleResponse(res);
@@ -499,6 +508,20 @@ export async function simulateTournamentMatch(matchId, payload) {
 
 export async function createReferee(payload) {
     const res = await fetch(`${API_BASE_URL}/admin/referees`, { method: "POST", headers: getAuthHeaders(), body: JSON.stringify(payload) });
+    return handleResponse(res);
+}
+
+export async function updateReferee(refereeId, payload) {
+    const res = await fetch(`${API_BASE_URL}/admin/referees/${refereeId}`, {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(payload),
+    });
+    return handleResponse(res);
+}
+
+export async function deleteReferee(refereeId) {
+    const res = await fetch(`${API_BASE_URL}/admin/referees/${refereeId}`, { method: "DELETE", headers: getAuthHeaders() });
     return handleResponse(res);
 }
 

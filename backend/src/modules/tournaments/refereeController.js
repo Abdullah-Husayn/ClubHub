@@ -1,5 +1,6 @@
 import {
     createReferee as createRefereeInDb,
+    deleteReferee as deleteRefereeInDb,
     listReferees,
     updateReferee as updateRefereeInDb,
 } from '../../data/tournamentDao.js';
@@ -101,5 +102,28 @@ export async function update(req, res) {
         }
         console.error('Referee update failed:', error.message);
         return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not update referee.' });
+    }
+}
+
+export async function remove(req, res) {
+    const refereeId = Number(req.params.refereeId);
+    if (!positiveId(refereeId)) {
+        return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Referee ID must be a positive integer.' });
+    }
+    try {
+        const result = await deleteRefereeInDb({ adminUserId: req.user.userId, refereeId });
+        return res.json({ result });
+    } catch (error) {
+        if (error.message?.includes('REFEREE_NOT_FOUND')) {
+            return res.status(404).json({ code: 'REFEREE_NOT_FOUND', message: 'Referee not found.' });
+        }
+        if (error.message?.includes('REFEREE_HAS_MATCHES')) {
+            return res.status(409).json({ code: 'REFEREE_HAS_MATCHES', message: 'This referee is assigned to tournament matches and cannot be deleted.' });
+        }
+        if (error.message?.includes('UNAUTHORIZED_ADMIN')) {
+            return res.status(403).json({ code: 'FORBIDDEN', message: 'Admin privileges required.' });
+        }
+        console.error('Referee deletion failed:', error.message);
+        return res.status(error.status || 503).json({ code: error.code || 'DB_UNAVAILABLE', message: 'Could not delete referee.' });
     }
 }

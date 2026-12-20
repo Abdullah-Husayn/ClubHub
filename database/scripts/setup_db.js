@@ -40,6 +40,28 @@ async function executeSqlFile(pool, absolutePath) {
     }
 }
 
+async function dropExistingProjectSchema(pool) {
+    await pool.request().batch(`
+        DECLARE @drop_sql NVARCHAR(MAX) = N'';
+        SELECT @drop_sql += N'DROP PROCEDURE ' + QUOTENAME(s.name) + N'.' + QUOTENAME(p.name) + N';' + CHAR(10)
+        FROM sys.procedures p
+        JOIN sys.schemas s ON s.schema_id = p.schema_id
+        WHERE p.is_ms_shipped = 0 AND s.name = N'dbo';
+        IF LEN(@drop_sql) > 0 EXEC sys.sp_executesql @drop_sql;
+
+        SET @drop_sql = N'';
+        SELECT @drop_sql += N'ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(fk.parent_object_id)) + N'.'
+            + QUOTENAME(OBJECT_NAME(fk.parent_object_id)) + N' DROP CONSTRAINT ' + QUOTENAME(fk.name) + N';' + CHAR(10)
+        FROM sys.foreign_keys fk;
+        IF LEN(@drop_sql) > 0 EXEC sys.sp_executesql @drop_sql;
+
+        SET @drop_sql = N'';
+        SELECT @drop_sql += N'DROP TABLE ' + QUOTENAME(SCHEMA_NAME(t.schema_id)) + N'.' + QUOTENAME(t.name) + N';' + CHAR(10)
+        FROM sys.tables t WHERE t.is_ms_shipped = 0;
+        IF LEN(@drop_sql) > 0 EXEC sys.sp_executesql @drop_sql;
+    `);
+}
+
 async function ensureDatabaseExists() {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(databaseName)) {
         throw new Error('DB_NAME may contain only letters, digits, underscores, and hyphens.');
@@ -67,17 +89,62 @@ async function setupDatabase() {
         await ensureDatabaseExists();
         pool = await new sql.ConnectionPool({ ...connection, database: databaseName }).connect();
 
+        if (process.env.DB_REBUILD_SCHEMA === 'true') {
+            console.log('Rebuilding all ClubHub tables and stored procedures...');
+            await dropExistingProjectSchema(pool);
+        }
+
         const schemaDirectory = path.resolve(here, '../schema');
         for (const schemaFile of [
-            '001_users_and_roles.sql',
-            '002_courts_and_maintenance.sql',
-            '003_memberships_and_bookings.sql',
-            '004_training_programs.sql',
-            '005_teams_and_tournaments.sql',
-            '006_notifications.sql',
+            '001_sport.sql',
+            '002_user.sql',
+            '003_admin.sql',
+            '004_coach.sql',
+            '005_member.sql',
+            '006_referee.sql',
+            '007_court.sql',
+            '008_court_maintenance.sql',
+            '009_membership_plan.sql',
+            '010_member_membership.sql',
+            '011_booking.sql',
+            '012_booking_cancellation.sql',
+            '013_wallet_transaction.sql',
+            '014_training_program.sql',
+            '015_program_cancellation.sql',
+            '016_training_session.sql',
+            '017_session_attendance.sql',
+            '018_program_enrollment.sql',
+            '019_coach_rating.sql',
+            '020_team.sql',
+            '021_team_member.sql',
+            '022_tournament.sql',
+            '023_team_join_request.sql',
+            '024_tournament_cancellation.sql',
+            '025_match.sql',
+            '026_notification.sql',
+            '027_user_notification.sql',
+            '028_tournament_wallet_operation.sql',
         ]) {
             await executeSqlFile(pool, path.join(schemaDirectory, schemaFile));
             console.log(`Created/verified schema: ${schemaFile}`);
+        }
+
+        // Retire tables from earlier database versions. These tables are not
+        // part of the final schema and no current procedure depends on them.
+        for (const legacyTable of [
+            'app_schema_migrations',
+            'tournament_wallet_ledger',
+            'tournament_match_audit',
+        ]) {
+            await pool.request().input('table_name', sql.NVarChar(128), legacyTable).query(`
+                DECLARE @qualified_name NVARCHAR(260) = QUOTENAME(N'dbo') + N'.' + QUOTENAME(@table_name);
+                IF OBJECT_ID(@qualified_name, N'U') IS NOT NULL
+                BEGIN
+                    DECLARE @drop_statement NVARCHAR(300) = N'DROP TABLE ' + @qualified_name;
+                    EXEC sys.sp_executesql @drop_statement;
+                END;
+            `);
+            console.log(`Removed legacy table if present: dbo.${legacyTable}`);
         }
 
         const procedureDirectory = path.resolve(here, '../procedures');
@@ -88,6 +155,24 @@ async function setupDatabase() {
         for (const procedureFile of procedureFiles) {
             await executeSqlFile(pool, path.join(procedureDirectory, procedureFile));
             console.log(`Deployed procedures: ${procedureFile}`);
+        }
+
+        const retiredProcedures = [
+            'sp_team_create', 'sp_tournament_register_team',
+            'sp_admin_register_tournament_team', 'sp_admin_remove_tournament_team',
+            'sp_admin_create_team', 'sp_member_create_team', 'sp_member_leave_team',
+            'sp_admin_get_pending_teams', 'sp_admin_decide_team',
+            'sp_member_request_team_join', 'sp_member_decide_team_join',
+            'sp_member_register_team_tournament', 'sp_admin_create_tournament_match',
+            'sp_admin_record_match_result', 'sp_match_schedule', 'sp_match_record_result',
+            'sp_admin_create_referee', 'sp_admin_set_referee_availability',
+        ];
+        for (const procedureName of retiredProcedures) {
+            await pool.request().input('procedure_name', sql.NVarChar(128), procedureName).query(`
+                DECLARE @qualified_name NVARCHAR(260) = N'dbo.' + QUOTENAME(@procedure_name);
+                IF OBJECT_ID(@qualified_name, N'P') IS NOT NULL
+                    EXEC(N'DROP PROCEDURE ' + @qualified_name);
+            `);
         }
 
         console.log(`ClubHub schema and ${procedureFiles.length} procedure files are ready.`);

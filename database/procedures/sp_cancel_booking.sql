@@ -29,10 +29,10 @@ BEGIN
     DECLARE @court_name NVARCHAR(100);
 
     SELECT 
-        @member_id = member_id,
-        @final_price = final_price,
-        @status = status,
-        @play_date = play_date,
+        @member_id = b.member_id,
+        @final_price = b.final_price,
+        @status = b.status,
+        @play_date = b.play_date,
         @court_name = c.name
     FROM dbo.[booking] b
     JOIN dbo.[court] c ON c.court_id = b.court_id

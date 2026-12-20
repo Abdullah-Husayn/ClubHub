@@ -1,6 +1,6 @@
 -- ============================================================================
 -- Single-Elimination Tournament Stored Procedures
--- One-step creation (immediately opens registration & reserves prize),
+-- One-step creation (immediately opens registration),
 -- atomic Simulate Match (court availability + referee + score + advancement),
 -- no audit trail table, no date/time scheduling.
 -- Procedures:
@@ -24,17 +24,16 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    DECLARE @max_teams INT, @locked_at DATETIME2, @status VARCHAR(30);
+    DECLARE @max_teams INT, @status VARCHAR(30);
     SELECT
         @max_teams = max_teams,
-        @locked_at = bracket_locked_at,
         @status = status
     FROM dbo.tournament WITH (UPDLOCK, HOLDLOCK)
     WHERE tournament_id = @tournament_id;
 
     IF @max_teams IS NULL THROW 51404, 'TOURNAMENT_NOT_FOUND', 1;
     IF @max_teams NOT IN (2, 4, 8, 16) THROW 51307, 'INVALID_TOURNAMENT_CAPACITY', 1;
-    IF @locked_at IS NOT NULL OR EXISTS (SELECT 1 FROM dbo.[match] WHERE tournament_id = @tournament_id)
+    IF EXISTS (SELECT 1 FROM dbo.[match] WHERE tournament_id = @tournament_id)
         RETURN;
 
     DECLARE @team_count INT;
@@ -142,8 +141,7 @@ BEGIN
     WHERE m.tournament_id = @tournament_id;
 
     UPDATE dbo.tournament
-    SET status = 'full',
-        bracket_locked_at = SYSUTCDATETIME()
+    SET status = 'full'
     WHERE tournament_id = @tournament_id;
 END;
 GO
@@ -155,7 +153,6 @@ CREATE OR ALTER PROCEDURE dbo.sp_admin_save_tournament
     @entry_fee DECIMAL(10,2) = NULL,
     @max_teams INT = NULL,
     @team_size INT = NULL,
-    @tie_break_rule NVARCHAR(120) = NULL,
     @prize DECIMAL(10,2) = NULL,
     @admin_user_id INT = NULL
 AS
@@ -167,9 +164,8 @@ BEGIN
         THROW 51300, 'UNAUTHORIZED_ADMIN', 1;
 
     SET @name = NULLIF(LTRIM(RTRIM(@name)), N'');
-    SET @tie_break_rule = NULLIF(LTRIM(RTRIM(@tie_break_rule)), N'');
 
-    -- Create tournament in one step: immediately open for registration & reserve prize
+    -- Create tournament in one step and open registration.
     IF @tournament_id IS NULL
     BEGIN
         IF @name IS NULL THROW 51301, 'TOURNAMENT_NAME_REQUIRED', 1;
@@ -188,45 +184,18 @@ BEGIN
 
         BEGIN TRANSACTION;
         BEGIN TRY
-            IF @prize > 0
-            BEGIN
-                DECLARE @admin_balance DECIMAL(10,2);
-                SELECT @admin_balance = wallet_balance
-                FROM dbo.[user] WITH (UPDLOCK, HOLDLOCK)
-                WHERE user_id = @admin_user_id;
-
-                IF @admin_balance < @prize
-                    THROW 51107, 'INSUFFICIENT_ADMIN_WALLET_FOR_PRIZE', 1;
-
-                UPDATE dbo.[user]
-                SET wallet_balance = wallet_balance - @prize
-                WHERE user_id = @admin_user_id;
-            END;
-
             INSERT INTO dbo.tournament (
                 sport_id, name,
                 entry_fee, max_teams, team_size,
-                tie_break_rule, prize, status,
-                reserved_prize_amount, prize_admin_id
+                prize, status
             )
             VALUES (
                 @sport_id, @name,
                 @entry_fee, @max_teams, @team_size,
-                @tie_break_rule, @prize, 'open',
-                @prize, @admin_user_id
+                @prize, 'open'
             );
 
             SET @tournament_id = CONVERT(INT, SCOPE_IDENTITY());
-
-            IF @prize > 0
-            BEGIN
-                INSERT INTO dbo.tournament_wallet_ledger (tournament_id, team_id, user_id, entry_type, amount)
-                VALUES (@tournament_id, NULL, @admin_user_id, 'prize_reserve', @prize);
-
-                INSERT INTO dbo.wallet_transaction (user_id, amount, type, description)
-                VALUES (@admin_user_id, @prize, 'tournament_prize_reserve',
-                    CONCAT(N'Reserved prize pool for ', @name));
-            END;
 
             COMMIT TRANSACTION;
             SELECT * FROM dbo.tournament WHERE tournament_id = @tournament_id;
@@ -289,8 +258,7 @@ BEGIN
             THROW 51351, 'CANNOT_EDIT_LOCKED_TOURNAMENT_FIELDS', 1;
 
         UPDATE dbo.tournament
-        SET name = COALESCE(@name, name),
-            tie_break_rule = COALESCE(@tie_break_rule, tie_break_rule)
+        SET name = COALESCE(@name, name)
         WHERE tournament_id = @tournament_id;
 
         COMMIT TRANSACTION;
@@ -310,8 +278,7 @@ CREATE OR ALTER PROCEDURE dbo.sp_tournament_create
     @entry_fee DECIMAL(10,2),
     @max_teams INT,
     @prize DECIMAL(10,2) = 0.00,
-    @team_size INT = 5,
-    @tie_break_rule NVARCHAR(120) = NULL
+    @team_size INT = 5
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -322,7 +289,6 @@ BEGIN
         @entry_fee = @entry_fee,
         @max_teams = @max_teams,
         @team_size = @team_size,
-        @tie_break_rule = @tie_break_rule,
         @prize = @prize,
         @admin_user_id = @admin_user_id;
 END;
@@ -342,16 +308,9 @@ BEGIN
     BEGIN TRANSACTION;
     BEGIN TRY
         DECLARE @status VARCHAR(30), @name NVARCHAR(150),
-                @reserved_prize DECIMAL(10,2), @prize_admin_id INT,
-                @prize_paid_at DATETIME2, @prize_refunded_at DATETIME2;
+                @cancelled_at DATETIME2(0) = SYSUTCDATETIME();
 
-        SELECT
-            @status = status,
-            @name = name,
-            @reserved_prize = reserved_prize_amount,
-            @prize_admin_id = prize_admin_id,
-            @prize_paid_at = prize_paid_at,
-            @prize_refunded_at = prize_refunded_at
+        SELECT @status = status, @name = name
         FROM dbo.tournament WITH (UPDLOCK, HOLDLOCK)
         WHERE tournament_id = @tournament_id;
 
@@ -359,32 +318,11 @@ BEGIN
         IF @status = 'cancelled' THROW 51354, 'TOURNAMENT_ALREADY_CANCELLED', 1;
         IF @status = 'completed' THROW 51354, 'COMPLETED_TOURNAMENT_CANNOT_BE_CANCELLED', 1;
 
-        -- 1. Release reserved prize back to the admin who reserved it
-        IF @reserved_prize > 0 AND @prize_paid_at IS NULL AND @prize_refunded_at IS NULL
-           AND @prize_admin_id IS NOT NULL
-           AND NOT EXISTS (
-               SELECT 1 FROM dbo.tournament_wallet_ledger
-               WHERE tournament_id = @tournament_id AND entry_type = 'prize_release'
-           )
-        BEGIN
-            UPDATE dbo.[user]
-            SET wallet_balance = wallet_balance + @reserved_prize
-            WHERE user_id = @prize_admin_id;
-
-            INSERT INTO dbo.tournament_wallet_ledger (tournament_id, team_id, user_id, entry_type, amount)
-            VALUES (@tournament_id, NULL, @prize_admin_id, 'prize_release', @reserved_prize);
-
-            INSERT INTO dbo.wallet_transaction (user_id, amount, type, description)
-            VALUES (@prize_admin_id, @reserved_prize, 'tournament_prize_release',
-                CONCAT(N'Released reserved prize for cancelled tournament ', @name));
-        END;
-
-        -- 2. Refund each paid team leader from the admin wallet that received the fee
         DECLARE @team_id INT, @team_name NVARCHAR(100), @leader_id INT,
                 @amount_paid DECIMAL(10,2), @fee_admin_id INT;
-
         DECLARE team_cur CURSOR LOCAL FAST_FORWARD FOR
-            SELECT team_id, name, head_member_id, amount_paid, COALESCE(fee_paid_to_admin_id, @prize_admin_id, @admin_user_id)
+            SELECT team_id, name, head_member_id, amount_paid,
+                   COALESCE(fee_paid_to_admin_id, @admin_user_id)
             FROM dbo.team WITH (UPDLOCK, HOLDLOCK)
             WHERE tournament_id = @tournament_id
               AND registration_status = 'registered'
@@ -393,12 +331,15 @@ BEGIN
 
         OPEN team_cur;
         FETCH NEXT FROM team_cur INTO @team_id, @team_name, @leader_id, @amount_paid, @fee_admin_id;
-
         WHILE @@FETCH_STATUS = 0
         BEGIN
             IF NOT EXISTS (
-                SELECT 1 FROM dbo.tournament_wallet_ledger
-                WHERE tournament_id = @tournament_id AND team_id = @team_id AND entry_type = 'entry_fee_refund'
+                SELECT 1 FROM dbo.tournament_wallet_operation operation WITH (UPDLOCK, HOLDLOCK)
+                JOIN dbo.wallet_transaction transaction_row ON transaction_row.transaction_id = operation.transaction_id
+                WHERE operation.tournament_id = @tournament_id
+                  AND operation.team_id = @team_id
+                  AND operation.operation_code = 'team_member_refund'
+                  AND transaction_row.user_id = @leader_id
             )
             BEGIN
                 DECLARE @fee_admin_balance DECIMAL(10,2);
@@ -409,43 +350,34 @@ BEGIN
                 IF @fee_admin_balance < @amount_paid
                     THROW 51107, 'ADMIN_WALLET_INSUFFICIENT_FOR_REFUND', 1;
 
-                UPDATE dbo.[user]
-                SET wallet_balance = wallet_balance - @amount_paid
-                WHERE user_id = @fee_admin_id;
+                UPDATE dbo.[user] SET wallet_balance = wallet_balance - @amount_paid WHERE user_id = @fee_admin_id;
+                UPDATE dbo.[user] SET wallet_balance = wallet_balance + @amount_paid WHERE user_id = @leader_id;
 
-                UPDATE dbo.[user]
-                SET wallet_balance = wallet_balance + @amount_paid
-                WHERE user_id = @leader_id;
-
-                INSERT INTO dbo.tournament_wallet_ledger (tournament_id, team_id, user_id, entry_type, amount)
-                VALUES (@tournament_id, @team_id, @leader_id, 'entry_fee_refund', @amount_paid);
-
-                INSERT INTO dbo.wallet_transaction (user_id, amount, type, description)
+                INSERT INTO dbo.wallet_transaction(user_id, amount, type, description)
                 VALUES (@leader_id, @amount_paid, 'tournament_refund',
                     CONCAT(N'Refund for team "', @team_name, N'" in cancelled tournament ', @name));
+                INSERT INTO dbo.tournament_wallet_operation(transaction_id, tournament_id, team_id, operation_code)
+                VALUES (CONVERT(INT, SCOPE_IDENTITY()), @tournament_id, @team_id, 'team_member_refund');
 
-                INSERT INTO dbo.wallet_transaction (user_id, amount, type, description)
+                INSERT INTO dbo.wallet_transaction(user_id, amount, type, description)
                 VALUES (@fee_admin_id, @amount_paid, 'tournament_refund',
                     CONCAT(N'Refunded entry fee for team "', @team_name, N'" in cancelled tournament ', @name));
+                INSERT INTO dbo.tournament_wallet_operation(transaction_id, tournament_id, team_id, operation_code)
+                VALUES (CONVERT(INT, SCOPE_IDENTITY()), @tournament_id, @team_id, 'team_admin_refund');
 
                 UPDATE dbo.team
-                SET fee_refunded_at = SYSUTCDATETIME(),
-                    registration_status = 'refunded'
+                SET fee_refunded_at = @cancelled_at, registration_status = 'refunded'
                 WHERE team_id = @team_id;
             END;
 
             FETCH NEXT FROM team_cur INTO @team_id, @team_name, @leader_id, @amount_paid, @fee_admin_id;
         END;
-
         CLOSE team_cur;
         DEALLOCATE team_cur;
 
-        UPDATE dbo.tournament
-        SET status = 'cancelled',
-            cancelled_at = SYSUTCDATETIME(),
-            cancelled_by_admin_id = @admin_user_id,
-            prize_refunded_at = CASE WHEN @reserved_prize > 0 AND @prize_paid_at IS NULL THEN SYSUTCDATETIME() ELSE prize_refunded_at END
-        WHERE tournament_id = @tournament_id;
+        UPDATE dbo.tournament SET status = 'cancelled' WHERE tournament_id = @tournament_id;
+        INSERT INTO dbo.tournament_cancellation(tournament_id, cancelled_at, cancelled_by_admin_id)
+        VALUES (@tournament_id, @cancelled_at, @admin_user_id);
 
         IF EXISTS (SELECT 1 FROM dbo.team WHERE tournament_id = @tournament_id)
         BEGIN
@@ -461,7 +393,10 @@ BEGIN
         END;
 
         COMMIT TRANSACTION;
-        SELECT tournament_id, name, status, cancelled_at FROM dbo.tournament WHERE tournament_id = @tournament_id;
+        SELECT t.tournament_id, t.name, t.status, c.cancelled_at, c.cancelled_by_admin_id
+        FROM dbo.tournament t
+        JOIN dbo.tournament_cancellation c ON c.tournament_id = t.tournament_id
+        WHERE t.tournament_id = @tournament_id;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
@@ -477,8 +412,9 @@ AS
 BEGIN
     SET NOCOUNT ON;
     IF @admin_user_id IS NULL
-        SELECT TOP (1) @admin_user_id = COALESCE(prize_admin_id, (SELECT TOP (1) user_id FROM dbo.[admin] ORDER BY CASE WHEN hired_by_admin_id IS NULL THEN 0 ELSE 1 END, user_id))
-        FROM dbo.tournament WHERE tournament_id = @tournament_id;
+        SELECT TOP (1) @admin_user_id = user_id
+        FROM dbo.[admin]
+        ORDER BY CASE WHEN hired_by_admin_id IS NULL THEN 0 ELSE 1 END, user_id;
     EXEC dbo.sp_tournament_cancel @admin_user_id = @admin_user_id, @tournament_id = @tournament_id;
 END;
 GO
@@ -502,7 +438,7 @@ BEGIN
     BEGIN TRY
         DECLARE @sport_id INT, @max_teams INT, @team_size INT,
                 @tournament_status VARCHAR(30),
-                @entry_fee DECIMAL(10,2), @prize_admin_id INT,
+                @entry_fee DECIMAL(10,2), @fee_admin_id INT,
                 @t_name NVARCHAR(150), @leader_balance DECIMAL(10,2),
                 @current_team_count INT;
 
@@ -512,7 +448,6 @@ BEGIN
             @team_size = team_size,
             @tournament_status = status,
             @entry_fee = entry_fee,
-            @prize_admin_id = prize_admin_id,
             @t_name = name
         FROM dbo.tournament WITH (UPDLOCK, HOLDLOCK)
         WHERE tournament_id = @tournament_id;
@@ -575,10 +510,9 @@ BEGIN
         )
             THROW 51406, 'MEMBER_ALREADY_ON_TOURNAMENT_TEAM', 1;
 
-        IF @prize_admin_id IS NULL
-            SELECT TOP (1) @prize_admin_id = user_id
-            FROM dbo.[admin]
-            ORDER BY CASE WHEN hired_by_admin_id IS NULL THEN 0 ELSE 1 END, user_id;
+        SELECT TOP (1) @fee_admin_id = user_id
+        FROM dbo.[admin]
+        ORDER BY CASE WHEN hired_by_admin_id IS NULL THEN 0 ELSE 1 END, user_id;
 
         SELECT @leader_balance = wallet_balance
         FROM dbo.[user] WITH (UPDLOCK, HOLDLOCK)
@@ -587,18 +521,13 @@ BEGIN
         IF @leader_balance < @entry_fee
             THROW 51107, 'INSUFFICIENT_WALLET_BALANCE', 1;
 
-        DECLARE @next_slot_number INT;
-        SELECT @next_slot_number = ISNULL(MAX(slot_number), 0) + 1
-        FROM dbo.team WITH (UPDLOCK, HOLDLOCK)
-        WHERE tournament_id = @tournament_id;
-
         INSERT INTO dbo.team (
-            name, head_member_id, tournament_id, slot_number, amount_paid,
+            name, head_member_id, tournament_id, amount_paid,
             fee_paid_to_admin_id, registration_status, is_eliminated
         )
         VALUES (
-            @name, @member_id, @tournament_id, @next_slot_number, @entry_fee,
-            @prize_admin_id, 'registered', 0
+            @name, @member_id, @tournament_id, @entry_fee,
+            @fee_admin_id, 'registered', 0
         );
 
         DECLARE @team_id INT = CONVERT(INT, SCOPE_IDENTITY());
@@ -614,21 +543,21 @@ BEGIN
 
             UPDATE dbo.[user]
             SET wallet_balance = wallet_balance + @entry_fee
-            WHERE user_id = @prize_admin_id;
+            WHERE user_id = @fee_admin_id;
 
-            INSERT INTO dbo.tournament_wallet_ledger (tournament_id, team_id, user_id, entry_type, amount)
-            VALUES (@tournament_id, @team_id, @member_id, 'entry_fee_debit', @entry_fee);
-
-            INSERT INTO dbo.tournament_wallet_ledger (tournament_id, team_id, user_id, entry_type, amount)
-            VALUES (@tournament_id, @team_id, @prize_admin_id, 'entry_fee_credit', @entry_fee);
-
-            INSERT INTO dbo.wallet_transaction (user_id, amount, type, description)
+            INSERT INTO dbo.wallet_transaction
+                (user_id, amount, type, description)
             VALUES (@member_id, @entry_fee, 'tournament_fee',
                 CONCAT(N'Entry fee for team "', @name, N'" in ', @t_name));
+            INSERT INTO dbo.tournament_wallet_operation(transaction_id, tournament_id, team_id, operation_code)
+            VALUES (CONVERT(INT, SCOPE_IDENTITY()), @tournament_id, @team_id, 'team_fee_debit');
 
-            INSERT INTO dbo.wallet_transaction (user_id, amount, type, description)
-            VALUES (@prize_admin_id, @entry_fee, 'tournament_fee_income',
+            INSERT INTO dbo.wallet_transaction
+                (user_id, amount, type, description)
+            VALUES (@fee_admin_id, @entry_fee, 'tournament_fee_income',
                 CONCAT(N'Entry fee received from team "', @name, N'" in ', @t_name));
+            INSERT INTO dbo.tournament_wallet_operation(transaction_id, tournament_id, team_id, operation_code)
+            VALUES (CONVERT(INT, SCOPE_IDENTITY()), @tournament_id, @team_id, 'team_fee_income');
         END;
 
         DECLARE @notification_id INT;
@@ -802,7 +731,7 @@ BEGIN
         DECLARE @tournament_id INT, @team1_id INT, @team2_id INT, @m_status VARCHAR(20),
                 @next_match_id INT, @next_match_slot TINYINT, @t_status VARCHAR(30),
                 @t_sport_id INT, @t_name NVARCHAR(150),
-                @t_prize DECIMAL(10,2), @t_prize_paid_at DATETIME2;
+                @t_prize DECIMAL(10,2);
 
         SELECT
             @tournament_id = m.tournament_id,
@@ -814,8 +743,7 @@ BEGIN
             @t_status = tr.status,
             @t_sport_id = tr.sport_id,
             @t_name = tr.name,
-            @t_prize = tr.prize,
-            @t_prize_paid_at = tr.prize_paid_at
+            @t_prize = tr.prize
         FROM dbo.[match] m WITH (UPDLOCK, HOLDLOCK)
         JOIN dbo.tournament tr WITH (UPDLOCK, HOLDLOCK) ON tr.tournament_id = m.tournament_id
         WHERE m.match_id = @match_id;
@@ -920,30 +848,26 @@ BEGIN
 
             UPDATE dbo.tournament
             SET status = 'completed',
-                winner_team_id = @winner_id,
-                winner_team_name_snapshot = @winner_name
+                winner_team_id = @winner_id
             WHERE tournament_id = @tournament_id;
 
-            IF @t_prize > 0 AND @t_prize_paid_at IS NULL
+            IF @t_prize > 0
                AND NOT EXISTS (
-                   SELECT 1 FROM dbo.tournament_wallet_ledger
-                   WHERE tournament_id = @tournament_id AND entry_type = 'prize_payout'
+                   SELECT 1 FROM dbo.tournament_wallet_operation WITH (UPDLOCK, HOLDLOCK)
+                   WHERE tournament_id = @tournament_id AND team_id IS NULL
+                     AND operation_code = 'prize_payout'
                )
             BEGIN
                 UPDATE dbo.[user]
                 SET wallet_balance = wallet_balance + @t_prize
                 WHERE user_id = @winner_leader_id;
 
-                INSERT INTO dbo.tournament_wallet_ledger (tournament_id, team_id, user_id, entry_type, amount)
-                VALUES (@tournament_id, @winner_id, @winner_leader_id, 'prize_payout', @t_prize);
-
-                INSERT INTO dbo.wallet_transaction (user_id, amount, type, description)
+                INSERT INTO dbo.wallet_transaction
+                    (user_id, amount, type, description)
                 VALUES (@winner_leader_id, @t_prize, 'tournament_prize',
                     CONCAT(N'Champion prize for winning ', @t_name, N' (', @winner_name, N')'));
-
-                UPDATE dbo.tournament
-                SET prize_paid_at = SYSUTCDATETIME()
-                WHERE tournament_id = @tournament_id;
+                INSERT INTO dbo.tournament_wallet_operation(transaction_id, tournament_id, operation_code)
+                VALUES (CONVERT(INT, SCOPE_IDENTITY()), @tournament_id, 'prize_payout');
             END;
 
             DECLARE @champ_notif INT;
@@ -980,20 +904,18 @@ BEGIN
         t.entry_fee,
         t.max_teams,
         t.team_size,
-        t.tie_break_rule,
         t.prize,
-        t.reserved_prize_amount,
         t.winner_team_id,
-        COALESCE(w.name, t.winner_team_name_snapshot) AS winner_team_name,
+        w.name AS winner_team_name,
         t.status,
         t.status AS display_status,
-        t.bracket_locked_at,
-        t.cancelled_at,
+        c.cancelled_at,
         (SELECT COUNT(*) FROM dbo.team tm WHERE tm.tournament_id = t.tournament_id AND tm.registration_status = 'registered') AS registered_teams,
         (SELECT COUNT(*) FROM dbo.[match] m WHERE m.tournament_id = t.tournament_id) AS match_count
     FROM dbo.tournament t
     JOIN dbo.sport s ON s.sport_id = t.sport_id
     LEFT JOIN dbo.team w ON w.team_id = t.winner_team_id
+    LEFT JOIN dbo.tournament_cancellation c ON c.tournament_id = t.tournament_id
     WHERE (@status IS NULL OR t.status = @status)
     ORDER BY t.tournament_id DESC;
 END;
@@ -1014,21 +936,18 @@ BEGIN
         t.entry_fee,
         t.max_teams,
         t.team_size,
-        t.tie_break_rule,
         t.prize,
-        t.reserved_prize_amount,
-        t.prize_paid_at,
-        t.prize_refunded_at,
-        t.bracket_locked_at,
-        t.cancelled_at,
+        c.cancelled_at,
+        c.cancelled_by_admin_id,
         t.winner_team_id,
-        COALESCE(w.name, t.winner_team_name_snapshot) AS winner_team_name,
+        w.name AS winner_team_name,
         t.status,
         t.status AS display_status,
         (SELECT COUNT(*) FROM dbo.team tm WHERE tm.tournament_id = t.tournament_id AND tm.registration_status = 'registered') AS registered_teams
     FROM dbo.tournament t
     JOIN dbo.sport s ON s.sport_id = t.sport_id
     LEFT JOIN dbo.team w ON w.team_id = t.winner_team_id
+    LEFT JOIN dbo.tournament_cancellation c ON c.tournament_id = t.tournament_id
     WHERE t.tournament_id = @tournament_id;
 
     -- 2. Teams
@@ -1116,15 +1035,11 @@ BEGIN
         t.entry_fee,
         t.max_teams,
         t.team_size,
-        t.tie_break_rule,
         t.prize,
-        t.reserved_prize_amount,
-        t.prize_paid_at,
-        t.prize_refunded_at,
-        t.bracket_locked_at,
-        t.cancelled_at,
+        c.cancelled_at,
+        c.cancelled_by_admin_id,
         t.winner_team_id,
-        COALESCE(w.name, t.winner_team_name_snapshot) AS winner_team_name,
+        w.name AS winner_team_name,
         t.status,
         t.status AS display_status,
         (SELECT COUNT(*) FROM dbo.team tm WHERE tm.tournament_id = t.tournament_id AND tm.registration_status = 'registered') AS registered_teams,
@@ -1132,6 +1047,7 @@ BEGIN
     FROM dbo.tournament t
     JOIN dbo.sport s ON s.sport_id = t.sport_id
     LEFT JOIN dbo.team w ON w.team_id = t.winner_team_id
+    LEFT JOIN dbo.tournament_cancellation c ON c.tournament_id = t.tournament_id
     ORDER BY
         CASE t.status
             WHEN 'in_progress' THEN 1

@@ -27,7 +27,6 @@ export async function saveAdminTournament({
     entryFee = null,
     maxTeams = null,
     teamSize = null,
-    tieBreakRule = null,
     prize = null,
     adminUserId = null,
 }) {
@@ -39,7 +38,6 @@ export async function saveAdminTournament({
         .input('entry_fee', sql.Decimal(10, 2), entryFee)
         .input('max_teams', sql.Int, maxTeams)
         .input('team_size', sql.Int, teamSize)
-        .input('tie_break_rule', sql.NVarChar(120), tieBreakRule)
         .input('prize', sql.Decimal(10, 2), prize)
         .input('admin_user_id', sql.Int, adminUserId)
         .execute('dbo.sp_admin_save_tournament');
@@ -84,24 +82,26 @@ export async function simulateTournamentMatch({
     return result.recordset[0];
 }
 
-export async function createAdminReferee({ firstName, lastName, phone, salary, sportId }) {
+export async function createAdminReferee({ adminUserId, firstName, lastName, phone, salary, sportId }) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
+        .input('admin_user_id', sql.Int, adminUserId)
         .input('first_name', sql.NVarChar(50), firstName)
         .input('last_name', sql.NVarChar(50), lastName)
         .input('phone', sql.VarChar(25), phone)
         .input('salary', sql.Decimal(10, 2), salary)
         .input('sport_id', sql.Int, sportId)
-        .execute('dbo.sp_admin_create_referee');
+        .execute('dbo.sp_referee_create');
     return result.recordset[0];
 }
 
-export async function setAdminRefereeAvailability(refereeId, isAvailable) {
+export async function setAdminRefereeAvailability(adminUserId, refereeId, isAvailable) {
     const pool = requirePool(await getDbPool());
     const result = await pool.request()
+        .input('admin_user_id', sql.Int, adminUserId)
         .input('referee_id', sql.Int, refereeId)
         .input('is_available', sql.Bit, isAvailable ? 1 : 0)
-        .execute('dbo.sp_admin_set_referee_availability');
+        .execute('dbo.sp_referee_update');
     return result.recordset[0];
 }
 
@@ -138,7 +138,6 @@ export async function createTournament({
     entryFee,
     maxTeams,
     teamSize = 5,
-    tieBreakRule = null,
     prize = 0,
 }) {
     const pool = requirePool(await getDbPool());
@@ -150,7 +149,6 @@ export async function createTournament({
         .input('max_teams', sql.Int, maxTeams)
         .input('prize', sql.Decimal(10, 2), prize)
         .input('team_size', sql.Int, teamSize)
-        .input('tie_break_rule', sql.NVarChar(120), tieBreakRule)
         .execute('dbo.sp_tournament_create');
     return result.recordset[0];
 }
@@ -319,4 +317,13 @@ export async function updateReferee({ adminUserId, refereeId, firstName = null, 
         .input('is_available', sql.Bit, isAvailable === null || isAvailable === undefined ? null : (isAvailable ? 1 : 0))
         .execute('dbo.sp_referee_update');
     return result.recordset[0];
+}
+
+export async function deleteReferee({ adminUserId, refereeId }) {
+    const pool = requirePool(await getDbPool());
+    const result = await pool.request()
+        .input('admin_user_id', sql.Int, adminUserId)
+        .input('referee_id', sql.Int, refereeId)
+        .execute('dbo.sp_referee_delete');
+    return result.recordset?.[0] || { deleted_referee_id: refereeId };
 }

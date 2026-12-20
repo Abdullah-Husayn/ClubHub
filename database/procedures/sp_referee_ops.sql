@@ -133,3 +133,21 @@ BEGIN
     WHERE r.referee_id = @referee_id;
 END;
 GO
+
+CREATE OR ALTER PROCEDURE dbo.sp_referee_delete
+    @admin_user_id INT,
+    @referee_id INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.[admin] WHERE user_id = @admin_user_id)
+        THROW 51400, 'UNAUTHORIZED_ADMIN', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.[referee] WHERE referee_id = @referee_id)
+        THROW 51404, 'REFEREE_NOT_FOUND', 1;
+    -- Match history remains intact; the optional referee assignment is cleared.
+    UPDATE dbo.[match] SET referee_id = NULL WHERE referee_id = @referee_id;
+    DELETE FROM dbo.[referee] WHERE referee_id = @referee_id;
+    SELECT @referee_id AS deleted_referee_id;
+END;
+GO

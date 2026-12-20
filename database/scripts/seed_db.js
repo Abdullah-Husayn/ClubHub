@@ -8,7 +8,7 @@ const pool = await getDbPool();
 if (!pool) throw new Error('Could not connect to the configured ClubHub database.');
 
 try {
-    const seedPath = path.join(here, '..', 'seed', '001_submission_demo_data.sql');
+    const seedPath = path.join(here, '..', 'seed', '001_clean_database_seed.sql');
     const sqlText = fs.readFileSync(seedPath, 'utf8');
     const batches = sqlText.split(/^\s*GO\s*$/gim).map(batch => batch.trim()).filter(Boolean);
 
@@ -20,7 +20,7 @@ try {
         }
     }
 
-    console.log(`Submission demo data seeded successfully (${batches.length} SQL batches).`);
+    console.log(`Clean demo database initialized (${batches.length} SQL batches).`);
 } finally {
     await pool.close();
 }

@@ -3,8 +3,10 @@ import {
     cancelTournament,
     createReferee,
     createTournament,
+    deleteReferee,
     fetchTournamentsData,
     simulateTournamentMatch,
+    updateReferee,
     updateTournament,
 } from "../../services/adminApi";
 import TournamentBracket from "../../components/TournamentBracket";
@@ -58,6 +60,8 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
     const [selectedMatchId, setSelectedMatchId] = useState(null);
     const [simForm, setSimForm] = useState({ courtId: "", refereeId: "", team1Score: "", team2Score: "" });
     const [refForm, setRefForm] = useState({ firstName: "", lastName: "", phone: "", salary: "0", sportId: "" });
+    const [editingRefereeId, setEditingRefereeId] = useState(null);
+    const [editingRefereeForm, setEditingRefereeForm] = useState({ firstName: "", lastName: "", phone: "", salary: "0", sportId: "" });
 
     // In-app confirmation modal
     const [confirmModal, setConfirmModal] = useState(null);
@@ -304,6 +308,66 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
         }
     }
 
+    function beginEditReferee(referee) {
+        setEditingRefereeId(referee.referee_id);
+        setEditingRefereeForm({
+            firstName: referee.first_name || "",
+            lastName: referee.last_name || "",
+            phone: referee.phone || "",
+            salary: String(referee.salary ?? 0),
+            sportId: String(referee.sport_id || ""),
+        });
+    }
+
+    async function saveRefereeEdit(refereeId) {
+        const salary = Number(editingRefereeForm.salary);
+        if (!editingRefereeForm.firstName.trim() || !editingRefereeForm.lastName.trim()
+            || !editingRefereeForm.phone.trim() || !editingRefereeForm.sportId
+            || !Number.isFinite(salary) || salary < 0) {
+            showFeedback?.("error", "Enter valid referee name, phone, sport, and salary.");
+            return;
+        }
+        setBusy(true);
+        try {
+            await updateReferee(refereeId, {
+                firstName: editingRefereeForm.firstName.trim(),
+                lastName: editingRefereeForm.lastName.trim(),
+                phone: editingRefereeForm.phone.trim(),
+                salary,
+                sportId: Number(editingRefereeForm.sportId),
+            });
+            setEditingRefereeId(null);
+            showFeedback?.("success", "Referee updated.");
+            await load();
+        } catch (error) {
+            showFeedback?.("error", error.message || "Could not update referee.");
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    function requestDeleteReferee(referee) {
+        setConfirmModal({
+            title: "Delete Referee",
+            message: `Delete ${referee.first_name} ${referee.last_name}? Their match history will remain, with the referee assignment cleared.`,
+            confirmLabel: "Delete Referee",
+            confirmVariant: "danger",
+            onConfirm: async () => {
+                setConfirmModal(null);
+                setBusy(true);
+                try {
+                    await deleteReferee(referee.referee_id);
+                    showFeedback?.("success", "Referee deleted.");
+                    await load();
+                } catch (error) {
+                    showFeedback?.("error", error.message || "Could not delete referee.");
+                } finally {
+                    setBusy(false);
+                }
+            },
+        });
+    }
+
     return (
         <div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
@@ -434,7 +498,7 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                                             {selectedTournament.sport_name} · {selectedTournament.team_size} players/team
                                         </p>
                                         <p className="ch-tr-muted" style={{ margin: "0.25rem 0 0", fontSize: "0.84rem" }}>
-                                            Entry Fee: <strong>{fmtMoney(selectedTournament.entry_fee)}</strong> · Prize: <strong>{fmtMoney(selectedTournament.prize)}</strong> · Reserved Prize: <strong>{fmtMoney(selectedTournament.reserved_prize_amount)}</strong>
+                                            Entry Fee: <strong>{fmtMoney(selectedTournament.entry_fee)}</strong> · Prize: <strong>{fmtMoney(selectedTournament.prize)}</strong>
                                             {selectedTournament.winner_team_name ? ` · Champion: ${selectedTournament.winner_team_name}` : ""}
                                         </p>
                                     </div>
@@ -633,14 +697,26 @@ export default function TournamentsSection({ sports = [], courts = [], showFeedb
                                     <th>Name</th>
                                     <th>Sport</th>
                                     <th>Phone</th>
+                                    <th>Salary</th>
+                                    <th>Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {workspace.referees.map((r) => (
                                     <tr key={r.referee_id}>
-                                        <td style={{ fontWeight: 600 }}>{r.first_name} {r.last_name}</td>
-                                        <td>{r.sport_name}</td>
-                                        <td>{r.phone}</td>
+                                        {Number(editingRefereeId) === Number(r.referee_id) ? <>
+                                            <td><div style={{ display: "grid", gap: "0.25rem" }}><input className="ch-tr-input" aria-label="First name" value={editingRefereeForm.firstName} onChange={(e) => setEditingRefereeForm({ ...editingRefereeForm, firstName: e.target.value })} /><input className="ch-tr-input" aria-label="Last name" value={editingRefereeForm.lastName} onChange={(e) => setEditingRefereeForm({ ...editingRefereeForm, lastName: e.target.value })} /></div></td>
+                                            <td><select className="ch-tr-input" value={editingRefereeForm.sportId} onChange={(e) => setEditingRefereeForm({ ...editingRefereeForm, sportId: e.target.value })}>{sports.map((s) => <option key={s.sport_id} value={s.sport_id}>{s.name}</option>)}</select></td>
+                                            <td><input className="ch-tr-input" aria-label="Phone" value={editingRefereeForm.phone} onChange={(e) => setEditingRefereeForm({ ...editingRefereeForm, phone: e.target.value })} /></td>
+                                            <td><input className="ch-tr-input" aria-label="Salary" type="number" min="0" step="0.01" value={editingRefereeForm.salary} onChange={(e) => setEditingRefereeForm({ ...editingRefereeForm, salary: e.target.value })} /></td>
+                                            <td style={{ display: "flex", gap: "0.35rem" }}><button type="button" className="ch-tr-btn ch-tr-btn--primary" disabled={busy} onClick={() => void saveRefereeEdit(r.referee_id)}>Save</button><button type="button" className="ch-tr-btn" disabled={busy} onClick={() => setEditingRefereeId(null)}>Cancel</button></td>
+                                        </> : <>
+                                            <td style={{ fontWeight: 600 }}>{r.first_name} {r.last_name}</td>
+                                            <td>{r.sport_name}</td>
+                                            <td>{r.phone}</td>
+                                            <td>{fmtMoney(r.salary)}</td>
+                                            <td style={{ display: "flex", gap: "0.35rem" }}><button type="button" className="ch-tr-btn" disabled={busy} onClick={() => beginEditReferee(r)}>Edit</button><button type="button" className="ch-tr-btn ch-tr-btn--danger" disabled={busy} onClick={() => requestDeleteReferee(r)}>Delete</button></td>
+                                        </>}
                                     </tr>
                                 ))}
                             </tbody>

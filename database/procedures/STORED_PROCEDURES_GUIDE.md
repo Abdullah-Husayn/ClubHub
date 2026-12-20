@@ -31,7 +31,7 @@ React page
 |---|---|
 | Register API prefixes | `backend/app.js` |
 | Configure SQL Server connection | `backend/src/config/db.js` |
-| Define tables | `database/schema/001_users_and_roles.sql` through `006_notifications.sql` |
+| Define tables | One file per table under `database/schema/`, applied in dependency order by `setup_db.js` |
 | Define stored procedures | SQL files in `database/procedures/` |
 | Deploy schema and procedures | `database/scripts/setup_db.js` |
 | Frontend pages and HTTP clients | `frontend/src/pages/` and `frontend/src/services/` |
@@ -86,7 +86,7 @@ These procedures use relationships between tables, validate a multi-step workflo
 - **Simple — `sp_create_sport`:** inserts one row into `sport`. It is a short, focused database operation.
 - **Complex — `sp_book_court`:** checks court availability, maintenance, training, matches, membership discount, and wallet balance; then creates a booking, deducts money, and records a transaction. These related changes must stay consistent.
 - **Complex — `sp_member_create_tournament_team`:** checks tournament status and capacity, the member's other teams and wallet, then creates the team and membership, charges the entry fee, and writes a transaction and notification.
-- **Complex — `sp_admin_save_tournament`:** creates or updates a tournament and, when a winner is selected, validates the team and coordinates prize payment, wallet history, notifications, and tournament completion.
+- **Complex — `sp_admin_save_tournament`:** validates admin access and tournament settings, then creates or updates the tournament. It does not reserve the prize; the final match simulation credits the prize to the winning team's leader.
 
 Retired names in the cleanup section are not included in the count because their SQL files only drop old database objects.
 
@@ -492,8 +492,8 @@ Retired names in the cleanup section are not included in the count because their
 ### `sp_admin_save_tournament`
 
 - **Definition:** `sp_admin_tournament_management.sql`.
-- **Purpose:** Creates or updates a tournament, including its sport, dates, entry fee, team limit, team size, prize, status, and winner when provided.
-- **Tables:** `tournament`; it may read `team`, `team_member`, and `user` to validate a winner and related teams.
+- **Purpose:** Creates or updates tournament settings, including sport, entry fee, team limit, team size, and prize. It does not select the winner or debit an admin wallet.
+- **Tables:** `tournament`, `sport`, `admin`.
 - **When it runs:** An administrator saves a new or edited tournament.
 - **Code path:** `adminTournamentController.saveTournament` → `tournamentDao.saveAdminTournament` → procedure.
 - **API:** `POST /api/admin/tournaments` and `PUT /api/admin/tournaments/:tournamentId`.
@@ -749,6 +749,6 @@ Not every database operation in this project uses a stored procedure. Examples f
 
 ## 15. Deployment paths
 
-- Root command `npm run setup-db` runs `database/scripts/setup_db.js`. It creates the configured database if needed, applies the six base schema files in dependency order, then deploys every `sp_*.sql` procedure file.
+- Root command `npm run setup-db` runs `database/scripts/setup_db.js`. It creates the configured database if needed, applies the one-file-per-table schemas in dependency order, then deploys every `sp_*.sql` procedure file.
 - Demo data is separate: run `npm run seed-db` after schema setup. The seed command is opt-in and does not clear existing rows.
 - After adding or changing a procedure, keep its file named `sp_*.sql` under `database/procedures/`; the setup runner discovers it automatically.

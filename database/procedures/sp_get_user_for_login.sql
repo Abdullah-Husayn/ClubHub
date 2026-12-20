@@ -13,7 +13,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SELECT z
+    SELECT
         u.user_id,
         u.user_name,
         u.email,

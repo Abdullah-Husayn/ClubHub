@@ -21,7 +21,6 @@ const ERROR_MAP = {
     INVALID_TEAM_SIZE: [400, 'INVALID_TEAM_SIZE', 'Members per team must be an integer between 1 and 11.'],
     TOURNAMENT_NOT_EDITABLE: [409, 'TOURNAMENT_NOT_EDITABLE', 'This tournament can no longer be edited.'],
     CANNOT_EDIT_LOCKED_TOURNAMENT_FIELDS: [409, 'CANNOT_EDIT_LOCKED_TOURNAMENT_FIELDS', 'Sport, team capacity, team size, entry fee, and prize cannot change after creation.'],
-    INSUFFICIENT_ADMIN_WALLET_FOR_PRIZE: [402, 'INSUFFICIENT_ADMIN_WALLET_FOR_PRIZE', 'Your admin wallet balance is too low to reserve the tournament prize.'],
     TOURNAMENT_ALREADY_CANCELLED: [409, 'TOURNAMENT_ALREADY_CANCELLED', 'This tournament is already cancelled.'],
     COMPLETED_TOURNAMENT_CANNOT_BE_CANCELLED: [409, 'TOURNAMENT_ALREADY_COMPLETED', 'Completed tournaments cannot be cancelled.'],
     ADMIN_WALLET_INSUFFICIENT_FOR_REFUND: [409, 'ADMIN_WALLET_INSUFFICIENT_FOR_REFUND', 'Admin wallet balance is insufficient to refund all paid team entry fees.'],
@@ -173,7 +172,7 @@ export async function addAdminReferee(req, res) {
         return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter valid referee details, sport, and non-negative salary.' });
     }
     try {
-        const referee = await createAdminReferee({ firstName: firstName.trim(), lastName: lastName.trim(), phone: phone.trim(), salary: Number(salary), sportId: Number(sportId) });
+        const referee = await createAdminReferee({ adminUserId: req.user.userId, firstName: firstName.trim(), lastName: lastName.trim(), phone: phone.trim(), salary: Number(salary), sportId: Number(sportId) });
         return res.status(201).json({ referee });
     } catch (error) { return sendFailure(res, error, 'Could not create referee.'); }
 }
@@ -183,7 +182,7 @@ export async function updateAdminRefereeAvailability(req, res) {
     const { isAvailable } = req.body || {};
     if (!positiveId(refereeId) || typeof isAvailable !== 'boolean') return res.status(400).json({ code: 'VALIDATION_ERROR', message: 'Choose a referee and availability status.' });
     try {
-        const referee = await setAdminRefereeAvailability(Number(refereeId), isAvailable);
+        const referee = await setAdminRefereeAvailability(req.user.userId, Number(refereeId), isAvailable);
         return res.json({ referee });
     } catch (error) { return sendFailure(res, error, 'Could not update referee availability.'); }
 }

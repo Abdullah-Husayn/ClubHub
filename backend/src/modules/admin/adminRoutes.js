@@ -1,6 +1,7 @@
 import express from 'express';
-import { getPendingCoaches, acceptCoach, createAdmin, deleteAdmin, getAdminNotifications, getAdminReports, getAdminTeam, markAdminNotificationsRead } from './adminController.js';
+import { getPendingCoaches, acceptCoach, createAdmin, deleteAdmin, updateAdmin, getAdminNotifications, getAdminReports, getAdminTeam, markAdminNotificationsRead } from './adminController.js';
 import { authenticateToken, requireAdmin } from '../../middleware/authMiddleware.js';
+import { remove as deleteReferee, update as updateReferee } from '../tournaments/refereeController.js';
 import {
     addAdminReferee,
     cancelTournament,
@@ -32,6 +33,7 @@ router.post('/accept-coach', acceptCoach);
 // Add / view / remove Admins through the app
 router.post('/create-admin', createAdmin);
 router.get('/admins', getAdminTeam);
+router.put('/admins/:adminId', updateAdmin);
 router.delete('/admins/:adminId', deleteAdmin);
 router.get('/reports', getAdminReports);
 router.get('/notifications', getAdminNotifications);
@@ -45,6 +47,8 @@ router.post('/tournaments/:tournamentId/cancel', cancelTournament);
 router.delete('/tournaments/:tournamentId', deleteTournament);
 router.post('/tournaments/matches/:matchId/simulate', simulateMatch);
 router.post('/referees', addAdminReferee);
+router.put('/referees/:refereeId', updateReferee);
+router.delete('/referees/:refereeId', deleteReferee);
 router.patch('/referees/:refereeId/availability', updateAdminRefereeAvailability);
 
 export default router;
