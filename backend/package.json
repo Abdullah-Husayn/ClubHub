@@ -1,0 +1,24 @@
+{
+  "name": "clubhub-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node tests/test_book_court_feature.js",
+    "test:auth": "node tests/test_auth_flow.js",
+    "setup-db": "node ../database/scripts/setup_db.js",
+    "seed:coach-dashboard": "node scripts/seed_coach_dashboard_data.js",
+    "seed:coach-ratings": "node scripts/seed_coach_ratings.js",
+    "test:member-ratings": "node tests/test_member_ratings.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "mssql": "^12.7.15"
+  }
+}

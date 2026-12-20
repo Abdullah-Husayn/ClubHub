@@ -1,0 +1,565 @@
+/* ============================================================================
+   Tournament shared layout, cards, modal and single-elimination bracket
+   Uses ClubHub theme variables and html.dark (never OS prefers-color-scheme).
+   ============================================================================ */
+
+.ch-tr-panel {
+    background: var(--bg-card, #ffffff);
+    border: 1px solid var(--border-card, #e2e8f0);
+    border-radius: 14px;
+    padding: 1.15rem;
+    margin-bottom: 1rem;
+    color: var(--text-primary, #0f172a);
+}
+
+.ch-tr-title {
+    margin: 0;
+    color: var(--text-primary, #0f172a);
+}
+
+.ch-tr-muted {
+    color: var(--text-secondary, #64748b);
+}
+
+.ch-tr-label {
+    display: grid;
+    gap: 0.3rem;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--text-primary, #0f172a);
+}
+
+.ch-tr-input {
+    width: 100%;
+    padding: 0.55rem 0.7rem;
+    border-radius: 8px;
+    border: 1px solid var(--border-default, #cbd5e1);
+    background: var(--bg-page, #f8fafc);
+    color: var(--text-primary, #0f172a);
+    font-size: 0.9rem;
+    box-sizing: border-box;
+}
+
+.ch-tr-input::placeholder {
+    color: var(--text-placeholder, #94a3b8);
+}
+
+.ch-tr-input:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.ch-tr-btn {
+    padding: 0.52rem 0.95rem;
+    border-radius: 8px;
+    border: 1px solid var(--border-default, #cbd5e1);
+    background: var(--bg-card, #ffffff);
+    color: var(--text-primary, #0f172a);
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.ch-tr-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-primary, #10b981) 8%, var(--bg-card, #ffffff));
+}
+
+.ch-tr-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.ch-tr-btn--primary {
+    border-color: #10b981;
+    background: #10b981;
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.ch-tr-btn--primary:hover:not(:disabled) {
+    background: #059669;
+    border-color: #059669;
+}
+
+.ch-tr-btn--amber {
+    border-color: #f59e0b;
+    background: #f59e0b;
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.ch-tr-btn--amber:hover:not(:disabled) {
+    background: #d97706;
+    border-color: #d97706;
+}
+
+.ch-tr-btn--danger {
+    border-color: #ef4444;
+    background: #ef4444;
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.ch-tr-btn--danger:hover:not(:disabled) {
+    background: #dc2626;
+    border-color: #dc2626;
+}
+
+.ch-tr-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+    color: var(--text-primary, #0f172a);
+}
+
+.ch-tr-table thead tr {
+    text-align: left;
+    border-bottom: 1px solid var(--border-card, #e2e8f0);
+}
+
+.ch-tr-table th {
+    padding: 0.55rem 0.5rem;
+    color: var(--text-secondary, #475569);
+    font-weight: 700;
+}
+
+.ch-tr-table td {
+    padding: 0.55rem 0.5rem;
+    color: var(--text-primary, #0f172a);
+}
+
+.ch-tr-table tbody tr {
+    border-bottom: 1px solid var(--border-card, #e2e8f0);
+}
+
+.ch-tr-table tbody tr.is-active {
+    background: rgba(16, 185, 129, 0.12);
+}
+
+html.dark .ch-tr-table tbody tr.is-active {
+    background: rgba(16, 185, 129, 0.2);
+}
+
+.ch-tr-status-badge {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ch-tr-status-badge.draft {
+    background: #e2e8f0;
+    color: #334155;
+}
+html.dark .ch-tr-status-badge.draft {
+    background: #334155;
+    color: #e2e8f0;
+}
+
+.ch-tr-status-badge.open {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+html.dark .ch-tr-status-badge.open {
+    background: #0c4a6e;
+    color: #7dd3fc;
+}
+
+.ch-tr-status-badge.full {
+    background: #ede9fe;
+    color: #6d28d9;
+}
+html.dark .ch-tr-status-badge.full {
+    background: #4c1d95;
+    color: #ddd6fe;
+}
+
+.ch-tr-status-badge.registration_closed_unfull,
+.ch-tr-status-badge.in_progress {
+    background: #fef3c7;
+    color: #b45309;
+}
+html.dark .ch-tr-status-badge.registration_closed_unfull,
+html.dark .ch-tr-status-badge.in_progress {
+    background: #451a03;
+    color: #fbbf24;
+}
+
+.ch-tr-status-badge.completed {
+    background: #d1fae5;
+    color: #047857;
+}
+html.dark .ch-tr-status-badge.completed {
+    background: #064e3b;
+    color: #6ee7b7;
+}
+
+.ch-tr-status-badge.cancelled {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+html.dark .ch-tr-status-badge.cancelled {
+    background: #450a0a;
+    color: #fca5a5;
+}
+
+.ch-tr-info-box {
+    margin-top: 0.8rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    border: 1px solid #bfdbfe;
+    font-size: 0.83rem;
+}
+
+html.dark .ch-tr-info-box {
+    background: #172554;
+    color: #dbeafe;
+    border-color: #1e40af;
+}
+
+.ch-tr-warn-box {
+    margin-top: 0.85rem;
+    padding: 0.7rem 0.9rem;
+    border-radius: 10px;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+    font-size: 0.86rem;
+    font-weight: 600;
+}
+
+html.dark .ch-tr-warn-box {
+    background: #451a03;
+    color: #fde68a;
+    border-color: #92400e;
+}
+
+.ch-tr-card-select {
+    background: var(--bg-card, #ffffff);
+    border: 1px solid var(--border-card, #e2e8f0);
+    border-radius: 14px;
+    padding: 1rem;
+    text-align: left;
+    cursor: pointer;
+    color: var(--text-primary, #0f172a);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ch-tr-card-select.is-active {
+    border-color: #10b981;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
+}
+
+.ch-tr-team-card {
+    padding: 0.85rem;
+    border-radius: 12px;
+    border: 1px solid var(--border-card, #e2e8f0);
+    background: var(--bg-page, #f8fafc);
+    color: var(--text-primary, #0f172a);
+}
+
+.ch-tr-feedback {
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.ch-tr-feedback.success {
+    background: #d1fae5;
+    color: #065f46;
+}
+html.dark .ch-tr-feedback.success {
+    background: #064e3b;
+    color: #6ee7b7;
+}
+
+.ch-tr-feedback.error {
+    background: #fee2e2;
+    color: #991b1b;
+}
+html.dark .ch-tr-feedback.error {
+    background: #450a0a;
+    color: #fca5a5;
+}
+
+/* In-app confirmation modal */
+.ch-tr-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    z-index: 1000;
+}
+
+.ch-tr-modal {
+    width: 100%;
+    max-width: 440px;
+    background: var(--bg-card, #ffffff);
+    color: var(--text-primary, #0f172a);
+    border: 1px solid var(--border-card, #e2e8f0);
+    border-radius: 16px;
+    padding: 1.35rem;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
+}
+
+.ch-tr-modal h3 {
+    margin: 0 0 0.5rem;
+    font-size: 1.05rem;
+    color: var(--text-primary, #0f172a);
+}
+
+.ch-tr-modal p {
+    margin: 0 0 1.15rem;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: var(--text-secondary, #475569);
+    white-space: pre-line;
+}
+
+.ch-tr-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.55rem;
+}
+
+/* Bracket */
+.ch-bracket-wrap {
+    width: 100%;
+    overflow-x: auto;
+    padding: 0.75rem 0 1rem;
+}
+
+.ch-bracket-grid {
+    display: flex;
+    gap: 2rem;
+    align-items: stretch;
+    min-width: max-content;
+}
+
+.ch-bracket-round {
+    display: flex;
+    flex-direction: column;
+    min-width: 225px;
+    max-width: 255px;
+}
+
+.ch-bracket-round-header {
+    text-align: center;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-secondary, #475569);
+    padding: 0.45rem 0.75rem;
+    margin-bottom: 0.75rem;
+    border-radius: 999px;
+    background: var(--bg-page, #f1f5f9);
+    border: 1px solid var(--border-card, #e2e8f0);
+}
+
+.ch-bracket-slots {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    flex: 1;
+    gap: 1rem;
+}
+
+.ch-bracket-match {
+    position: relative;
+    border: 1px solid var(--border-card, #cbd5e1);
+    border-radius: 12px;
+    background: var(--bg-page, #f8fafc);
+    color: var(--text-primary, #0f172a);
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    text-align: left;
+    width: 100%;
+    padding: 0;
+    cursor: default;
+}
+
+.ch-bracket-match.is-clickable {
+    cursor: pointer;
+}
+
+.ch-bracket-match.is-clickable:hover {
+    transform: translateY(-1px);
+    border-color: #10b981;
+    box-shadow: 0 8px 18px rgba(16, 185, 129, 0.16);
+}
+
+.ch-bracket-match.is-selected {
+    border-color: #10b981;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.3);
+}
+
+.ch-bracket-match.is-final {
+    border-color: #f59e0b;
+}
+
+.ch-bracket-match-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.72rem;
+    color: var(--text-secondary, #475569);
+    background: var(--bg-card, #ffffff);
+    border-bottom: 1px solid var(--border-card, #e2e8f0);
+}
+
+.ch-bracket-badge {
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 0.14rem 0.48rem;
+    border-radius: 999px;
+    letter-spacing: 0.04em;
+}
+
+.ch-bracket-badge.pending {
+    background: #e2e8f0;
+    color: #334155;
+}
+html.dark .ch-bracket-badge.pending {
+    background: #334155;
+    color: #e2e8f0;
+}
+
+.ch-bracket-badge.scheduled {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+html.dark .ch-bracket-badge.scheduled {
+    background: #1e3a8a;
+    color: #93c5fd;
+}
+
+.ch-bracket-badge.in_progress {
+    background: #fef3c7;
+    color: #b45309;
+}
+html.dark .ch-bracket-badge.in_progress {
+    background: #451a03;
+    color: #fbbf24;
+}
+
+.ch-bracket-badge.completed {
+    background: #d1fae5;
+    color: #047857;
+}
+html.dark .ch-bracket-badge.completed {
+    background: #064e3b;
+    color: #6ee7b7;
+}
+
+.ch-bracket-team {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 0.7rem;
+    font-size: 0.87rem;
+    color: var(--text-primary, #0f172a);
+    background: var(--bg-card, #ffffff);
+}
+
+.ch-bracket-team + .ch-bracket-team {
+    border-top: 1px solid var(--border-card, #e2e8f0);
+}
+
+.ch-bracket-team.is-winner {
+    background: #d1fae5;
+    font-weight: 700;
+    color: #065f46;
+}
+html.dark .ch-bracket-team.is-winner {
+    background: #064e3b;
+    color: #a7f3d0;
+}
+
+.ch-bracket-team.is-eliminated {
+    color: var(--text-secondary, #64748b);
+    opacity: 0.85;
+}
+
+.ch-bracket-team.is-tbd {
+    font-style: italic;
+    color: var(--text-secondary, #64748b);
+    font-size: 0.8rem;
+}
+
+.ch-bracket-team-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ch-bracket-score {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    font-size: 0.88rem;
+    min-width: 1.5rem;
+    text-align: right;
+}
+
+.ch-bracket-meta {
+    padding: 0.4rem 0.7rem;
+    font-size: 0.72rem;
+    color: var(--text-secondary, #475569);
+    border-top: 1px solid var(--border-card, #e2e8f0);
+    background: var(--bg-page, #f1f5f9);
+}
+
+.ch-bracket-champion {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 195px;
+    padding: 1.15rem;
+    border-radius: 14px;
+    border: 2px dashed #f59e0b;
+    background: #fef3c7;
+    text-align: center;
+    gap: 0.35rem;
+}
+
+html.dark .ch-bracket-champion {
+    background: #451a03;
+    border-color: #f59e0b;
+}
+
+.ch-bracket-champion-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #92400e;
+}
+
+html.dark .ch-bracket-champion-label {
+    color: #fde68a;
+}
+
+.ch-bracket-champion-name {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+html.dark .ch-bracket-champion-name {
+    color: #ffffff;
+}
